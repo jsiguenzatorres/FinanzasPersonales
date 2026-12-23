@@ -33,6 +33,20 @@ vi.mock('@/lib/contacts/queries', () => ({
   resolveContact: (...args: unknown[]) => resolveContactMock(...args),
 }));
 
+// Los créditos propios (deudas): cada prueba dice cuál existe.
+type Debt = {
+  id: string;
+  name: string;
+  creditor: string;
+  reference: string | null;
+  currency: string;
+  balance: number;
+} | null;
+const resolveDebtMock = vi.fn<(...args: unknown[]) => Promise<Debt>>();
+vi.mock('@/lib/debts/queries', () => ({
+  resolveDebt: (...args: unknown[]) => resolveDebtMock(...args),
+}));
+
 const txInsert = vi.fn((payload: Record<string, unknown>) => {
   void payload;
   return { select: () => ({ single: txSingle }) };
@@ -79,6 +93,16 @@ const MODE_RETIRO = '99999999-9999-4999-8999-999999999999';
 const CAT_ALIMENTOS = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const CAT_OTRA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const CONTACT_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const DEBT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const OLD_DEBT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const credito = {
+  id: DEBT_ID,
+  name: 'Crédito para préstamo familiar',
+  creditor: 'Cooperativa Ejemplo',
+  reference: null,
+  currency: 'USD',
+  balance: 500,
+};
 
 const ITEMS: Record<string, NonNullable<Item>> = {
   [MODE_EFECTIVO]: { id: MODE_EFECTIVO, label: 'Efectivo en mano', behavior: 'cash' },
@@ -123,9 +147,10 @@ beforeEach(() => {
   // Solo existen los elementos de ITEMS, y los ocultos no se aceptan (la consulta real hace lo mismo).
   resolveItem.mockImplementation(async (_supabase, _kind, id) => ITEMS[id as string] ?? null);
   resolveContactMock.mockResolvedValue(null);
+  resolveDebtMock.mockResolvedValue(null);
   txSingle.mockResolvedValue({ data: { id: TX_ID }, error: null });
   existingTx.mockResolvedValue({ data: { id: TX_ID, amount: 100, user_id: USER_ID } });
-  currentLoan.mockResolvedValue({ data: { category_id: CAT_ALIMENTOS } });
+  currentLoan.mockResolvedValue({ data: { category_id: CAT_ALIMENTOS, funded_by_debt_id: null } });
   updateEq.mockResolvedValue({ error: null });
 });
 
@@ -357,5 +382,98 @@ describe('préstamo existente: categoría de destino', () => {
     const payload = updateMock.mock.calls[0]?.[0] ?? {};
     expect(payload).not.toHaveProperty('category');
     expect(payload).not.toHaveProperty('category_id');
+  });
+});
+
+describe('préstamo nuevo: crédito con el que se financió', () => {
+  it('guarda el vínculo con el crédito elegido', async () => {
+    resolveDebtMock.mockResolvedValue(credito);
+    await redirectOf(() => createFamilyLoanAction(prestamo({ funded_by_debt_id: DEBT_ID })));
+    expect(resolveDebtMock).toHaveBeenCalledWith(mockSupabase, DEBT_ID);
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ funded_by_debt_id: DEBT_ID }),
+    );
+  });
+
+  it('sin crédito (con dinero propio) guarda null', async () => {
+    await redirectOf(() => createFamilyLoanAction(prestamo()));
+    expect(resolveDebtMock).not.toHaveBeenCalled();
+    expect(loanInsert).toHaveBeenCalledWith(expect.objectContaining({ funded_by_debt_id: null }));
+  });
+
+  it('un crédito que no existe, no es tuyo o ya no está activo se rechaza sin registrar nada', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(prestamo({ funded_by_debt_id: DEBT_ID })),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(decodeURIComponent(url)).toContain('crédito elegido');
+    expect(txInsert).not.toHaveBeenCalled();
+    expect(loanInsert).not.toHaveBeenCalled();
+  });
+
+  it('al vincular un gasto ya registrado también se puede indicar el crédito', async () => {
+    resolveDebtMock.mockResolvedValue(credito);
+    await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({
+          existing_transaction_id: TX_ID,
+          linked_amount: '40',
+          delivery_mode_id: '',
+          delivery_method: 'transfer',
+          origin_account_id: '',
+          funded_by_debt_id: DEBT_ID,
+        }),
+      ),
+    );
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ funded_by_debt_id: DEBT_ID }),
+    );
+  });
+});
+
+describe('préstamo existente: crédito con el que se financió', () => {
+  const edicion = (extra: Record<string, string> = {}) =>
+    formData({
+      loan_id: LOAN_ID,
+      person_name: 'Persona Ejemplo',
+      reminders_enabled: 'on',
+      category_id: CAT_ALIMENTOS,
+      ...extra,
+    });
+
+  it('acepta el crédito que el préstamo ya tenía aunque se haya pagado después', async () => {
+    currentLoan.mockResolvedValue({
+      data: { category_id: CAT_ALIMENTOS, funded_by_debt_id: OLD_DEBT_ID },
+    });
+    resolveDebtMock.mockResolvedValue({ ...credito, id: OLD_DEBT_ID });
+    await redirectOf(() => editFamilyLoanAction(edicion({ funded_by_debt_id: OLD_DEBT_ID })));
+    expect(resolveDebtMock).toHaveBeenCalledWith(mockSupabase, OLD_DEBT_ID, OLD_DEBT_ID);
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ funded_by_debt_id: OLD_DEBT_ID }),
+    );
+  });
+
+  it('cambia el crédito', async () => {
+    resolveDebtMock.mockResolvedValue(credito);
+    await redirectOf(() => editFamilyLoanAction(edicion({ funded_by_debt_id: DEBT_ID })));
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ funded_by_debt_id: DEBT_ID }),
+    );
+  });
+
+  it('quitar el crédito deja null', async () => {
+    currentLoan.mockResolvedValue({
+      data: { category_id: CAT_ALIMENTOS, funded_by_debt_id: OLD_DEBT_ID },
+    });
+    await redirectOf(() => editFamilyLoanAction(edicion({ funded_by_debt_id: '' })));
+    expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ funded_by_debt_id: null }));
+  });
+
+  it('un crédito que no sirve vuelve al formulario sin guardar', async () => {
+    const url = await redirectOf(() =>
+      editFamilyLoanAction(edicion({ funded_by_debt_id: DEBT_ID })),
+    );
+    expect(url).toContain(`/app/prestamos/${LOAN_ID}/editar?error=`);
+    expect(updateMock).not.toHaveBeenCalled();
   });
 });

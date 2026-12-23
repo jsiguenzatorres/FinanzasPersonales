@@ -10,12 +10,15 @@ import {
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
 import { resolveContact } from '@/lib/contacts/queries';
+import { resolveDebt } from '@/lib/debts/queries';
 
 const CARD_DELIVERY_METHODS = ['credit_purchase', 'credit_cash_advance'];
 
 const MODE_ERROR = 'La modalidad de entrega elegida no existe o está oculta. Elige otra de la lista.';
 const CONTACT_ERROR =
   'El contacto elegido no existe, está oculto o no es un deudor. Elige otro o escribe los datos a mano.';
+const DEBT_ERROR =
+  'El crédito elegido no existe o ya no está activo. Elige otro o déjalo en «con mi propio dinero».';
 const CATEGORY_ERROR = 'La categoría de destino elegida no existe o está oculta. Elige otra de la lista.';
 
 function textOf(value: FormDataEntryValue | null): string | null {
@@ -38,6 +41,11 @@ export async function createFamilyLoanAction(formData: FormData) {
   const category = categoryId ? await resolveCatalogItem(supabase, 'loan_category', categoryId) : null;
   if (categoryId && !category) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(CATEGORY_ERROR));
 
+  // Crédito propio con el que se financió el préstamo (opcional): solo un crédito activo del usuario.
+  const debtId = textOf(formData.get('funded_by_debt_id'));
+  const debt = debtId ? await resolveDebt(supabase, debtId) : null;
+  if (debtId && !debt) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(DEBT_ERROR));
+
   // Si eligió un deudor del directorio, nombre, relación y correo salen del contacto (no de lo que llegue escrito).
   const contactId = textOf(formData.get('contact_id'));
   const contact = contactId ? await resolveContact(supabase, contactId, 'debtor') : null;
@@ -55,6 +63,7 @@ export async function createFamilyLoanAction(formData: FormData) {
     origin_account_id: formData.get('origin_account_id') || undefined,
     origin_card_id: formData.get('origin_card_id') || undefined,
     category_id: category?.id,
+    funded_by_debt_id: debt?.id,
     agreed_payment_date: formData.get('agreed_payment_date') || undefined,
     notes: formData.get('notes') || undefined,
     reminders_enabled: formData.get('reminders_enabled') === 'on',
@@ -149,6 +158,7 @@ export async function createFamilyLoanAction(formData: FormData) {
     transaction_id: transactionId,
     linked_amount: linkedAmount,
     category_id: category?.id ?? null,
+    funded_by_debt_id: debt?.id ?? null,
     category: category?.label ?? null, // copia del nombre: otras pantallas y el portal del deudor la leen
     agreed_payment_date: parsed.data.agreed_payment_date ?? null,
     notes: parsed.data.notes ?? null,
@@ -174,10 +184,10 @@ export async function editFamilyLoanAction(formData: FormData) {
 
   const supabase = await createSupabaseServerClient();
 
-  // Se acepta la categoría que el préstamo ya tenía aunque se haya ocultado después.
+  // Se acepta la categoría y el crédito que el préstamo ya tenía aunque se hayan ocultado o pagado después.
   const { data: current } = await supabase
     .from('family_loans')
-    .select('category_id')
+    .select('category_id, funded_by_debt_id')
     .eq('id', loanId)
     .maybeSingle();
   const categoryId = textOf(formData.get('category_id'));
@@ -188,11 +198,18 @@ export async function editFamilyLoanAction(formData: FormData) {
     redirect(`/app/prestamos/${loanId}/editar?error=` + encodeURIComponent(CATEGORY_ERROR));
   }
 
+  const debtId = textOf(formData.get('funded_by_debt_id'));
+  const debt = debtId ? await resolveDebt(supabase, debtId, current?.funded_by_debt_id) : null;
+  if (debtId && !debt) {
+    redirect(`/app/prestamos/${loanId}/editar?error=` + encodeURIComponent(DEBT_ERROR));
+  }
+
   const parsed = familyLoanUpdateSchema.safeParse({
     person_name: formData.get('person_name'),
     relationship: formData.get('relationship') || undefined,
     person_email: formData.get('person_email') || undefined,
     category_id: category?.id,
+    funded_by_debt_id: debt?.id,
     agreed_payment_date: formData.get('agreed_payment_date') || undefined,
     notes: formData.get('notes') || undefined,
     reminders_enabled: formData.get('reminders_enabled') === 'on',
@@ -213,6 +230,7 @@ export async function editFamilyLoanAction(formData: FormData) {
       ...(category || current?.category_id
         ? { category_id: category?.id ?? null, category: category?.label ?? null }
         : {}),
+      funded_by_debt_id: debt?.id ?? null,
       agreed_payment_date: parsed.data.agreed_payment_date ?? null,
       notes: parsed.data.notes ?? null,
       reminders_enabled: parsed.data.reminders_enabled,

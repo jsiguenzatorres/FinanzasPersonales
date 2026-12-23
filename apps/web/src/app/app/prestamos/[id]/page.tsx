@@ -8,6 +8,7 @@ import { AttachmentsSection } from '@/components/attachments-section';
 import { writeOffFamilyLoanAction, deleteFamilyLoanAction } from '@/lib/loans/actions';
 import { ConfettiBurst } from '@/components/confetti-burst';
 import { listCatalogRows } from '@/lib/catalogs/queries';
+import { debtOptionLabel } from '@/lib/debts/rules';
 
 const DELIVERY_METHOD_LABELS: Record<string, string> = {
   cash: 'Efectivo',
@@ -39,7 +40,7 @@ export default async function FamilyLoanDetailPage({
   const { data: loan } = await supabase.from('family_loans').select('*').eq('id', id).single();
   if (!loan) notFound();
 
-  const [{ data: payments }, attachments, modeRows] = await Promise.all([
+  const [{ data: payments }, attachments, modeRows, { data: fundingDebt }] = await Promise.all([
     supabase
       .from('family_loan_payments')
       .select('*')
@@ -47,6 +48,14 @@ export default async function FamilyLoanDetailPage({
       .order('paid_at', { ascending: false }),
     listAttachments('family_loan', id),
     listCatalogRows(supabase, 'loan_delivery_mode'),
+    loan.funded_by_debt_id
+      ? supabase
+          .from('debts')
+          .select('id, name, creditor, credit_reference')
+          .eq('id', loan.funded_by_debt_id)
+          .is('deleted_at', null)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   // Nombre que el usuario le puso a la modalidad; si el préstamo no tiene una del catálogo, el del valor interno.
   const deliveryName =
@@ -85,6 +94,18 @@ export default async function FamilyLoanDetailPage({
             <p>Estado: {STATUS_LABELS[loan.status] ?? loan.status}</p>
             {loan.category && <p>Categoría: {loan.category}</p>}
           </div>
+          {fundingDebt && (
+            <p className="text-sm text-muted-foreground">
+              Financiado con:{' '}
+              <Link href={`/app/deudas/${fundingDebt.id}`} className="underline">
+                {debtOptionLabel({
+                  name: fundingDebt.name,
+                  creditor: fundingDebt.creditor,
+                  reference: fundingDebt.credit_reference,
+                })}
+              </Link>
+            </p>
+          )}
           {loan.agreed_payment_date && (
             <p className={`text-sm ${isOverdue ? 'text-ff-red' : 'text-muted-foreground'}`}>
               Pago acordado: {loan.agreed_payment_date}

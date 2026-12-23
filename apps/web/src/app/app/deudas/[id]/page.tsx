@@ -5,6 +5,7 @@ import { TrendingDown } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteDebtAction, createDebtPaymentAction } from '@/lib/debts/actions';
 import { ConfettiBurst } from '@/components/confetti-burst';
+import { pendingByCurrency } from '@/lib/debts/rules';
 
 const TYPE_LABELS: Record<string, string> = {
   personal_loan: 'Préstamo personal',
@@ -36,11 +37,22 @@ export default async function DebtDetailPage({
   const { data: debt } = await supabase.from('debts').select('*').eq('id', id).single();
   if (!debt) notFound();
 
-  const { data: payments } = await supabase
-    .from('debt_payments')
-    .select('*')
-    .eq('debt_id', id)
-    .order('payment_date', { ascending: false });
+  const [{ data: payments }, { data: fundedLoans }] = await Promise.all([
+    supabase
+      .from('debt_payments')
+      .select('*')
+      .eq('debt_id', id)
+      .order('payment_date', { ascending: false }),
+    // Préstamos familiares que se financiaron con esta deuda.
+    supabase
+      .from('family_loans')
+      .select('id, person_name, balance, original_amount, currency, status')
+      .eq('funded_by_debt_id', id)
+      .order('delivery_date', { ascending: false }),
+  ]);
+  const pending = pendingByCurrency(fundedLoans ?? []);
+  const money = (n: number, currency: string) =>
+    new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(n);
 
   const fmt = (n: number) => new Intl.NumberFormat('es-SV', { style: 'currency', currency: debt.currency }).format(n);
   const today = new Date().toISOString().slice(0, 10);
@@ -66,6 +78,9 @@ export default async function DebtDetailPage({
           <p className="text-sm text-muted-foreground">
             {debt.creditor} · {TYPE_LABELS[debt.type] ?? debt.type} · {debt.interest_rate_annual}% anual
           </p>
+          {debt.credit_reference && (
+            <p className="text-xs text-muted-foreground">Referencia del crédito: {debt.credit_reference}</p>
+          )}
           <p className="font-mono text-2xl text-ff-red">{fmt(debt.current_balance)}</p>
           <p className="text-xs text-muted-foreground">
             de {fmt(debt.original_amount)} · {STATUS_LABELS[debt.status] ?? debt.status}
@@ -132,6 +147,47 @@ export default async function DebtDetailPage({
                 Registrar abono
               </Button>
             </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {fundedLoans && fundedLoans.length > 0 && (
+        <Card>
+          <CardContent className="space-y-2 py-5">
+            <p className="text-sm font-medium">Préstamos familiares financiados con esta deuda</p>
+            <p className="text-xs text-muted-foreground">
+              Pediste este crédito para prestarlo. Tu patrimonio no cambia: la deuda y lo que te deben ya
+              se cuentan cada uno por su lado.
+            </p>
+            {fundedLoans.map((l) => (
+              <Link
+                key={l.id}
+                href={`/app/prestamos/${l.id}`}
+                className="flex items-center justify-between text-sm hover:underline"
+              >
+                <span>
+                  {l.person_name}
+                  {l.status !== 'active' && (
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · {l.status === 'paid' ? 'pagado' : 'incobrable'}
+                    </span>
+                  )}
+                </span>
+                <span className="font-mono text-ff-yellow">
+                  {money(l.balance, l.currency)}{' '}
+                  <span className="text-xs text-muted-foreground">de {money(l.original_amount, l.currency)}</span>
+                </span>
+              </Link>
+            ))}
+            {pending.length > 0 && (
+              <p className="border-t border-border pt-2 text-sm">
+                Te falta cobrar por estos préstamos:{' '}
+                <span className="font-mono text-ff-yellow">
+                  {pending.map((p) => money(p.amount, p.currency)).join(' + ')}
+                </span>
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
