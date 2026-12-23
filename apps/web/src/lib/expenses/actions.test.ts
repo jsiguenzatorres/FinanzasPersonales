@@ -17,11 +17,16 @@ vi.mock('next/cache', () => ({
 }));
 
 const insertMock = vi.fn();
+// Lectura de la tarjeta (tipo y cuenta de débito): select(...).eq(...).maybeSingle()
+const cardLookupMock = vi.fn();
 const mockSupabase = {
   auth: {
     getUser: vi.fn(),
   },
-  from: vi.fn(() => ({ insert: insertMock })),
+  from: vi.fn(() => ({
+    insert: insertMock,
+    select: () => ({ eq: () => ({ maybeSingle: cardLookupMock }) }),
+  })),
 };
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -65,6 +70,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
   insertMock.mockResolvedValue({ error: null });
+  cardLookupMock.mockResolvedValue({ data: { card_type: 'credit', debit_account_id: null } });
 });
 
 describe('createExpenseAction', () => {
@@ -123,6 +129,42 @@ describe('createExpenseAction', () => {
     expect(insertMock).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'cc_charge', card_id: cardId, account_id: null }),
     );
+  });
+
+  it('con tarjeta de débito guarda un gasto normal que sale de la cuenta asociada a la tarjeta', async () => {
+    const cardId = '33333333-3333-3333-3333-333333333333';
+    cardLookupMock.mockResolvedValue({ data: { card_type: 'debit', debit_account_id: VALID_ACCOUNT_ID } });
+
+    const url = await captureRedirect(() =>
+      createExpenseAction(
+        formData(validExpenseFields({ payment_method: 'card', account_id: '', card_id: cardId })),
+      ),
+    );
+
+    expect(url).toBe('/app/gastos');
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'expense', card_id: cardId, account_id: VALID_ACCOUNT_ID }),
+    );
+  });
+
+  it('con una tarjeta que no existe o no es tuya no inserta nada y avisa', async () => {
+    cardLookupMock.mockResolvedValue({ data: null });
+
+    const url = await captureRedirect(() =>
+      createExpenseAction(
+        formData(
+          validExpenseFields({
+            payment_method: 'card',
+            account_id: '',
+            card_id: '33333333-3333-3333-3333-333333333333',
+          }),
+        ),
+      ),
+    );
+
+    expect(url).toContain('/app/gastos/nuevo?error=');
+    expect(decodeURIComponent(url)).toContain('La tarjeta no existe');
+    expect(insertMock).not.toHaveBeenCalled();
   });
 
   it('marca capture_source como ocr_receipt cuando viene de un recibo escaneado', async () => {

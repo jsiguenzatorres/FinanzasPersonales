@@ -172,7 +172,14 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
 - Saldo actual, límite, % uso
 - Cálculo de pago para no generar intereses
 - Estados de cuenta importables (PDF parseado por Gemini)
-- **Pendiente (anotado 2026-12-23, a pedido del usuario): tarjeta de débito o de crédito, y saldo calculado.** Hoy solo existe
+- **Hecho en código (2026-12-23, rama `feat/tarjetas-debito-credito`, sin desplegar): tarjeta de débito o de crédito, y saldo calculado.**
+  La base ya estaba lista (migraciones `20261224…`). Qué cambió: el formulario «Nueva tarjeta» pide el tipo (Crédito/Débito) y muestra
+  solo lo que corresponde; crédito pide la «deuda que ya tiene la tarjeta (opcional)» en vez del saldo actual, que se calcula solo;
+  débito pide la cuenta asociada y no lleva límite, corte ni saldo propio (la lista muestra el saldo de la cuenta). Un gasto con
+  tarjeta de débito se guarda como gasto de la cuenta asociada; con crédito, como cargo a la tarjeta. Alertas, calendario, Neto y
+  tablero cuentan solo las de crédito; el pago de tarjeta no aplica a débito; los préstamos con tarjeta ofrecen solo crédito. Tipos
+  de `database.ts` regenerados de la base remota. Pendiente de este tema: elegir el banco de un catálogo editable (paso «Bancos»).
+  Texto original del pedido: Hoy solo existe
   la de crédito: el formulario exige límite, día de corte y día de pago, y el usuario que registró una de débito tuvo que
   inventarlos. Pedido: poder indicar si la tarjeta es **Débito o Crédito**. La de débito no tiene día de corte, día de pago ni
   límite, y se asocia a una cuenta bancaria para conocer su saldo sin pedirlo. La de crédito conserva esos datos y su saldo sale
@@ -310,8 +317,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   sin migración). Ocultar una categoría no borra nada: los gastos anteriores conservan su categoría, y los selectores de gastos,
   suscripciones y presupuestos más la clasificación automática de Neto dejan de ofrecerla (la que ya tiene asignada un gasto,
   suscripción o presupuesto que se edita sigue apareciendo). Pendientes: tipos de ingreso, bancos y tarjeta de débito/crédito
-  (necesitan migración y aprobación; **la migración de estos, más contactos, cuotas y vínculo préstamo–crédito, ya está escrita y
-  probada pero sin aplicar**: ver «Paquete de migración» más abajo), y el resto de catálogos.
+  (**la base de datos ya está lista y aplicada (2026-12-23)** para estos, más contactos, cuotas y vínculo préstamo–crédito: falta la
+  app; ver «Paquete de migración» más abajo), y el resto de catálogos.
 - **Pedido original (anotado 2026-12-23).** Los tipos de ingreso («Ingreso laboral», «Freelance», …) no deben ser
   fijos: el usuario tiene que poder **editarlos y agregar nuevos, también desde la misma pantalla del formulario**. Además debe
   existir un **menú de Configuración** de la app donde se vayan colgando todos los aspectos configurables, y lo mismo vale para
@@ -376,10 +383,10 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     «Frecuencia» **no** pasa a catálogo: cada valor decide cómo se calcula el próximo cobro y el gasto mensual equivalente
     (ver «No deben ser configurables»).
 
-### Paquete de migración: catálogos, contactos, tarjetas y cuotas (escrito 2026-12-23, SIN aplicar)
+### Paquete de migración: catálogos, contactos, tarjetas y cuotas (escrito y aplicado a la base remota el 2026-12-23)
 - **Estado:** escrito en `supabase/migrations/20261224100000…20261224100800` (9 archivos) con sus pruebas en
-  `supabase/tests/database/catalogos_tarjetas_contactos.test.sql`. **No está aplicado a la base remota** y la app **no usa todavía**
-  nada de esto: es solo la base de datos. Aplicarlo exige la aprobación del usuario (ver «Cómo aplicarlo»).
+  `supabase/tests/database/catalogos_tarjetas_contactos.test.sql`. **Aplicado a la base remota el 2026-12-23** con la aprobación del usuario
+  (ver «Aplicación y verificación») y la app **no usa todavía** nada de esto: es solo la base de datos.
 - **Qué contiene** (cada archivo cubre un tema, en este orden):
 
   | Archivo | Qué hace |
@@ -421,11 +428,17 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   prueba de aislamiento existente no cambia de resultado; se simuló la actualización de una base **con datos** (saldos de tarjeta y
   de cuenta idénticos antes y después, bancos y categorías propios conservados, enlaces correctos). El CI correrá las mismas
   pruebas con pgTAP real al abrir el PR.
-- **Cómo aplicarlo** (cada paso con aprobación del usuario): (1) revisar los 9 archivos; (2) subir la rama y abrir el PR para que
-  corra el CI (`supabase db reset` + `supabase test db`); (3) copia de seguridad previa de las tablas afectadas (el plan Free no
-  trae copias automáticas); (4) aplicar a la base remota; (5) recién entonces implementar y desplegar la app nueva (**Sonnet**),
-  adaptando la tarjeta (`credit_limit`, `cut_day` y `payment_due_day` pasan a poder ser nulos) y regenerando
-  `packages/shared/src/types/database.ts`.
+- **Aplicación y verificación (hecho 2026-12-23):** revisión de los 9 archivos; PR #9 con el CI en verde (`supabase db reset` +
+  `supabase test db`, 197 pruebas); copia previa de las tablas afectadas (cuentas, tarjetas, préstamos familiares, ingresos y
+  movimientos con tarjeta) a un archivo local fuera del repositorio; aplicación a la base remota archivo por archivo (cada uno en su
+  transacción) y registro en `supabase_migrations.schema_migrations` (ahora 59). Comprobado después: saldos de tarjetas y cuentas
+  idénticos a la copia; `current_balance = opening_balance + movimientos` en todas las tarjetas; todas las tarjetas son de crédito;
+  todos los usuarios tienen su catálogo sembrado; cuentas, tarjetas, préstamos e ingresos existentes quedaron enlazados a su elemento
+  de catálogo, con los textos originales intactos; RLS activo en las 4 tablas nuevas; las funciones nuevas no son ejecutables por
+  `anon`.
+- **Siguiente (**Sonnet**):** implementar y desplegar la app nueva, adaptando la tarjeta (`credit_limit`, `cut_day` y
+  `payment_due_day` pasan a poder ser nulos) y regenerando `packages/shared/src/types/database.ts`. Mientras tanto la app actual
+  sigue funcionando porque los textos y el catálogo se sincronizan.
 - **Riesgos conocidos:** el relleno de datos actualiza `updated_at` de las cuentas, tarjetas, préstamos e ingresos existentes; un
   banco o categoría escritos a mano que no estén en la lista sembrada pasan a ser elementos propios del usuario (no se pierden); no
   hay migración inversa, pero como todo es aditivo basta con dejar de usar lo nuevo.

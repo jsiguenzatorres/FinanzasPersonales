@@ -67,7 +67,9 @@ export async function getUpcomingCalendarEvents(
       .from('credit_cards')
       .select('id, bank_name, card_name, payment_due_day, current_balance, currency')
       .eq('user_id', userId)
-      .eq('status', 'active'),
+      .eq('status', 'active')
+      // La tarjeta de débito no tiene fecha de pago.
+      .eq('card_type', 'credit'),
     supabase
       .from('subscriptions')
       .select('id, service_name, amount, currency, next_charge_date')
@@ -131,6 +133,7 @@ export async function getUpcomingCalendarEvents(
   }
 
   for (const card of cards ?? []) {
+    if (card.payment_due_day === null) continue;
     const dueDate = nextOccurrenceOfDayOfMonth(card.payment_due_day, today);
     if (dueDate > windowEndStr || card.current_balance <= 0) continue;
     events.push({

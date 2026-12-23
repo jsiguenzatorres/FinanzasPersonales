@@ -6,19 +6,29 @@ import { creditCardCreateSchema, creditCardUpdateSchema } from '@flowfinance/sha
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function createCreditCardAction(formData: FormData) {
-  const raw = {
+  const cardType = formData.get('card_type') === 'debit' ? 'debit' : 'credit';
+
+  const base = {
+    card_type: cardType,
     bank_name: formData.get('bank_name'),
     card_name: formData.get('card_name'),
     card_brand: formData.get('card_brand') || undefined,
     card_number_mask: formData.get('card_number_mask') || undefined,
-    currency: formData.get('currency'),
-    credit_limit: Number(formData.get('credit_limit')),
-    current_balance: Number(formData.get('current_balance') || 0),
-    cut_day: Number(formData.get('cut_day')),
-    payment_due_day: Number(formData.get('payment_due_day')),
-    interest_rate_annual_pct: Number(formData.get('interest_rate_annual_pct')),
-    min_payment_pct: Number(formData.get('min_payment_pct') || 5),
   };
+
+  const raw =
+    cardType === 'debit'
+      ? { ...base, debit_account_id: formData.get('debit_account_id') || undefined }
+      : {
+          ...base,
+          currency: formData.get('currency'),
+          credit_limit: Number(formData.get('credit_limit')),
+          opening_balance: Number(formData.get('opening_balance') || 0),
+          cut_day: Number(formData.get('cut_day')),
+          payment_due_day: Number(formData.get('payment_due_day')),
+          interest_rate_annual_pct: Number(formData.get('interest_rate_annual_pct')),
+          min_payment_pct: Number(formData.get('min_payment_pct') || 5),
+        };
 
   const parsed = creditCardCreateSchema.safeParse(raw);
 
@@ -36,23 +46,58 @@ export async function createCreditCardAction(formData: FormData) {
     redirect('/login');
   }
 
-  const { error } = await supabase.from('credit_cards').insert({
+  const card = parsed.data;
+  const identity = {
     user_id: user.id,
-    bank_name: parsed.data.bank_name,
-    card_name: parsed.data.card_name,
-    card_brand: parsed.data.card_brand ?? null,
-    card_number_mask: parsed.data.card_number_mask ?? null,
-    currency: parsed.data.currency,
-    credit_limit: parsed.data.credit_limit,
-    current_balance: parsed.data.current_balance,
-    cut_day: parsed.data.cut_day,
-    payment_due_day: parsed.data.payment_due_day,
-    interest_rate_annual: parsed.data.interest_rate_annual_pct / 100,
-    min_payment_pct: parsed.data.min_payment_pct,
-  });
+    bank_name: card.bank_name,
+    card_name: card.card_name,
+    card_brand: card.card_brand ?? null,
+    card_number_mask: card.card_number_mask ?? null,
+  };
 
-  if (error) {
-    redirect('/app/tarjetas/nueva?error=' + encodeURIComponent(error.message));
+  let insertError: { message: string } | null;
+
+  if (card.card_type === 'debit') {
+    // La tarjeta de débito no tiene saldo propio: es la cuenta. Hereda su moneda.
+    const { data: account } = await supabase
+      .from('accounts')
+      .select('currency')
+      .eq('id', card.debit_account_id)
+      .maybeSingle();
+
+    if (!account) {
+      redirect(
+        '/app/tarjetas/nueva?error=' + encodeURIComponent('La cuenta elegida no existe o no es tuya.'),
+      );
+    }
+
+    ({ error: insertError } = await supabase.from('credit_cards').insert({
+      ...identity,
+      card_type: 'debit',
+      debit_account_id: card.debit_account_id,
+      currency: account.currency,
+      credit_limit: null,
+      cut_day: null,
+      payment_due_day: null,
+      min_payment_pct: null,
+    }));
+  } else {
+    // El saldo actual no se escribe: lo calcula la base como deuda inicial + movimientos.
+    ({ error: insertError } = await supabase.from('credit_cards').insert({
+      ...identity,
+      card_type: 'credit',
+      currency: card.currency,
+      credit_limit: card.credit_limit,
+      opening_balance: card.opening_balance,
+      cut_day: card.cut_day,
+      payment_due_day: card.payment_due_day,
+      interest_rate_annual: card.interest_rate_annual_pct / 100,
+      min_payment_pct: card.min_payment_pct,
+    }));
+  }
+
+  if (insertError) {
+    redirect('/app/tarjetas/nueva?error=' + encodeURIComponent(insertError.message));
   }
 
   revalidatePath('/app/tarjetas');
@@ -64,17 +109,39 @@ export async function editCreditCardAction(formData: FormData) {
   const cardId = formData.get('card_id');
   if (typeof cardId !== 'string') return;
 
-  const raw = {
+  const supabase = await createSupabaseServerClient();
+
+  // El tipo lo manda la base, no el formulario: no se puede cambiar editando.
+  const { data: existing } = await supabase
+    .from('credit_cards')
+    .select('card_type')
+    .eq('id', cardId)
+    .maybeSingle();
+
+  if (!existing) {
+    redirect('/app/tarjetas?error=' + encodeURIComponent('La tarjeta no existe o no es tuya.'));
+  }
+
+  const base = {
+    card_type: existing.card_type,
     bank_name: formData.get('bank_name'),
     card_name: formData.get('card_name'),
     card_brand: formData.get('card_brand') || undefined,
     card_number_mask: formData.get('card_number_mask') || undefined,
-    credit_limit: Number(formData.get('credit_limit')),
-    cut_day: Number(formData.get('cut_day')),
-    payment_due_day: Number(formData.get('payment_due_day')),
-    interest_rate_annual_pct: Number(formData.get('interest_rate_annual_pct')),
-    min_payment_pct: Number(formData.get('min_payment_pct') || 5),
   };
+
+  const raw =
+    existing.card_type === 'debit'
+      ? base
+      : {
+          ...base,
+          credit_limit: Number(formData.get('credit_limit')),
+          opening_balance: Number(formData.get('opening_balance') || 0),
+          cut_day: Number(formData.get('cut_day')),
+          payment_due_day: Number(formData.get('payment_due_day')),
+          interest_rate_annual_pct: Number(formData.get('interest_rate_annual_pct')),
+          min_payment_pct: Number(formData.get('min_payment_pct') || 5),
+        };
 
   const parsed = creditCardUpdateSchema.safeParse(raw);
 
@@ -83,20 +150,29 @@ export async function editCreditCardAction(formData: FormData) {
     redirect(`/app/tarjetas/${cardId}/editar?error=` + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
+  const card = parsed.data;
+  const identity = {
+    bank_name: card.bank_name,
+    card_name: card.card_name,
+    card_brand: card.card_brand ?? null,
+    card_number_mask: card.card_number_mask ?? null,
+  };
+
   const { error } = await supabase
     .from('credit_cards')
-    .update({
-      bank_name: parsed.data.bank_name,
-      card_name: parsed.data.card_name,
-      card_brand: parsed.data.card_brand ?? null,
-      card_number_mask: parsed.data.card_number_mask ?? null,
-      credit_limit: parsed.data.credit_limit,
-      cut_day: parsed.data.cut_day,
-      payment_due_day: parsed.data.payment_due_day,
-      interest_rate_annual: parsed.data.interest_rate_annual_pct / 100,
-      min_payment_pct: parsed.data.min_payment_pct,
-    })
+    .update(
+      card.card_type === 'debit'
+        ? identity
+        : {
+            ...identity,
+            credit_limit: card.credit_limit,
+            opening_balance: card.opening_balance,
+            cut_day: card.cut_day,
+            payment_due_day: card.payment_due_day,
+            interest_rate_annual: card.interest_rate_annual_pct / 100,
+            min_payment_pct: card.min_payment_pct,
+          },
+    )
     .eq('id', cardId);
 
   if (error) {
@@ -104,6 +180,7 @@ export async function editCreditCardAction(formData: FormData) {
   }
 
   revalidatePath('/app/tarjetas');
+  revalidatePath('/app');
   redirect('/app/tarjetas');
 }
 
@@ -169,9 +246,16 @@ export async function registerPaymentAction(formData: FormData) {
 
   const { data: card } = await supabase
     .from('credit_cards')
-    .select('currency')
+    .select('currency, card_type')
     .eq('id', cardId as string)
     .single();
+
+  if (card?.card_type === 'debit') {
+    redirect(
+      `/app/tarjetas/${cardId}/pago?error=` +
+        encodeURIComponent('Una tarjeta de débito no se paga: sus compras ya salieron de la cuenta.'),
+    );
+  }
 
   const { error } = await supabase.from('transactions').insert({
     user_id: user.id,

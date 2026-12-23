@@ -80,7 +80,9 @@ export async function computeDashboardAlerts(
     .from('credit_cards')
     .select('bank_name, card_name, utilization_pct, payment_due_day, current_balance')
     .eq('user_id', userId)
-    .eq('status', 'active');
+    .eq('status', 'active')
+    // Solo las de crédito tienen utilización y fecha de pago; la de débito no debe nada.
+    .eq('card_type', 'credit');
 
   for (const card of cards ?? []) {
     const utilization = card.utilization_pct ?? 0;
@@ -93,7 +95,7 @@ export async function computeDashboardAlerts(
       });
     }
 
-    if (card.current_balance > 0) {
+    if (card.current_balance > 0 && card.payment_due_day !== null) {
       const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
       let daysUntilDue = card.payment_due_day - today.getDate();
       if (daysUntilDue < 0) {
