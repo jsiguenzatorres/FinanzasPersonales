@@ -4,11 +4,14 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import {
   categoryCreateSchema,
+  categoryQuickCreateSchema,
   categoryUpdateSchema,
   categoryVisibilitySchema,
+  type CategoryCreateInput,
 } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { hasDuplicateName, planVisibilityChange, type CategoryNode } from './rules';
+import type { QuickCategoryResult } from './quick-types';
 
 /**
  * Configuración → Categorías de gasto. Las categorías del sistema (user_id null) no se editan: el usuario las oculta
@@ -44,6 +47,48 @@ async function siblingsOf(supabase: Supabase, parentId: string | null) {
   return data ?? [];
 }
 
+type InsertResult =
+  | { ok: true; id: string | null; parent: { id: string; name: string; icon: string | null } | null }
+  | { ok: false; error: string };
+
+/** Valida y guarda una categoría propia. La comparten el alta de Configuración (que redirige) y el alta rápida. */
+async function insertCategory(supabase: Supabase, userId: string, input: CategoryCreateInput): Promise<InsertResult> {
+  const { name, parent_id, money_class, icon } = input;
+
+  let parent: { id: string; name: string; icon: string | null } | null = null;
+  if (parent_id) {
+    const { data } = await supabase
+      .from('categories')
+      .select('id, name, icon, parent_id')
+      .eq('id', parent_id)
+      .maybeSingle();
+    // El padre tiene que existir (RLS solo deja ver las del sistema y las propias) y ser un grupo, no una subcategoría.
+    if (!data || data.parent_id) return { ok: false, error: 'Elige un grupo válido.' };
+    parent = { id: data.id, name: data.name, icon: data.icon };
+  }
+
+  if (hasDuplicateName(await siblingsOf(supabase, parent_id ?? null), name)) {
+    return { ok: false, error: 'Ya existe una categoría con ese nombre en ese grupo.' };
+  }
+
+  const { data, error } = await supabase
+    .from('categories')
+    .insert({
+      user_id: userId,
+      parent_id: parent_id ?? null,
+      name,
+      icon: parent_id ? null : (icon ?? null), // el ícono solo aplica a los grupos
+      money_class,
+      is_system: false,
+      sort_order: 1000, // después de las del sistema, que usan 1-5
+    })
+    .select('id')
+    .single();
+  if (error) return { ok: false, error: 'No se pudo guardar la categoría.' };
+
+  return { ok: true, id: data?.id ?? null, parent };
+}
+
 export async function createCategoryAction(formData: FormData) {
   const parsed = categoryCreateSchema.safeParse({
     name: formData.get('name'),
@@ -54,34 +99,63 @@ export async function createCategoryAction(formData: FormData) {
   if (!parsed.success) fail(parsed.error.issues[0]?.message ?? 'Datos inválidos.');
 
   const { supabase, user } = await currentUser();
-  const { name, parent_id, money_class, icon } = parsed.data;
+  const result = await insertCategory(supabase, user.id, parsed.data);
+  if (!result.ok) fail(result.error);
 
-  if (parent_id) {
-    const { data: parent } = await supabase
-      .from('categories')
-      .select('id, parent_id')
-      .eq('id', parent_id)
-      .maybeSingle();
-    // El padre tiene que existir (RLS solo deja ver las del sistema y las propias) y ser un grupo, no una subcategoría.
-    if (!parent || parent.parent_id) fail('Elige un grupo válido.');
+  done(parsed.data.parent_id ? 'Categoría agregada.' : 'Grupo agregado. Agrégale categorías para poder usarlo.');
+}
+
+/**
+ * Alta rápida desde los formularios de gasto, suscripción y presupuesto: devuelve la categoría creada en lugar de
+ * redirigir, para que el formulario la agregue al selector sin perder lo que el usuario llevaba escrito.
+ * Con `with_first_subcategory` (grupo nuevo) crea también una subcategoría con el mismo nombre, para poder usarla ya.
+ */
+export async function createCategoryQuickAction(input: unknown): Promise<QuickCategoryResult> {
+  const parsed = categoryQuickCreateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' };
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: 'Tu sesión venció. Vuelve a iniciar sesión.' };
+
+  const { with_first_subcategory, ...base } = parsed.data;
+  const data: CategoryCreateInput = { ...base, icon: base.icon || undefined };
+  const failed = { ok: false, error: 'No se pudo guardar la categoría.' } as const;
+
+  const first = await insertCategory(supabase, user.id, data);
+  if (!first.ok) return first;
+  if (!first.id) return failed;
+
+  let result: QuickCategoryResult;
+  if (first.parent) {
+    result = {
+      ok: true,
+      group: first.parent,
+      category: { id: first.id, name: data.name, parent_id: first.parent.id },
+    };
+  } else {
+    const group = { id: first.id, name: data.name, icon: data.icon ?? null };
+    if (!with_first_subcategory) {
+      result = { ok: true, group, category: { id: first.id, name: data.name, parent_id: null } };
+    } else {
+      const child = await insertCategory(supabase, user.id, {
+        name: data.name,
+        parent_id: first.id,
+        money_class: data.money_class,
+      });
+      if (!child.ok || !child.id) {
+        // No dejar un grupo vacío huérfano si la subcategoría no se pudo crear.
+        await supabase.from('categories').delete().eq('id', first.id).eq('user_id', user.id);
+        return failed;
+      }
+      result = { ok: true, group, category: { id: child.id, name: data.name, parent_id: first.id } };
+    }
   }
 
-  if (hasDuplicateName(await siblingsOf(supabase, parent_id ?? null), name)) {
-    fail('Ya existe una categoría con ese nombre en ese grupo.');
-  }
-
-  const { error } = await supabase.from('categories').insert({
-    user_id: user.id,
-    parent_id: parent_id ?? null,
-    name,
-    icon: parent_id ? null : (icon ?? null), // el ícono solo aplica a los grupos
-    money_class,
-    is_system: false,
-    sort_order: 1000, // después de las del sistema, que usan 1-5
-  });
-  if (error) fail('No se pudo guardar la categoría.');
-
-  done(parent_id ? 'Categoría agregada.' : 'Grupo agregado. Agrégale categorías para poder usarlo.');
+  revalidatePath(PAGE);
+  return result;
 }
 
 export async function updateCategoryAction(formData: FormData) {

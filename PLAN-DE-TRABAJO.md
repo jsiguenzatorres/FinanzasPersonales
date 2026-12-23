@@ -365,9 +365,11 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - **Elementos del sistema** (las categorías predefinidas, que son filas compartidas): no se modifican; el usuario las
     **renombra solo para él** con una tabla de ajustes por usuario (`user_category_overrides`: usuario, categoría, nombre) y la
     app muestra ese nombre. **Requiere migración**. Hoy solo se pueden ocultar y renombrar las propias.
-  - **Alta desde el formulario:** opción «Agregar categoría…» en el propio selector (sin perder lo que se llevaba escrito) más un
-    enlace «Administrar categorías». **Sin migración** para las categorías de gasto; se puede hacer ya, en gastos, suscripciones
-    y presupuesto (**Sonnet**).
+  - **Alta desde el formulario:** ✅ hecho (2026-12-23, **sin migración**) para las categorías de gasto. «Agregar categoría» en el
+    selector de gastos y suscripciones (nuevo y editar) elige el grupo o crea uno nuevo, y en el presupuesto crea un grupo nuevo; todo
+    sin salir de la pantalla ni perder lo escrito, y deja la categoría ya seleccionada. Un grupo nuevo se crea con una subcategoría del
+    mismo nombre, porque los gastos solo se registran en subcategorías. Componente reutilizable `components/category-quick-add.tsx`
+    y acción `createCategoryQuickAction`. Pendiente: un enlace «Administrar categorías» desde esos formularios.
   - **Suscripciones** (la captura del pedido): «Categoría» usa las categorías de gasto, así que ya se puede ocultar o agregar
     desde Configuración, pero no desde el formulario ni renombrar las predefinidas (p. ej. «Videojuegos / Hobbies»).
     «Frecuencia» **no** pasa a catálogo: cada valor decide cómo se calcula el próximo cobro y el gasto mensual equivalente

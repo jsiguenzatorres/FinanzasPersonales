@@ -24,6 +24,17 @@ export const categoryCreateSchema = z.object({
 
 export type CategoryCreateInput = z.infer<typeof categoryCreateSchema>;
 
+/**
+ * Alta rápida desde un formulario de gastos, suscripciones o presupuesto. Igual que `categoryCreateSchema` y, para un grupo
+ * nuevo, `with_first_subcategory` crea también una subcategoría con el mismo nombre: así el grupo se puede usar de inmediato
+ * (los gastos solo se registran en subcategorías) sin obligar a ir a Configuración.
+ */
+export const categoryQuickCreateSchema = categoryCreateSchema.extend({
+  with_first_subcategory: z.boolean().optional(),
+});
+
+export type CategoryQuickCreateInput = z.infer<typeof categoryQuickCreateSchema>;
+
 /** Renombrar o reclasificar una categoría propia (las del sistema no se editan: se ocultan). */
 export const categoryUpdateSchema = z.object({
   category_id: uuidSchema,

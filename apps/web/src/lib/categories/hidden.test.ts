@@ -1,25 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { fetchHiddenCategoryIds, includeCurrentCategory, type CategoryOption } from './hidden';
+import { fetchHiddenCategoryIds, fetchVisibleGroups, includeCurrentCategory, type CategoryOption } from './hidden';
 
 type Client = Parameters<typeof fetchHiddenCategoryIds>[0];
 
 /** Cliente de Supabase mínimo: cada tabla responde con las filas que se le indican y se anotan las consultas. */
 function fakeClient(tables: Record<string, unknown>) {
   const queried: string[] = [];
+  const filters: unknown[][] = [];
   const client = {
     from(table: string) {
       queried.push(table);
       const result = { data: tables[table] ?? null, error: null };
       const chain: Record<string, unknown> = {
-        select: () => chain,
-        eq: () => chain,
         maybeSingle: () => Promise.resolve(result),
         then: (resolve: (value: typeof result) => unknown) => resolve(result),
       };
+      for (const method of ['select', 'eq', 'is', 'order']) {
+        chain[method] = (...args: unknown[]) => {
+          filters.push([method, ...args]);
+          return chain;
+        };
+      }
       return chain;
     },
   } as unknown as Client;
-  return { client, queried };
+  return { client, queried, filters };
 }
 
 const CAFE: CategoryOption = { id: 'cafe', name: 'Cafeterías', parent_id: 'comida' };
@@ -57,5 +62,20 @@ describe('includeCurrentCategory', () => {
   it('deja la lista igual si la categoría actual ya no existe', async () => {
     const { client } = fakeClient({});
     expect(await includeCurrentCategory(client, [CAFE], 'borrada')).toEqual([CAFE]);
+  });
+});
+
+describe('fetchVisibleGroups', () => {
+  const group = (id: string) => ({ id, name: `Grupo ${id}`, icon: null });
+
+  it('pide solo los grupos sin archivar y quita los que el usuario ocultó', async () => {
+    const { client, filters } = fakeClient({ categories: [group('a'), group('b'), group('c')] });
+    const groups = await fetchVisibleGroups(client, new Set(['b']));
+    expect(groups.map((g) => g.id)).toEqual(['a', 'c']);
+    expect(filters).toEqual(expect.arrayContaining([['is', 'parent_id', null], ['is', 'archived_at', null]]));
+  });
+
+  it('devuelve una lista vacía si no hay grupos', async () => {
+    expect(await fetchVisibleGroups(fakeClient({}).client, new Set())).toEqual([]);
   });
 });

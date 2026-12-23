@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   Card,
   CardContent,
@@ -10,6 +11,9 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { Repeat } from 'lucide-react';
+import { CategoryQuickAdd } from '@/components/category-quick-add';
+import { mergeGroup } from '@/lib/categories/options';
+import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
 import { SubmitButton } from '@/components/submit-button';
 import { createSubscriptionAction, editSubscriptionAction } from '@/lib/subscriptions/actions';
 
@@ -46,12 +50,26 @@ const FREQUENCIES = [
 
 export function SubscriptionForm({
   categories,
+  categoryGroups,
   initialValues,
 }: {
   categories: CategoryOption[];
+  /** Grupos que se ofrecen al agregar una categoría desde este formulario. */
+  categoryGroups: GroupRef[];
   initialValues?: SubscriptionInitialValues;
 }) {
   const isEditing = !!initialValues;
+  const [categoryId, setCategoryId] = useState(initialValues?.category_id ?? '');
+  // Categorías y grupos agregados desde este mismo formulario (se suman a los que llegaron del servidor).
+  const [addedCategories, setAddedCategories] = useState<CategoryOption[]>([]);
+  const [addedGroups, setAddedGroups] = useState<GroupRef[]>([]);
+
+  function handleCategoryCreated({ category, group }: { category: CategoryRef; group: GroupRef }) {
+    setAddedCategories((prev) => [...prev, { id: category.id, name: category.name }]);
+    setAddedGroups((prev) => mergeGroup(prev, group));
+    setCategoryId(category.id);
+  }
+
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -145,24 +163,28 @@ export function SubscriptionForm({
             </div>
           </div>
 
-          {categories.length > 0 && (
-            <div className="space-y-1.5">
-              <Label htmlFor="category_id">Categoría (opcional)</Label>
-              <select
-                id="category_id"
-                name="category_id"
-                defaultValue={initialValues?.category_id ?? ''}
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="">Sin categoría</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="category_id">Categoría (opcional)</Label>
+            <select
+              id="category_id"
+              name="category_id"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">Sin categoría</option>
+              {[...categories, ...addedCategories].map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <CategoryQuickAdd
+              mode="subcategory"
+              groups={addedGroups.reduce(mergeGroup, categoryGroups)}
+              onCreated={handleCategoryCreated}
+            />
+          </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="cancel_url">Enlace para cancelar (opcional)</Label>

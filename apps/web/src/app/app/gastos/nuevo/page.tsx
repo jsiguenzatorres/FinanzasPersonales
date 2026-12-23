@@ -1,13 +1,14 @@
 import { ExpenseForm } from './expense-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
-import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
+import { fetchHiddenCategoryIds, fetchVisibleGroups } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 
 export default async function NewExpensePage() {
   const supabase = await createSupabaseServerClient();
+  const hiddenIdsPromise = fetchHiddenCategoryIds(supabase);
 
-  const [{ data: categoryRows }, { data: accounts }, { data: currencies }, { data: cards }, spaces, hiddenCategoryIds] =
+  const [{ data: categoryRows }, { data: accounts }, { data: currencies }, { data: cards }, spaces, hiddenCategoryIds, categoryGroups] =
     await Promise.all([
       supabase
         .from('categories')
@@ -26,7 +27,8 @@ export default async function NewExpensePage() {
         .eq('status', 'active')
         .order('created_at', { ascending: true }),
       getMySpaces(),
-      fetchHiddenCategoryIds(supabase),
+      hiddenIdsPromise,
+      hiddenIdsPromise.then((ids) => fetchVisibleGroups(supabase, ids)),
     ]);
 
   const rawCategories = withoutHidden(categoryRows ?? [], hiddenCategoryIds);
@@ -57,6 +59,7 @@ export default async function NewExpensePage() {
   return (
     <div className="mx-auto max-w-md">
       <ExpenseForm
+        categoryGroups={categoryGroups}
         categories={categories}
         accounts={accounts ?? []}
         cards={cardOptions}

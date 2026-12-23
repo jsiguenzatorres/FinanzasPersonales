@@ -4,18 +4,12 @@ import { ChevronLeft, Eye, EyeOff, Pencil, Tags } from 'lucide-react';
 import { CATEGORY_NAME_MAX_LENGTH } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { SubmitButton } from '@/components/submit-button';
+import { MONEY_CLASSES, MONEY_CLASS_LABELS } from '@/lib/categories/money-classes';
 import {
   createCategoryAction,
   setCategoryVisibilityAction,
   updateCategoryAction,
 } from '@/lib/categories/actions';
-
-const MONEY_CLASSES = [
-  { value: 'need', label: 'Necesidad' },
-  { value: 'want', label: 'Deseo' },
-  { value: 'savings_debt', label: 'Ahorro o deuda' },
-];
-const MONEY_CLASS_LABELS = Object.fromEntries(MONEY_CLASSES.map((m) => [m.value, m.label]));
 
 const SELECT_CLASS =
   'flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';

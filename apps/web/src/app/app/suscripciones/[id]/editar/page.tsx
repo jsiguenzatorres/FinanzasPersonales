@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { SubscriptionForm } from '../../nueva/subscription-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { fetchHiddenCategoryIds, includeCurrentCategory } from '@/lib/categories/hidden';
+import { fetchHiddenCategoryIds, fetchVisibleGroups, includeCurrentCategory } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 
 export default async function EditSubscriptionPage({
@@ -12,7 +12,9 @@ export default async function EditSubscriptionPage({
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: sub }, { data: categoryRows }, hiddenCategoryIds] = await Promise.all([
+  const hiddenIdsPromise = fetchHiddenCategoryIds(supabase);
+
+  const [{ data: sub }, { data: categoryRows }, hiddenCategoryIds, categoryGroups] = await Promise.all([
     supabase.from('subscriptions').select('*').eq('id', id).single(),
     supabase
       .from('categories')
@@ -20,7 +22,8 @@ export default async function EditSubscriptionPage({
       .is('archived_at', null)
       .not('parent_id', 'is', null)
       .order('name'),
-    fetchHiddenCategoryIds(supabase),
+    hiddenIdsPromise,
+    hiddenIdsPromise.then((ids) => fetchVisibleGroups(supabase, ids)),
   ]);
 
   if (!sub) notFound();
@@ -36,6 +39,7 @@ export default async function EditSubscriptionPage({
     <div className="mx-auto max-w-lg">
       <SubscriptionForm
         categories={categories}
+        categoryGroups={categoryGroups}
         initialValues={{
           id: sub.id,
           service_name: sub.service_name,
