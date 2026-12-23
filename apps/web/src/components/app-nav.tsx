@@ -28,6 +28,7 @@ import {
   User,
   ShieldCheck,
   Users,
+  Settings,
 } from 'lucide-react';
 import { cn } from '@flowfinance/ui';
 import { signOutAction } from '@/lib/auth/actions';
@@ -52,6 +53,7 @@ const NAV_ITEMS = [
   { href: '/app/presupuesto', label: 'Presupuesto', icon: Target },
   { href: '/app/espacios', label: 'Espacios', icon: Users },
   { href: '/app/finn', label: 'Neto', icon: Bot },
+  { href: '/app/configuracion', label: 'Configuración', icon: Settings },
 ];
 
 const BOTTOM_NAV_HREFS = ['/app', '/app/gastos', '/app/cuentas', '/app/tarjetas'];

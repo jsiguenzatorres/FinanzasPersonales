@@ -1,11 +1,13 @@
 import { ExpenseForm } from './expense-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
+import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
+import { withoutHidden } from '@/lib/categories/rules';
 
 export default async function NewExpensePage() {
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: rawCategories }, { data: accounts }, { data: currencies }, { data: cards }, spaces] =
+  const [{ data: categoryRows }, { data: accounts }, { data: currencies }, { data: cards }, spaces, hiddenCategoryIds] =
     await Promise.all([
       supabase
         .from('categories')
@@ -24,7 +26,10 @@ export default async function NewExpensePage() {
         .eq('status', 'active')
         .order('created_at', { ascending: true }),
       getMySpaces(),
+      fetchHiddenCategoryIds(supabase),
     ]);
+
+  const rawCategories = withoutHidden(categoryRows ?? [], hiddenCategoryIds);
 
   const parentIds = Array.from(
     new Set((rawCategories ?? []).map((c) => c.parent_id).filter((id): id is string => !!id)),

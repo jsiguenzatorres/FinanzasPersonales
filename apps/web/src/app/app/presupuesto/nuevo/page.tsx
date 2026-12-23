@@ -1,17 +1,28 @@
 import { BudgetForm } from './budget-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
+import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
+import { withoutHidden } from '@/lib/categories/rules';
 
 export default async function NewBudgetPage() {
   const supabase = await createSupabaseServerClient();
   const spaces = await getMySpaces();
 
-  const { data: allCategories } = await supabase
-    .from('categories')
-    .select('id, name, icon, parent_id')
-    .is('archived_at', null);
+  // Se leen todas (incluso archivadas) para que el gasto de subcategorías ocultas siga sumando a su grupo;
+  // solo se ofrecen para presupuestar los grupos que el usuario no ocultó.
+  const [{ data: allCategories }, hiddenCategoryIds] = await Promise.all([
+    supabase.from('categories').select('id, name, icon, parent_id, archived_at'),
+    fetchHiddenCategoryIds(supabase),
+  ]);
 
-  const parentCategories = (allCategories ?? []).filter((c) => !c.parent_id);
+  const unavailableIds = new Set([
+    ...hiddenCategoryIds,
+    ...(allCategories ?? []).filter((c) => c.archived_at).map((c) => c.id),
+  ]);
+  const parentCategories = withoutHidden(
+    (allCategories ?? []).filter((c) => !c.parent_id),
+    unavailableIds,
+  );
   const childToParent = new Map(
     (allCategories ?? [])
       .filter((c) => c.parent_id)
