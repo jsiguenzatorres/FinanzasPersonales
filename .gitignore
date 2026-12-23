@@ -63,3 +63,6 @@ service-account*.json
 
 # Local artifacts
 *.local
+
+# Vista previa local de correos (la genera supabase/templates/build.mjs)
+supabase/templates/vista-previa/

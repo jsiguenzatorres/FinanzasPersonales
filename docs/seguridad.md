@@ -62,7 +62,7 @@ Se configuran en el panel de Supabase (proyecto remoto) y la seguridad del porta
 | Ajuste | Valor requerido | Por qué |
 |---|---|---|
 | Authentication → Sign In / Providers → Email → **Confirm email** | **Activado** | Si está apagado, cualquiera puede registrarse con el correo de otra persona con una contraseña y ver sus préstamos en el portal: la cuenta nace "confirmada" sin demostrar que el correo es suyo. |
-| Authentication → Emails → **SMTP Settings** | SMTP propio (Resend: `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña = clave de API de Resend) | El correo integrado de Supabase solo entrega a miembros de la organización y tiene un límite horario bajo: los usuarios reales no recibirían los correos de confirmación ni los enlaces del portal. |
+| Authentication → Emails → **SMTP Settings** | SMTP propio (Resend: `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña = clave de API de Resend) | El correo integrado de Supabase solo entrega a miembros de la organización y tiene un límite horario bajo: los usuarios reales no recibirían los correos de confirmación ni los enlaces del portal. Paso a paso y plantillas de marca: [correos-auth.md](correos-auth.md). |
 | Authentication → Sign In / Providers → **Allow new users to sign up** | Activado | El portal crea la cuenta de invitado del deudor al enviar el primer enlace. |
 | Authentication → Rate Limits | Revisar "emails sent per hour" | Segunda barrera tras el límite propio del portal. |
 | Authentication → Attack Protection → **CAPTCHA** | Recomendado (Turnstile o hCaptcha) | Frena formularios públicos automatizados. Hoy no está implementado en la app. |
