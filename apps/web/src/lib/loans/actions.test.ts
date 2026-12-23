@@ -1,0 +1,271 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+class RedirectSignal extends Error {
+  constructor(public url: string) {
+    super(`REDIRECT:${url}`);
+  }
+}
+
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn((url: string) => {
+    throw new RedirectSignal(url);
+  }),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+// El catálogo del usuario: cada prueba dice qué elementos existen.
+type Item = { id: string; label: string; behavior: string | null } | null;
+const resolveItem = vi.fn<(...args: unknown[]) => Promise<Item>>();
+vi.mock('@/lib/catalogs/queries', () => ({
+  resolveCatalogItem: (...args: unknown[]) => resolveItem(...args),
+}));
+
+const txInsert = vi.fn((payload: Record<string, unknown>) => {
+  void payload;
+  return { select: () => ({ single: txSingle }) };
+});
+const txSingle = vi.fn();
+const existingTx = vi.fn();
+const loanInsert = vi.fn((payload: Record<string, unknown>) => {
+  void payload;
+  return Promise.resolve({ error: null });
+});
+const currentLoan = vi.fn();
+const updateEq = vi.fn();
+const updateMock = vi.fn((payload: Record<string, unknown>) => {
+  void payload;
+  return { eq: updateEq };
+});
+
+const mockSupabase = {
+  auth: { getUser: vi.fn() },
+  from: vi.fn((table: string) =>
+    table === 'transactions'
+      ? { insert: txInsert, select: () => ({ eq: () => ({ eq: () => ({ single: existingTx }) }) }) }
+      : {
+          insert: loanInsert,
+          update: updateMock,
+          select: () => ({ eq: () => ({ maybeSingle: currentLoan }) }),
+        },
+  ),
+};
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
+}));
+
+const { createFamilyLoanAction, editFamilyLoanAction } = await import('./actions');
+
+const USER_ID = '22222222-2222-4222-8222-222222222222';
+const ACCOUNT_ID = '33333333-3333-4333-8333-333333333333';
+const CARD_ID = '44444444-4444-4444-8444-444444444444';
+const LOAN_ID = '55555555-5555-4555-8555-555555555555';
+const TX_ID = '66666666-6666-4666-8666-666666666666';
+const MODE_EFECTIVO = '77777777-7777-4777-8777-777777777777';
+const MODE_TARJETA = '88888888-8888-4888-8888-888888888888';
+const MODE_RETIRO = '99999999-9999-4999-8999-999999999999';
+const CAT_ALIMENTOS = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const CAT_OTRA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+const ITEMS: Record<string, NonNullable<Item>> = {
+  [MODE_EFECTIVO]: { id: MODE_EFECTIVO, label: 'Efectivo en mano', behavior: 'cash' },
+  [MODE_TARJETA]: { id: MODE_TARJETA, label: 'Compra con mi tarjeta', behavior: 'credit_purchase' },
+  [MODE_RETIRO]: { id: MODE_RETIRO, label: 'Adelanto', behavior: 'credit_cash_advance' },
+  [CAT_ALIMENTOS]: { id: CAT_ALIMENTOS, label: 'Alimentos', behavior: null },
+  [CAT_OTRA]: { id: CAT_OTRA, label: 'Mascotas', behavior: null },
+};
+
+function formData(fields: Record<string, string>): FormData {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+  return fd;
+}
+
+const prestamo = (extra: Record<string, string> = {}) =>
+  formData({
+    person_name: 'Persona Ejemplo',
+    original_amount: '100',
+    currency: 'USD',
+    delivery_date: '2026-12-20',
+    delivery_mode_id: MODE_EFECTIVO,
+    origin_account_id: ACCOUNT_ID,
+    category_id: CAT_ALIMENTOS,
+    reminders_enabled: 'on',
+    ...extra,
+  });
+
+async function redirectOf(fn: () => Promise<void>): Promise<string> {
+  try {
+    await fn();
+  } catch (err) {
+    if (err instanceof RedirectSignal) return err.url;
+    throw err;
+  }
+  throw new Error('Se esperaba un redirect y no ocurrió');
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
+  // Solo existen los elementos de ITEMS, y los ocultos no se aceptan (la consulta real hace lo mismo).
+  resolveItem.mockImplementation(async (_supabase, _kind, id) => ITEMS[id as string] ?? null);
+  txSingle.mockResolvedValue({ data: { id: TX_ID }, error: null });
+  existingTx.mockResolvedValue({ data: { id: TX_ID, amount: 100, user_id: USER_ID } });
+  currentLoan.mockResolvedValue({ data: { category_id: CAT_ALIMENTOS } });
+  updateEq.mockResolvedValue({ error: null });
+});
+
+describe('préstamo nuevo: modalidad de entrega y categoría del catálogo', () => {
+  it('deduce el valor interno de la modalidad elegida y guarda el id y el nombre de la categoría', async () => {
+    const url = await redirectOf(() => createFamilyLoanAction(prestamo()));
+    expect(url).toBe('/app/prestamos');
+    expect(resolveItem).toHaveBeenCalledWith(mockSupabase, 'loan_delivery_mode', MODE_EFECTIVO);
+    expect(resolveItem).toHaveBeenCalledWith(mockSupabase, 'loan_category', CAT_ALIMENTOS);
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        delivery_method: 'cash',
+        delivery_mode_id: MODE_EFECTIVO,
+        category_id: CAT_ALIMENTOS,
+        category: 'Alimentos',
+      }),
+    );
+    expect(txInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'transfer_out', account_id: ACCOUNT_ID }),
+    );
+  });
+
+  it('una modalidad renombrada con comportamiento de compra con tarjeta carga a la tarjeta', async () => {
+    await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({
+          delivery_mode_id: MODE_TARJETA,
+          origin_account_id: '',
+          origin_card_id: CARD_ID,
+        }),
+      ),
+    );
+    expect(txInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'cc_charge', card_id: CARD_ID, account_id: null }),
+    );
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ delivery_method: 'credit_purchase' }),
+    );
+  });
+
+  it('una modalidad que se apoya en el retiro con tarjeta registra un retiro de efectivo', async () => {
+    await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({ delivery_mode_id: MODE_RETIRO, origin_account_id: '', origin_card_id: CARD_ID }),
+      ),
+    );
+    expect(txInsert).toHaveBeenCalledWith(expect.objectContaining({ kind: 'cc_cash_advance' }));
+  });
+
+  it('una modalidad con tarjeta sin elegir tarjeta se rechaza sin registrar nada', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(prestamo({ delivery_mode_id: MODE_TARJETA, origin_account_id: '' })),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(decodeURIComponent(url)).toContain('Selecciona la tarjeta usada');
+    expect(txInsert).not.toHaveBeenCalled();
+    expect(loanInsert).not.toHaveBeenCalled();
+  });
+
+  it('una modalidad que no existe, no es tuya o está oculta se rechaza sin registrar nada', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(prestamo({ delivery_mode_id: CAT_OTRA.replace('b', 'c') })),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(txInsert).not.toHaveBeenCalled();
+    expect(loanInsert).not.toHaveBeenCalled();
+  });
+
+  it('una categoría que no existe o está oculta se rechaza sin registrar nada', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(prestamo({ category_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' })),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(txInsert).not.toHaveBeenCalled();
+    expect(loanInsert).not.toHaveBeenCalled();
+  });
+
+  it('sin categoría guarda null en las dos columnas (es opcional)', async () => {
+    await redirectOf(() => createFamilyLoanAction(prestamo({ category_id: '' })));
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ category_id: null, category: null }),
+    );
+  });
+
+  it('vincular un gasto ya registrado no pide modalidad: usa «transfer» y deja que la base enlace la predefinida', async () => {
+    await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({
+          existing_transaction_id: TX_ID,
+          linked_amount: '40',
+          delivery_mode_id: '',
+          delivery_method: 'transfer',
+          origin_account_id: '',
+        }),
+      ),
+    );
+    expect(txInsert).not.toHaveBeenCalled();
+    const payload = loanInsert.mock.calls[0]?.[0] ?? {};
+    expect(payload).toMatchObject({
+      delivery_method: 'transfer',
+      transaction_id: TX_ID,
+      linked_amount: 40,
+    });
+    expect(payload).not.toHaveProperty('delivery_mode_id');
+  });
+});
+
+describe('préstamo existente: categoría de destino', () => {
+  const edicion = (extra: Record<string, string> = {}) =>
+    formData({
+      loan_id: LOAN_ID,
+      person_name: 'Persona Ejemplo',
+      reminders_enabled: 'on',
+      category_id: CAT_ALIMENTOS,
+      ...extra,
+    });
+
+  it('acepta la categoría que el préstamo ya tenía aunque se haya ocultado', async () => {
+    const url = await redirectOf(() => editFamilyLoanAction(edicion()));
+    expect(url).toBe(`/app/prestamos/${LOAN_ID}`);
+    expect(resolveItem).toHaveBeenCalledWith(
+      mockSupabase,
+      'loan_category',
+      CAT_ALIMENTOS,
+      CAT_ALIMENTOS,
+    );
+  });
+
+  it('cambia la categoría y su nombre', async () => {
+    await redirectOf(() => editFamilyLoanAction(edicion({ category_id: CAT_OTRA })));
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ category_id: CAT_OTRA, category: 'Mascotas' }),
+    );
+  });
+
+  it('una categoría oculta distinta de la que ya tenía vuelve al formulario sin guardar', async () => {
+    const url = await redirectOf(() =>
+      editFamilyLoanAction(edicion({ category_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' })),
+    );
+    expect(url).toContain(`/app/prestamos/${LOAN_ID}/editar?error=`);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('quitar la categoría guarda null cuando el préstamo tenía una', async () => {
+    await redirectOf(() => editFamilyLoanAction(edicion({ category_id: '' })));
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ category_id: null, category: null }),
+    );
+  });
+
+  it('un préstamo con texto de categoría anterior a los catálogos lo conserva si no se elige una', async () => {
+    currentLoan.mockResolvedValue({ data: { category_id: null } });
+    await redirectOf(() => editFamilyLoanAction(edicion({ category_id: '' })));
+    const payload = updateMock.mock.calls[0]?.[0] ?? {};
+    expect(payload).not.toHaveProperty('category');
+    expect(payload).not.toHaveProperty('category_id');
+  });
+});

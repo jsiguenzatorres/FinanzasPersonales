@@ -1,5 +1,6 @@
 import { LoanForm } from './loan-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 
 export default async function NewFamilyLoanPage({
   searchParams,
@@ -9,7 +10,16 @@ export default async function NewFamilyLoanPage({
   const { existing_transaction_id: existingTransactionId } = await searchParams;
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: accounts }, { data: currencies }, { data: cards }, existingTxResult] = await Promise.all([
+  const [
+    deliveryModes,
+    categories,
+    { data: accounts },
+    { data: currencies },
+    { data: cards },
+    existingTxResult,
+  ] = await Promise.all([
+    fetchCatalogOptions(supabase, 'loan_delivery_mode'),
+    fetchCatalogOptions(supabase, 'loan_category'),
     supabase
       .from('accounts')
       .select('id, name, currency')
@@ -42,6 +52,8 @@ export default async function NewFamilyLoanPage({
   return (
     <div className="mx-auto max-w-md">
       <LoanForm
+        deliveryModes={deliveryModes}
+        categories={categories}
         accounts={accounts ?? []}
         cards={cardOptions}
         currencies={currencies ?? []}

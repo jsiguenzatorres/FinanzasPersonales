@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   CATALOG_LABEL_MAX_LENGTH,
+  DELIVERY_BEHAVIOR_LABELS,
   INCOME_BEHAVIOR_LABELS,
   catalogItemCreateSchema,
   catalogItemRenameSchema,
 } from './catalog';
+import { deliveryMethodSchema } from './family-loan';
 import { incomeTypeSchema } from './income';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -77,6 +79,43 @@ describe('INCOME_BEHAVIOR_LABELS', () => {
   it('tiene un nombre para cada uno de los 8 valores internos, y solo para ellos', () => {
     expect(Object.keys(INCOME_BEHAVIOR_LABELS).sort()).toEqual(
       [...incomeTypeSchema.options].sort(),
+    );
+  });
+});
+
+describe('catálogos de préstamos', () => {
+  it('una categoría de destino solo lleva nombre', () => {
+    const r = catalogItemCreateSchema.safeParse({ kind: 'loan_category', label: ' Mascotas ' });
+    expect(r.success && r.data).toEqual({ kind: 'loan_category', label: 'Mascotas' });
+  });
+
+  it('una modalidad de entrega necesita decir en qué forma interna se apoya', () => {
+    expect(
+      catalogItemCreateSchema.safeParse({ kind: 'loan_delivery_mode', label: 'Remesadora' })
+        .success,
+    ).toBe(false);
+    expect(
+      catalogItemCreateSchema.safeParse({
+        kind: 'loan_delivery_mode',
+        label: 'Remesadora',
+        behavior: 'inventado',
+      }).success,
+    ).toBe(false);
+    const ok = catalogItemCreateSchema.safeParse({
+      kind: 'loan_delivery_mode',
+      label: 'Remesadora',
+      behavior: 'transfer',
+    });
+    expect(ok.success && ok.data).toEqual({
+      kind: 'loan_delivery_mode',
+      label: 'Remesadora',
+      behavior: 'transfer',
+    });
+  });
+
+  it('DELIVERY_BEHAVIOR_LABELS tiene un nombre para cada forma interna, y solo para ellas', () => {
+    expect(Object.keys(DELIVERY_BEHAVIOR_LABELS).sort()).toEqual(
+      [...deliveryMethodSchema.options].sort(),
     );
   });
 });

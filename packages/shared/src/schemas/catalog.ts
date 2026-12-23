@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { incomeTypeSchema } from './income';
+import { deliveryMethodSchema } from './family-loan';
 import { uuidSchema } from './common';
 
 /**
@@ -45,19 +46,39 @@ export const INCOME_BEHAVIOR_LABELS: Record<z.infer<typeof incomeTypeSchema>, st
 };
 
 /**
- * Alta de un elemento del catálogo. Un tipo de ingreso necesita decir en cuál de los valores internos se
- * apoya; un banco no lleva comportamiento.
+ * Modalidades de entrega internas y cómo se llaman: sobre cuál se apoya una modalidad propia. De ese valor
+ * depende la lógica del préstamo (compra o retiro con tarjeta piden la tarjeta; el retiro avisa de su costo).
+ */
+export const DELIVERY_BEHAVIOR_LABELS: Record<z.infer<typeof deliveryMethodSchema>, string> = {
+  cash: 'Efectivo',
+  transfer: 'Transferencia',
+  debit: 'Débito',
+  credit_purchase: 'Compra con tarjeta para el familiar',
+  credit_cash_advance: 'Retiro de efectivo con tarjeta',
+  bitcoin: 'Bitcoin',
+  crypto: 'Otra criptomoneda',
+};
+
+/**
+ * Alta de un elemento del catálogo. Un tipo de ingreso y una modalidad de entrega necesitan decir en cuál de los
+ * valores internos se apoyan; un banco y una categoría de destino no llevan comportamiento.
  */
 export const catalogItemCreateSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('bank'), label: catalogLabelSchema }),
+    z.object({ kind: z.literal('loan_category'), label: catalogLabelSchema }),
     z.object({
       kind: z.literal('income_type'),
       label: catalogLabelSchema,
       behavior: incomeTypeSchema,
     }),
+    z.object({
+      kind: z.literal('loan_delivery_mode'),
+      label: catalogLabelSchema,
+      behavior: deliveryMethodSchema,
+    }),
   ])
-  .describe('Por ahora solo bancos y tipos de ingreso');
+  .describe('Por ahora bancos, tipos de ingreso, y categoría y modalidad de entrega de préstamos');
 
 export type CatalogItemCreateInput = z.infer<typeof catalogItemCreateSchema>;
 

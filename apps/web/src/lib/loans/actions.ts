@@ -8,11 +8,32 @@ import {
   familyLoanPaymentCreateSchema,
 } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveCatalogItem } from '@/lib/catalogs/queries';
 
 const CARD_DELIVERY_METHODS = ['credit_purchase', 'credit_cash_advance'];
 
+const MODE_ERROR = 'La modalidad de entrega elegida no existe o está oculta. Elige otra de la lista.';
+const CATEGORY_ERROR = 'La categoría de destino elegida no existe o está oculta. Elige otra de la lista.';
+
+function textOf(value: FormDataEntryValue | null): string | null {
+  return typeof value === 'string' && value ? value : null;
+}
+
 export async function createFamilyLoanAction(formData: FormData) {
   const existingTxId = formData.get('existing_transaction_id');
+
+  const supabase = await createSupabaseServerClient();
+
+  // La modalidad y la categoría salen del catálogo del usuario. De la modalidad se deduce el valor interno
+  // (`delivery_method`) del que depende la lógica (tarjeta o cuenta, aviso del retiro). El vínculo a un gasto ya
+  // registrado no pide modalidad: manda `delivery_method` («transfer») y la base enlaza la predefinida.
+  const modeId = textOf(formData.get('delivery_mode_id'));
+  const mode = modeId ? await resolveCatalogItem(supabase, 'loan_delivery_mode', modeId) : null;
+  if (modeId && !mode) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(MODE_ERROR));
+
+  const categoryId = textOf(formData.get('category_id'));
+  const category = categoryId ? await resolveCatalogItem(supabase, 'loan_category', categoryId) : null;
+  if (categoryId && !category) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(CATEGORY_ERROR));
 
   const raw = {
     person_name: formData.get('person_name'),
@@ -21,10 +42,11 @@ export async function createFamilyLoanAction(formData: FormData) {
     original_amount: Number(formData.get('original_amount')),
     currency: formData.get('currency'),
     delivery_date: formData.get('delivery_date'),
-    delivery_method: formData.get('delivery_method'),
+    delivery_method: mode?.behavior ?? formData.get('delivery_method'),
+    delivery_mode_id: mode?.id,
     origin_account_id: formData.get('origin_account_id') || undefined,
     origin_card_id: formData.get('origin_card_id') || undefined,
-    category: formData.get('category') || undefined,
+    category_id: category?.id,
     agreed_payment_date: formData.get('agreed_payment_date') || undefined,
     notes: formData.get('notes') || undefined,
     reminders_enabled: formData.get('reminders_enabled') === 'on',
@@ -39,7 +61,6 @@ export async function createFamilyLoanAction(formData: FormData) {
     redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -113,11 +134,13 @@ export async function createFamilyLoanAction(formData: FormData) {
     currency: parsed.data.currency,
     delivery_date: parsed.data.delivery_date,
     delivery_method: parsed.data.delivery_method,
+    ...(mode ? { delivery_mode_id: mode.id } : {}),
     origin_account_id: parsed.data.origin_account_id ?? null,
     origin_card_id: parsed.data.origin_card_id ?? null,
     transaction_id: transactionId,
     linked_amount: linkedAmount,
-    category: parsed.data.category ?? null,
+    category_id: category?.id ?? null,
+    category: category?.label ?? null, // copia del nombre: otras pantallas y el portal del deudor la leen
     agreed_payment_date: parsed.data.agreed_payment_date ?? null,
     notes: parsed.data.notes ?? null,
     reminders_enabled: parsed.data.reminders_enabled,
@@ -140,11 +163,27 @@ export async function editFamilyLoanAction(formData: FormData) {
   const loanId = formData.get('loan_id');
   if (typeof loanId !== 'string') return;
 
+  const supabase = await createSupabaseServerClient();
+
+  // Se acepta la categoría que el préstamo ya tenía aunque se haya ocultado después.
+  const { data: current } = await supabase
+    .from('family_loans')
+    .select('category_id')
+    .eq('id', loanId)
+    .maybeSingle();
+  const categoryId = textOf(formData.get('category_id'));
+  const category = categoryId
+    ? await resolveCatalogItem(supabase, 'loan_category', categoryId, current?.category_id)
+    : null;
+  if (categoryId && !category) {
+    redirect(`/app/prestamos/${loanId}/editar?error=` + encodeURIComponent(CATEGORY_ERROR));
+  }
+
   const parsed = familyLoanUpdateSchema.safeParse({
     person_name: formData.get('person_name'),
     relationship: formData.get('relationship') || undefined,
     person_email: formData.get('person_email') || undefined,
-    category: formData.get('category') || undefined,
+    category_id: category?.id,
     agreed_payment_date: formData.get('agreed_payment_date') || undefined,
     notes: formData.get('notes') || undefined,
     reminders_enabled: formData.get('reminders_enabled') === 'on',
@@ -155,14 +194,16 @@ export async function editFamilyLoanAction(formData: FormData) {
     redirect(`/app/prestamos/${loanId}/editar?error=` + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from('family_loans')
     .update({
       person_name: parsed.data.person_name,
       relationship: parsed.data.relationship ?? null,
       person_email: parsed.data.person_email || null,
-      category: parsed.data.category ?? null,
+      // Un préstamo con categoría escrita antes de los catálogos (sin enlazar) la conserva si no se elige otra.
+      ...(category || current?.category_id
+        ? { category_id: category?.id ?? null, category: category?.label ?? null }
+        : {}),
       agreed_payment_date: parsed.data.agreed_payment_date ?? null,
       notes: parsed.data.notes ?? null,
       reminders_enabled: parsed.data.reminders_enabled,

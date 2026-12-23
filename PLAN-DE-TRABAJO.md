@@ -276,12 +276,15 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - **Referencia:** `debts.credit_reference` (texto opcional: número de crédito o de contrato), visible en la lista y en el detalle.
   - **Acreedores y deudores:** ya no una lista de acreedores sino el **directorio de contactos** descrito abajo; `debts.creditor_id`
     se reemplaza por `debts.contact_id` (opcional) y `debts.creditor` (texto) se conserva, rellenado desde el contacto.
-  - **Categoría de destino:** catálogo editable (mismo mecanismo genérico del diseño de Configuración), sembrado con las 12 actuales;
-    selector con «Agregar categoría…» en el propio formulario. `family_loans.category` sigue siendo el texto.
-  - **Modalidad de entrega:** las 7 formas internas siguen fijas porque llevan lógica. Lo editable es **cómo se llaman y cuáles se
-    muestran** (ocultar Bitcoin si no se usa, renombrar «Débito») y **agregar modalidades propias que se apoyan en una de las
-    internas** (p. ej. «Depósito en ventanilla» → transferencia). Se guarda la interna en `delivery_method` y el nombre elegido
-    aparte. Decisión a confirmar con el usuario.
+  - ✅ **Categoría de destino (hecho 2026-12-23):** catálogo editable (mismo mecanismo genérico del diseño de Configuración), sembrado con
+    las 12 actuales; selector con «Agregar categoría de destino» en el formulario de nuevo préstamo y en el de edición, y pantalla en
+    Configuración (`/app/configuracion/categorias-de-prestamo`). `family_loans.category` sigue siendo el texto (copia que la base
+    actualiza al renombrar; la lee el portal del deudor).
+  - ✅ **Modalidad de entrega (hecho 2026-12-23):** las 7 formas internas siguen fijas porque llevan lógica. Lo editable es **cómo se
+    llaman y cuáles se muestran** (ocultar Bitcoin si no se usa, renombrar «Débito») y **agregar modalidades propias que se apoyan en
+    una de las internas** («Funciona como…»; p. ej. «Giro por remesadora» → transferencia). Se guarda la interna en
+    `delivery_method` (de ella dependen la tarjeta o cuenta de origen y el aviso del retiro con tarjeta) y el nombre elegido aparte
+    (`delivery_mode_id`); en el préstamo ya registrado la modalidad no se cambia. Pantalla: `/app/configuracion/modalidades-de-entrega`.
 - **Implementación** (**Sonnet**): selector de crédito y alta rápida; detalle de préstamo y de deuda con el vínculo; catálogos en
   Configuración con la pantalla reutilizable; pruebas unitarias y pgTAP (RLS de `contacts`, FK y `set null`).
 - **Directorio de contactos** (pedido 2026-12-23: «como los favoritos de las apps de los bancos», para deudores y acreedores que se repiten,
@@ -323,8 +326,9 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   nombre que el usuario le puso al tipo. Un tipo propio se apoya en uno de los 8 valores internos («Se cuenta como…»), así que los
   reportes por tipo siguen cuadrando. El clasificador de Neto (`buildClassifyIncomePrompt`) acepta los tipos del usuario
   (`user_types`) y `resolveUserIncomeType` devuelve el elegido; aún no hay pantalla que lo llame. Sin migración nueva (la base ya
-  estaba aplicada). Pendientes (la base ya está lista y aplicada el 2026-12-23): categoría de destino y modalidad de entrega de
-  préstamos, contactos, cuotas sin intereses y vínculo préstamo–crédito (ver «Paquete de migración» más abajo), y el resto de
+  estaba aplicada). ✅ También la **categoría de destino** y la **modalidad de entrega** de los préstamos (rama
+  `feat/catalogos-prestamos`). Pendientes (la base ya está lista y aplicada el 2026-12-23): contactos, cuotas sin intereses y
+  vínculo préstamo–crédito (ver «Paquete de migración» más abajo), y el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.
 - **Pedido original (anotado 2026-12-23).** Los tipos de ingreso («Ingreso laboral», «Freelance», …) no deben ser

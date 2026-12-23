@@ -74,3 +74,46 @@ describe('CatalogSelect', () => {
     expect(html({ kind: 'bank', name: 'bank_id', label: 'Banco', options })).not.toContain('<form');
   });
 });
+
+describe('CatalogSelect — catálogos de préstamos', () => {
+  const modos: CatalogOption[] = [
+    { id: A, label: 'Efectivo', behavior: 'cash', archived: false },
+    {
+      id: B,
+      label: 'Retiro de efectivo con tarjeta',
+      behavior: 'credit_cash_advance',
+      archived: false,
+    },
+  ];
+
+  it('la modalidad de entrega ofrece agregar una y avisa si no hay', () => {
+    expect(
+      html({
+        kind: 'loan_delivery_mode',
+        name: 'delivery_mode_id',
+        label: 'Modalidad',
+        options: modos,
+      }),
+    ).toContain('Agregar modalidad de entrega');
+    expect(
+      html({
+        kind: 'loan_delivery_mode',
+        name: 'delivery_mode_id',
+        label: 'Modalidad',
+        options: [],
+      }),
+    ).toContain('No tienes modalidades de entrega disponibles');
+  });
+
+  it('la categoría de destino es opcional: empieza en «Sin categoría» y ofrece agregar', () => {
+    const salida = html({
+      kind: 'loan_category',
+      name: 'category_id',
+      label: 'Categoría de destino (opcional)',
+      options,
+      emptyLabel: 'Sin categoría',
+    });
+    expect(salida).toContain('<option value="" selected="">Sin categoría</option>');
+    expect(salida).toContain('Agregar categoría de destino');
+  });
+});

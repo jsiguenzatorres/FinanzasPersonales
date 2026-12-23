@@ -79,3 +79,28 @@ describe('CatalogAdmin — vacío', () => {
     expect(html({ kind: 'bank', rows: [] })).toContain('No hay elementos activos');
   });
 });
+
+describe('CatalogAdmin — catálogos de préstamos', () => {
+  it('la modalidad de entrega pide la forma interna y cada una dice cómo funciona', () => {
+    const salida = html({
+      kind: 'loan_delivery_mode',
+      rows: [
+        fila('a', 'Efectivo', { code: 'cash', behavior: 'cash' }),
+        fila('b', 'Remesadora', { behavior: 'transfer' }),
+      ],
+    });
+    expect(salida).toContain('name="behavior"');
+    expect(salida).toContain('Funciona como');
+    expect(salida).toContain('Funciona como Transferencia');
+    expect(salida).not.toContain('Se cuenta como');
+  });
+
+  it('la categoría de destino no pide forma interna', () => {
+    const salida = html({
+      kind: 'loan_category',
+      rows: [fila('a', 'Alimentos', { code: 'alimentos' })],
+    });
+    expect(salida).not.toContain('name="behavior"');
+    expect(salida).toContain('Agregar categoría de destino');
+  });
+});

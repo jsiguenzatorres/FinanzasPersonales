@@ -10,23 +10,10 @@ import {
 } from '@flowfinance/ui';
 import { HandCoins } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
+import { CatalogSelect } from '@/components/catalog-select';
 import { editFamilyLoanAction } from '@/lib/loans/actions';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-
-const LOAN_CATEGORIES = [
-  'Alimentos',
-  'Reparación hogar',
-  'Reparación carro',
-  'Colegiatura',
-  'Recibos / servicios',
-  'Gastos médicos',
-  'Deudas / créditos',
-  'Ropa',
-  'Evento / celebración',
-  'Herramientas / negocio',
-  'Viaje / transporte',
-  'Otro',
-];
 
 export default async function EditFamilyLoanPage({
   params,
@@ -38,6 +25,8 @@ export default async function EditFamilyLoanPage({
   const { data: loan } = await supabase.from('family_loans').select('*').eq('id', id).single();
 
   if (!loan) notFound();
+
+  const categories = await fetchCatalogOptions(supabase, 'loan_category', loan.category_id);
 
   return (
     <div className="mx-auto max-w-md">
@@ -86,22 +75,14 @@ export default async function EditFamilyLoanPage({
                 Enviarle recordatorios de pago
               </label>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="category">Categoría de destino</Label>
-              <select
-                id="category"
-                name="category"
-                defaultValue={loan.category ?? ''}
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="">Sin categoría</option>
-                {LOAN_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CatalogSelect
+              kind="loan_category"
+              name="category_id"
+              label="Categoría de destino"
+              options={categories}
+              defaultValue={loan.category_id}
+              emptyLabel="Sin categoría"
+            />
             <div className="space-y-1.5">
               <Label htmlFor="agreed_payment_date">Fecha de pago acordada</Label>
               <Input

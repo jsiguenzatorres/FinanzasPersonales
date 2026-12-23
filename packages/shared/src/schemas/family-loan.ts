@@ -23,10 +23,14 @@ export const familyLoanCreateSchema = z
     original_amount: moneyAmountSchema.refine((v) => v > 0, { message: 'El monto debe ser mayor a 0' }),
     currency: currencyCodeSchema,
     delivery_date: isoDateSchema,
+    /** Valor interno; la acción lo deduce de la modalidad elegida (`delivery_mode_id`). */
     delivery_method: deliveryMethodSchema,
+    /** Modalidad elegida del catálogo del usuario. Sin ella (vínculo a un gasto) se enlaza la predefinida. */
+    delivery_mode_id: uuidSchema.optional(),
     origin_account_id: uuidSchema.optional(),
     origin_card_id: uuidSchema.optional(),
-    category: z.string().max(50).optional(),
+    /** Categoría de destino del catálogo del usuario. */
+    category_id: uuidSchema.optional(),
     agreed_payment_date: isoDateSchema.optional(),
     notes: z.string().max(2000).optional(),
     reminders_enabled: z.boolean(),
@@ -49,7 +53,7 @@ export const familyLoanUpdateSchema = z.object({
   person_name: z.string().min(1, 'Ingresa el nombre del deudor').max(100),
   relationship: z.string().max(100).optional(),
   person_email: normalizedEmailSchema.max(255).optional().or(z.literal('')),
-  category: z.string().max(50).optional(),
+  category_id: uuidSchema.optional(),
   agreed_payment_date: isoDateSchema.optional(),
   notes: z.string().max(2000).optional(),
   reminders_enabled: z.boolean(),

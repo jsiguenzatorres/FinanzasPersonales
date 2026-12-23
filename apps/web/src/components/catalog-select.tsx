@@ -4,18 +4,12 @@ import { useId, useState, useTransition, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { Button, Input, Label } from '@flowfinance/ui';
 import { Plus } from 'lucide-react';
-import {
-  CATALOG_LABEL_MAX_LENGTH,
-  INCOME_BEHAVIOR_LABELS,
-  type CatalogOption,
-} from '@flowfinance/shared/schemas';
+import { CATALOG_LABEL_MAX_LENGTH, type CatalogOption } from '@flowfinance/shared/schemas';
 import { createCatalogItemQuickAction } from '@/lib/catalogs/actions';
 import { CATALOG_UI, type ManagedKind } from '@/lib/catalogs/config';
 
 const FIELD_CLASS =
   'flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-const BEHAVIORS = Object.entries(INCOME_BEHAVIOR_LABELS) as [string, string][];
 
 /**
  * Selector de un catálogo editable (banco, tipo de ingreso) con «Agregar…» dentro del propio formulario: el usuario
@@ -48,12 +42,13 @@ export function CatalogSelect({
 }) {
   const uid = useId();
   const ui = CATALOG_UI[kind];
+  const behaviors = ui.behavior;
   const [items, setItems] = useState<CatalogOption[]>(options);
   const [value, setValue] = useState(defaultValue ?? (emptyLabel ? '' : (options[0]?.id ?? '')));
 
   const [open, setOpen] = useState(false);
   const [newLabel, setNewLabel] = useState('');
-  const [behavior, setBehavior] = useState('other');
+  const [behavior, setBehavior] = useState(behaviors?.defaultValue ?? '');
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
 
@@ -67,7 +62,7 @@ export function CatalogSelect({
     setError('');
     startTransition(async () => {
       const result = await createCatalogItemQuickAction(
-        kind === 'income_type' ? { kind, label: newLabel, behavior } : { kind, label: newLabel },
+        behaviors ? { kind, label: newLabel, behavior } : { kind, label: newLabel },
       );
       if (!result.ok) {
         setError(result.error);
@@ -77,7 +72,7 @@ export function CatalogSelect({
       setItems(next);
       choose(result.item.id, next);
       setNewLabel('');
-      setBehavior('other');
+      setBehavior(behaviors?.defaultValue ?? '');
       close();
     });
   }
@@ -145,7 +140,7 @@ export function CatalogSelect({
           className="space-y-3 rounded-lg border border-border bg-muted/40 p-3"
         >
           <div className="space-y-1">
-            <Label htmlFor={`${uid}-new`}>Nombre del {ui.singular}</Label>
+            <Label htmlFor={`${uid}-new`}>{ui.nameLabel}</Label>
             <Input
               id={`${uid}-new`}
               value={newLabel}
@@ -154,13 +149,13 @@ export function CatalogSelect({
               maxLength={CATALOG_LABEL_MAX_LENGTH}
               autoComplete="off"
               autoFocus
-              placeholder={kind === 'bank' ? 'Cooperativa Ejemplo' : 'Comisiones'}
+              placeholder={ui.placeholder}
             />
           </div>
 
-          {kind === 'income_type' && (
+          {behaviors && (
             <div className="space-y-1">
-              <Label htmlFor={`${uid}-behavior`}>Se cuenta como</Label>
+              <Label htmlFor={`${uid}-behavior`}>{behaviors.question}</Label>
               <select
                 id={`${uid}-behavior`}
                 value={behavior}
@@ -168,15 +163,13 @@ export function CatalogSelect({
                 onKeyDown={onKeyDown}
                 className={FIELD_CLASS}
               >
-                {BEHAVIORS.map(([value, text]) => (
+                {Object.entries(behaviors.labels).map(([value, text]) => (
                   <option key={value} value={value}>
                     {text}
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-muted-foreground">
-                Para tus reportes: elige el tipo al que más se parece.
-              </p>
+              <p className="text-xs text-muted-foreground">{behaviors.hint}</p>
             </div>
           )}
 

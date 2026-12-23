@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Card, CardContent } from '@flowfinance/ui';
-import { ChevronRight, HandCoins, Landmark, Tags, type LucideIcon } from 'lucide-react';
+import { ChevronRight, HandCoins, Landmark, Send, Tags, Target, type LucideIcon } from 'lucide-react';
 
 /**
  * Menú de Configuración: aquí se cuelgan los aspectos de la app que el usuario puede personalizar (catálogos como las
@@ -24,6 +24,18 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Bancos',
     description: 'Los bancos de tus cuentas y tarjetas. Agrega una cooperativa o renombra uno.',
     icon: Landmark,
+  },
+  {
+    href: '/app/configuracion/categorias-de-prestamo',
+    title: 'Categorías de destino',
+    description: 'Para qué se usó el dinero de un préstamo familiar. Agrega las tuyas y renombra las que ya hay.',
+    icon: Target,
+  },
+  {
+    href: '/app/configuracion/modalidades-de-entrega',
+    title: 'Modalidades de entrega',
+    description: 'Cómo entregas el dinero de un préstamo: efectivo, transferencia, tarjeta y las que agregues.',
+    icon: Send,
   },
 ];
 
