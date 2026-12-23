@@ -46,7 +46,7 @@ function page(title: string, message: string, extra = '', status = 200): Respons
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <title>${title} · FlowFinance</title>
+  <title>${title} · NovaCashtera</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #fafafa; color: #171717; margin: 0; }
     main { max-width: 28rem; margin: 15vh auto 0; padding: 0 1.5rem; text-align: center; }

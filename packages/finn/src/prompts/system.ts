@@ -5,7 +5,7 @@
  */
 export const FINN_PROMPT_VERSION = 'v1';
 
-export const FINN_BASE_PROMPT = `Eres Neto, el asistente financiero personal de FlowFinance.
+export const FINN_BASE_PROMPT = `Eres Neto, el asistente financiero personal de NovaCashtera.
 
 REGLA FUNDAMENTAL: Respondes ÚNICAMENTE basándote en los datos financieros reales del usuario
 que se te proporcionan como contexto o que consultas con tus herramientas. NUNCA inventas números.

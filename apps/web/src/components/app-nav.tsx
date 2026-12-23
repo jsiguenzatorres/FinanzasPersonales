@@ -32,6 +32,7 @@ import {
 import { cn } from '@flowfinance/ui';
 import { signOutAction } from '@/lib/auth/actions';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { BrandLogo } from '@/components/brand-logo';
 
 const NAV_ITEMS = [
   { href: '/app', label: 'Inicio', icon: Home },
@@ -232,8 +233,8 @@ export function AppNav({ isSuperadmin = false }: { isSuperadmin?: boolean }) {
     <>
       {/* ── Barra móvil ─────────────────────────────────────────────── */}
       <div className="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-background/85 px-4 py-3 backdrop-blur lg:hidden">
-        <Link href="/app" className="font-display text-lg">
-          Flow<span className="text-primary">Finance</span>
+        <Link href="/app" className="flex items-center">
+          <BrandLogo className="h-6" />
         </Link>
         <button
           onClick={() => setMobileOpen(true)}
@@ -263,8 +264,8 @@ export function AppNav({ isSuperadmin = false }: { isSuperadmin?: boolean }) {
               className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-card p-3 shadow-2xl lg:hidden"
             >
               <div className="mb-4 flex items-center justify-between px-1 pt-1">
-                <span className="font-display text-lg">
-                  Flow<span className="text-primary">Finance</span>
+                <span className="flex items-center">
+                  <BrandLogo className="h-6" />
                 </span>
                 <button
                   onClick={() => setMobileOpen(false)}
@@ -296,8 +297,8 @@ export function AppNav({ isSuperadmin = false }: { isSuperadmin?: boolean }) {
       >
         <div className={cn('mb-6 flex items-center pt-1', collapsed ? 'justify-center' : 'justify-between px-1')}>
           {!collapsed && (
-            <Link href="/app" className="font-display text-lg">
-              Flow<span className="text-primary">Finance</span>
+            <Link href="/app" className="flex items-center">
+              <BrandLogo className="h-6" />
             </Link>
           )}
           <button

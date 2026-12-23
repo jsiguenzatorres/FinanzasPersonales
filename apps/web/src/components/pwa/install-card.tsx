@@ -26,7 +26,7 @@ export function InstallCard() {
         <CardTitle className="text-base">Instalar la app</CardTitle>
         <CardDescription>
           {state.installed
-            ? 'FlowFinance ya está instalada en este dispositivo.'
+            ? 'NovaCashtera ya está instalada en este dispositivo.'
             : 'Ábrela desde tu pantalla de inicio, a pantalla completa, en tu celular o tablet.'}
         </CardDescription>
       </CardHeader>
@@ -39,7 +39,7 @@ export function InstallCard() {
             <Button onClick={() => void state.install()}>Instalar app</Button>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Abre FlowFinance en Chrome (Android) y, en el menú <b className="font-medium text-foreground">⋮</b>, elige{' '}
+              Abre NovaCashtera en Chrome (Android) y, en el menú <b className="font-medium text-foreground">⋮</b>, elige{' '}
               <b className="font-medium text-foreground">Instalar app</b> o{' '}
               <b className="font-medium text-foreground">Añadir a pantalla de inicio</b>. Si ya la instalaste, ábrela
               desde su ícono.

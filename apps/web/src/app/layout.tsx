@@ -7,14 +7,31 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { ToastProvider } from '@/components/toast-provider';
 import { ToastFromParams } from '@/components/toast-from-params';
 
+const DESCRIPCION = 'Tu dinero en orden, tu progreso en números reales. La cartera inteligente de Nova para tu día a día.';
+
 export const metadata: Metadata = {
   title: {
-    default: 'FlowFinance',
-    template: '%s · FlowFinance',
+    default: 'NovaCashtera',
+    template: '%s · NovaCashtera',
   },
-  description: 'Finanzas personales con IA — diseñado para LATAM.',
-  applicationName: 'FlowFinance',
+  description: DESCRIPCION,
+  applicationName: 'NovaCashtera',
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'),
+  // Imagen al compartir el enlace (WhatsApp, redes). Se genera con scripts/generate-brand-assets.mjs.
+  openGraph: {
+    type: 'website',
+    siteName: 'NovaCashtera',
+    locale: 'es_SV',
+    title: 'NovaCashtera · Tu dinero en orden',
+    description: DESCRIPCION,
+    images: [{ url: '/brand/og-novacashtera.png', width: 1200, height: 630, alt: 'NovaCashtera — Tu Dinero en Orden' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'NovaCashtera · Tu dinero en orden',
+    description: DESCRIPCION,
+    images: ['/brand/og-novacashtera.png'],
+  },
   // Íconos de marca generados por scripts/generate-pwa-icons.mjs (public/icons).
   icons: {
     icon: [
@@ -26,7 +43,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'FlowFinance',
+    title: 'NovaCashtera',
   },
 };
 

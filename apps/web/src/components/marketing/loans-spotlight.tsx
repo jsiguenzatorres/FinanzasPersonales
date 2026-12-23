@@ -57,7 +57,7 @@ export function LoansSpotlight() {
             <p className="mt-5 text-lg leading-relaxed text-landing-ink-soft">
               En El Salvador y LATAM, prestarle a la familia es normal — pero nadie lo
               anota. Termina siendo una captura de WhatsApp que nadie vuelve a ver.
-              FlowFinance lo trackea como cualquier otra cuenta: cuánto, a quién, cómo se
+              NovaCashtera lo trackea como cualquier otra cuenta: cuánto, a quién, cómo se
               entregó y cuándo te lo tienen que devolver.
             </p>
             <p className="mt-4 text-lg leading-relaxed text-landing-ink-soft">

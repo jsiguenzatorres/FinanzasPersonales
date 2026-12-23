@@ -7,7 +7,7 @@ import { useInstall } from './install-provider';
 import { IosInstallSteps } from './ios-install-steps';
 
 /**
- * Invitación a instalar FlowFinance en la pantalla de inicio. Va dentro de /app (ya con sesión) y
+ * Invitación a instalar NovaCashtera en la pantalla de inicio. Va dentro de /app (ya con sesión) y
  * solo aparece desde la segunda visita, una vez cada 14 días, y nunca si ya está instalada.
  * En celular se ancla sobre la barra inferior; en pantallas grandes queda en la esquina.
  */
@@ -27,7 +27,7 @@ export function InstallBanner() {
   return (
     <aside
       role="region"
-      aria-label="Instalar FlowFinance"
+      aria-label="Instalar NovaCashtera"
       className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 animate-fade-in-up rounded-2xl border border-border bg-card p-4 shadow-xl lg:inset-x-auto lg:bottom-4 lg:right-4 lg:w-96"
     >
       <div className="flex items-start gap-3">
@@ -35,7 +35,7 @@ export function InstallBanner() {
           <Download className="h-5 w-5 text-primary" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-base leading-tight">Instala FlowFinance</p>
+          <p className="font-display text-base leading-tight">Instala NovaCashtera</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {plan === 'native'
               ? 'Ábrela desde tu pantalla de inicio, a pantalla completa y más rápido.'

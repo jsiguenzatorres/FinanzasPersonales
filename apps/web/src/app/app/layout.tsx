@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .eq('id', user.id)
     .maybeSingle();
 
-  // Invitado del portal del deudor: tiene sesión pero no perfil de FlowFinance (el alta
+  // Invitado del portal del deudor: tiene sesión pero no perfil de NovaCashtera (el alta
   // lo omite a propósito). No debe ver el menú de la app ni sus pantallas vacías.
   // Solo si la consulta respondió sin error: un fallo momentáneo no debe sacar a nadie.
   if (!profile && !profileError) {

@@ -1,4 +1,7 @@
-# FlowFinance
+# NovaCashtera
+
+> Antes **FlowFinance**: el código, los paquetes (`@flowfinance/*`) y el repositorio conservan ese nombre interno; lo que ve el usuario ya es NovaCashtera.
+> Identidad (logo, eslogan, colores): [`docs/marketing`](docs/marketing/README.md).
 
 > Plataforma de finanzas personales para LATAM. Lanzamiento **El Salvador** (USD), expansión a 5 países en Fase 3.
 > 20 módulos · Asistente IA "FINN" con Gemini · Web PWA primero, móvil React Native después.
@@ -169,7 +172,7 @@ Entrada del crontab del usuario `deploy` (`crontab -e`, sin tocar las demás lí
 
 ## App instalable (PWA) en celular y tablet
 
-FlowFinance se instala como app desde el navegador, sin tienda de apps (requiere HTTPS, que producción ya tiene).
+NovaCashtera se instala como app desde el navegador, sin tienda de apps (requiere HTTPS, que producción ya tiene).
 
 | Dispositivo | Cómo se instala |
 |---|---|
@@ -218,4 +221,4 @@ En Chrome: DevTools → Application → Manifest muestra los errores de instalab
 ---
 
 ## Licencia
-Proprietary — FlowFinance © 2026
+Proprietary — NovaCashtera © 2026

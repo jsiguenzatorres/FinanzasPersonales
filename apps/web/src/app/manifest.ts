@@ -8,9 +8,9 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/app',
-    name: 'FlowFinance',
-    short_name: 'FlowFinance',
-    description: 'Finanzas personales con IA — diseñado para LATAM.',
+    name: 'NovaCashtera',
+    short_name: 'NovaCashtera',
+    description: 'Tu dinero en orden, tu progreso en números reales. La cartera inteligente de Nova para tu día a día.',
     start_url: '/app',
     scope: '/',
     display: 'standalone',
