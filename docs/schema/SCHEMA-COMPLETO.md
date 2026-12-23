@@ -51,7 +51,7 @@
 
 ---
 
-## Cambios posteriores a v1.1 — paquete `20261224…` (escrito, aún sin aplicar a la base remota)
+## Cambios posteriores a v1.1 — paquete `20261224…` (aplicado a la base remota el 2026-12-23)
 
 Las tablas de este documento describen el diseño original; lo que cambia con el paquete de migración de catálogos, contactos y
 tarjetas (detalle de decisiones en `PLAN-DE-TRABAJO.md`, «Paquete de migración»):
