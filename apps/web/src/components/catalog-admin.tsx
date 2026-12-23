@@ -10,7 +10,7 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { ChevronLeft, Eye, EyeOff, Pencil, Plus } from 'lucide-react';
-import { CATALOG_LABEL_MAX_LENGTH, INCOME_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
+import { CATALOG_LABEL_MAX_LENGTH } from '@flowfinance/shared/schemas';
 import { SubmitButton } from '@/components/submit-button';
 import {
   createCatalogItemAction,
@@ -23,9 +23,11 @@ import type { CatalogRow } from '@/lib/catalogs/rules';
 const SELECT_CLASS =
   'flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+/** «Se cuenta como Negocio propio» / «Funciona como Transferencia», solo en los catálogos que se apoyan en un valor interno. */
 function behaviorText(kind: ManagedKind, behavior: string | null): string | null {
-  if (kind !== 'income_type' || !behavior) return null;
-  return INCOME_BEHAVIOR_LABELS[behavior as keyof typeof INCOME_BEHAVIOR_LABELS] ?? null;
+  const config = CATALOG_UI[kind].behavior;
+  const text = config && behavior ? config.labels[behavior] : undefined;
+  return config && text ? `${config.question} ${text}` : null;
 }
 
 function Line({ kind, row }: { kind: ManagedKind; row: CatalogRow }) {
@@ -40,7 +42,7 @@ function Line({ kind, row }: { kind: ManagedKind; row: CatalogRow }) {
           </p>
           <p className="text-xs text-muted-foreground">
             {row.code ? 'Predefinido' : 'Propio'}
-            {counts ? ` · Se cuenta como ${counts}` : ''}
+            {counts ? ` · ${counts}` : ''}
             {hidden ? ' · Oculto' : ''}
           </p>
         </div>
@@ -130,11 +132,7 @@ export function CatalogAdmin({ kind, rows }: { kind: ManagedKind; rows: CatalogR
             <Plus className="h-5 w-5 text-ff-blue" aria-hidden="true" />
           </div>
           <CardTitle>Agregar {ui.singular}</CardTitle>
-          <CardDescription>
-            {kind === 'income_type'
-              ? 'Elige a cuál de los tipos internos se parece, para que tus reportes sigan cuadrando.'
-              : 'Aparece de inmediato en tus cuentas y tarjetas.'}
-          </CardDescription>
+          <CardDescription>{ui.addHint}</CardDescription>
         </CardHeader>
         <CardContent>
           <form action={createCatalogItemAction} className="flex flex-wrap items-end gap-3">
@@ -147,19 +145,19 @@ export function CatalogAdmin({ kind, rows }: { kind: ManagedKind; rows: CatalogR
                 required
                 maxLength={CATALOG_LABEL_MAX_LENGTH}
                 autoComplete="off"
-                placeholder={kind === 'bank' ? 'Cooperativa Ejemplo' : 'Comisiones'}
+                placeholder={ui.placeholder}
               />
             </div>
-            {kind === 'income_type' && (
+            {ui.behavior && (
               <div className="w-56 space-y-1">
-                <Label htmlFor="new-behavior">Se cuenta como</Label>
+                <Label htmlFor="new-behavior">{ui.behavior.question}</Label>
                 <select
                   id="new-behavior"
                   name="behavior"
-                  defaultValue="other"
+                  defaultValue={ui.behavior.defaultValue}
                   className={SELECT_CLASS}
                 >
-                  {Object.entries(INCOME_BEHAVIOR_LABELS).map(([value, text]) => (
+                  {Object.entries(ui.behavior.labels).map(([value, text]) => (
                     <option key={value} value={value}>
                       {text}
                     </option>

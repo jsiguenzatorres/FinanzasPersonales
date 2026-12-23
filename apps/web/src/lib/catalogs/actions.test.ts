@@ -224,3 +224,77 @@ describe('Configuración: agregar, renombrar y ocultar', () => {
     expect(updateMock).not.toHaveBeenCalled();
   });
 });
+
+describe('catálogos de préstamos', () => {
+  it('la categoría de destino se crea solo con nombre', async () => {
+    singleMock.mockResolvedValue({
+      data: { id: ID_B, label: 'Mascotas', behavior: null },
+      error: null,
+    });
+    const result = await createCatalogItemQuickAction({ kind: 'loan_category', label: 'Mascotas' });
+    expect(result.ok).toBe(true);
+    expect(insertMock).toHaveBeenCalledWith({
+      user_id: USER_ID,
+      kind: 'loan_category',
+      label: 'Mascotas',
+      behavior: null,
+    });
+  });
+
+  it('la modalidad de entrega se guarda con la forma interna elegida', async () => {
+    singleMock.mockResolvedValue({
+      data: { id: ID_B, label: 'Remesadora', behavior: 'transfer' },
+      error: null,
+    });
+    const result = await createCatalogItemQuickAction({
+      kind: 'loan_delivery_mode',
+      label: 'Remesadora',
+      behavior: 'transfer',
+    });
+    expect(result).toEqual({
+      ok: true,
+      item: { id: ID_B, label: 'Remesadora', behavior: 'transfer', archived: false },
+    });
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'loan_delivery_mode', behavior: 'transfer' }),
+    );
+  });
+
+  it('una modalidad sin forma interna, o con una inventada, se rechaza sin tocar la base', async () => {
+    expect(
+      (await createCatalogItemQuickAction({ kind: 'loan_delivery_mode', label: 'Remesadora' })).ok,
+    ).toBe(false);
+    expect(
+      (
+        await createCatalogItemQuickAction({
+          kind: 'loan_delivery_mode',
+          label: 'Remesadora',
+          behavior: 'inventado',
+        })
+      ).ok,
+    ).toBe(false);
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it('desde Configuración, agregar una modalidad vuelve a su pantalla', async () => {
+    const url = await redirectOf(() =>
+      createCatalogItemAction(
+        formData({ kind: 'loan_delivery_mode', label: 'Remesadora', behavior: 'transfer' }),
+      ),
+    );
+    expect(url).toBe(
+      '/app/configuracion/modalidades-de-entrega?message=' +
+        encodeURIComponent('Se agregó «Cooperativa Ejemplo».'),
+    );
+  });
+
+  it('desde Configuración, renombrar una categoría vuelve a su pantalla', async () => {
+    const url = await redirectOf(() =>
+      renameCatalogItemAction(
+        formData({ kind: 'loan_category', id: ID_A, label: 'Alimentos y despensa' }),
+      ),
+    );
+    expect(url).toContain('/app/configuracion/categorias-de-prestamo?message=');
+    expect(updateMock).toHaveBeenCalledWith({ label: 'Alimentos y despensa' });
+  });
+});

@@ -7,6 +7,7 @@ import { listAttachments } from '@/lib/attachments/actions';
 import { AttachmentsSection } from '@/components/attachments-section';
 import { writeOffFamilyLoanAction, deleteFamilyLoanAction } from '@/lib/loans/actions';
 import { ConfettiBurst } from '@/components/confetti-burst';
+import { listCatalogRows } from '@/lib/catalogs/queries';
 
 const DELIVERY_METHOD_LABELS: Record<string, string> = {
   cash: 'Efectivo',
@@ -38,14 +39,20 @@ export default async function FamilyLoanDetailPage({
   const { data: loan } = await supabase.from('family_loans').select('*').eq('id', id).single();
   if (!loan) notFound();
 
-  const [{ data: payments }, attachments] = await Promise.all([
+  const [{ data: payments }, attachments, modeRows] = await Promise.all([
     supabase
       .from('family_loan_payments')
       .select('*')
       .eq('loan_id', id)
       .order('paid_at', { ascending: false }),
     listAttachments('family_loan', id),
+    listCatalogRows(supabase, 'loan_delivery_mode'),
   ]);
+  // Nombre que el usuario le puso a la modalidad; si el préstamo no tiene una del catálogo, el del valor interno.
+  const deliveryName =
+    modeRows.find((m) => m.id === loan.delivery_mode_id)?.label ??
+    DELIVERY_METHOD_LABELS[loan.delivery_method] ??
+    loan.delivery_method;
 
   const fmt = (n: number) => new Intl.NumberFormat('es-SV', { style: 'currency', currency: loan.currency }).format(n);
   const isOverdue = loan.status === 'active' && loan.agreed_payment_date && new Date(loan.agreed_payment_date) < new Date();
@@ -74,7 +81,7 @@ export default async function FamilyLoanDetailPage({
           </div>
           <div className="grid grid-cols-2 gap-2 text-sm text-muted-foreground">
             <p>Entrega: {loan.delivery_date}</p>
-            <p>Modalidad: {DELIVERY_METHOD_LABELS[loan.delivery_method] ?? loan.delivery_method}</p>
+            <p>Modalidad: {deliveryName}</p>
             <p>Estado: {STATUS_LABELS[loan.status] ?? loan.status}</p>
             {loan.category && <p>Categoría: {loan.category}</p>}
           </div>

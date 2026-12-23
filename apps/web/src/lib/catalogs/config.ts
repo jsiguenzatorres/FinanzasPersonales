@@ -1,11 +1,18 @@
-import type { CatalogKind } from '@flowfinance/shared/schemas';
+import {
+  DELIVERY_BEHAVIOR_LABELS,
+  INCOME_BEHAVIOR_LABELS,
+  type CatalogKind,
+} from '@flowfinance/shared/schemas';
 
 /**
  * Los catálogos que ya se pueden administrar desde Configuración y desde los formularios. Para activar otro
- * (categoría de destino, modalidad de entrega, parentesco) se agrega aquí, se crea su pantalla de Configuración
- * y se usa `CatalogSelect` en su formulario.
+ * (parentesco de un contacto) se agrega aquí, se crea su pantalla de Configuración y se usa `CatalogSelect` en su
+ * formulario; el alta valida el elemento con `catalogItemCreateSchema` (en `@flowfinance/shared`).
  */
-export type ManagedKind = Extract<CatalogKind, 'bank' | 'income_type'>;
+export type ManagedKind = Extract<
+  CatalogKind,
+  'bank' | 'income_type' | 'loan_category' | 'loan_delivery_mode'
+>;
 
 export interface CatalogUi {
   /** Pantalla de administración. */
@@ -14,8 +21,24 @@ export interface CatalogUi {
   description: string;
   /** «banco», «tipo de ingreso»: para los textos de los botones y mensajes. */
   singular: string;
+  /** «Nombre del banco»: etiqueta del campo del nombre. */
+  nameLabel: string;
+  /** Ejemplo del campo del nombre (siempre un nombre genérico, nunca de una persona o entidad real). */
+  placeholder: string;
+  /** Explicación bajo «Agregar …» en la pantalla de administración. */
+  addHint: string;
   /** Rutas que muestran el catálogo y hay que refrescar cuando cambia. */
   revalidate: string[];
+  /**
+   * Solo si cada elemento se apoya en un valor interno que mueve lógica o reportes (tipo de ingreso, modalidad de
+   * entrega): sus nombres, el que se propone por defecto y la pregunta que se le hace al usuario.
+   */
+  behavior?: {
+    labels: Record<string, string>;
+    defaultValue: string;
+    question: string;
+    hint: string;
+  };
 }
 
 export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
@@ -24,6 +47,9 @@ export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
     title: 'Bancos',
     description: 'Los bancos que eliges en tus cuentas y tarjetas.',
     singular: 'banco',
+    nameLabel: 'Nombre del banco',
+    placeholder: 'Cooperativa Ejemplo',
+    addHint: 'Aparece de inmediato en tus cuentas y tarjetas.',
     revalidate: ['/app/cuentas', '/app/tarjetas'],
   },
   income_type: {
@@ -31,10 +57,50 @@ export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
     title: 'Tipos de ingreso',
     description: 'Cómo clasificas lo que cobras: laboral, freelance, renta y los que agregues.',
     singular: 'tipo de ingreso',
+    nameLabel: 'Nombre del tipo de ingreso',
+    placeholder: 'Comisiones',
+    addHint: 'Elige a cuál de los tipos internos se parece, para que tus reportes sigan cuadrando.',
     revalidate: ['/app/ingresos'],
+    behavior: {
+      labels: INCOME_BEHAVIOR_LABELS,
+      defaultValue: 'other',
+      question: 'Se cuenta como',
+      hint: 'Para tus reportes: elige el tipo al que más se parece.',
+    },
+  },
+  loan_category: {
+    path: '/app/configuracion/categorias-de-prestamo',
+    title: 'Categorías de destino',
+    description:
+      'Para qué se usó el dinero de un préstamo familiar: alimentos, colegiatura y las que agregues.',
+    singular: 'categoría de destino',
+    nameLabel: 'Nombre de la categoría',
+    placeholder: 'Mascotas',
+    addHint: 'Aparece de inmediato al registrar o editar un préstamo.',
+    revalidate: ['/app/prestamos'],
+  },
+  loan_delivery_mode: {
+    path: '/app/configuracion/modalidades-de-entrega',
+    title: 'Modalidades de entrega',
+    description:
+      'Cómo le entregas el dinero a quien prestas: efectivo, transferencia, tarjeta y las que agregues.',
+    singular: 'modalidad de entrega',
+    nameLabel: 'Nombre de la modalidad',
+    placeholder: 'Giro por remesadora',
+    addHint:
+      'Elige a cuál de las formas internas se parece: de eso depende si pide cuenta o tarjeta al registrar el préstamo.',
+    revalidate: ['/app/prestamos'],
+    behavior: {
+      labels: DELIVERY_BEHAVIOR_LABELS,
+      defaultValue: 'transfer',
+      question: 'Funciona como',
+      hint: 'Define si el préstamo sale de una cuenta o de una tarjeta, y el aviso de costo del retiro con tarjeta.',
+    },
   },
 };
 
+const MANAGED: readonly string[] = Object.keys(CATALOG_UI);
+
 export function isManagedKind(kind: string): kind is ManagedKind {
-  return kind === 'bank' || kind === 'income_type';
+  return MANAGED.includes(kind);
 }

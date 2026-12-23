@@ -11,33 +11,10 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { HandCoins } from 'lucide-react';
+import type { CatalogOption } from '@flowfinance/shared/schemas';
 import { createFamilyLoanAction } from '@/lib/loans/actions';
+import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
-
-const DELIVERY_METHODS = [
-  { value: 'cash', label: 'Efectivo' },
-  { value: 'transfer', label: 'Transferencia' },
-  { value: 'debit', label: 'Débito' },
-  { value: 'credit_purchase', label: 'Compra con tarjeta para el familiar' },
-  { value: 'credit_cash_advance', label: 'Retiro de efectivo con tarjeta' },
-  { value: 'bitcoin', label: 'Bitcoin' },
-  { value: 'crypto', label: 'Otra criptomoneda' },
-];
-
-const LOAN_CATEGORIES = [
-  'Alimentos',
-  'Reparación hogar',
-  'Reparación carro',
-  'Colegiatura',
-  'Recibos / servicios',
-  'Gastos médicos',
-  'Deudas / créditos',
-  'Ropa',
-  'Evento / celebración',
-  'Herramientas / negocio',
-  'Viaje / transporte',
-  'Otro',
-];
 
 interface AccountOption {
   id: string;
@@ -65,17 +42,24 @@ export interface ExistingTransaction {
 }
 
 export function LoanForm({
+  deliveryModes,
+  categories,
   accounts,
   cards,
   currencies,
   existingTransaction,
 }: {
+  /** Modalidades de entrega del usuario (catálogo editable); cada una se apoya en un valor interno (`behavior`). */
+  deliveryModes: CatalogOption[];
+  /** Categorías de destino del usuario (catálogo editable). */
+  categories: CatalogOption[];
   accounts: AccountOption[];
   cards: CardOption[];
   currencies: CurrencyOption[];
   existingTransaction?: ExistingTransaction;
 }) {
-  const [deliveryMethod, setDeliveryMethod] = useState('cash');
+  // Valor interno de la modalidad elegida: de él depende si pide tarjeta o cuenta y el aviso del retiro con tarjeta.
+  const [deliveryMethod, setDeliveryMethod] = useState(deliveryModes[0]?.behavior ?? 'cash');
   const [confirmedCashAdvance, setConfirmedCashAdvance] = useState(false);
   const [linkedAmount, setLinkedAmount] = useState(existingTransaction ? String(existingTransaction.amount) : '');
   const isRetroactive = !!existingTransaction;
@@ -210,26 +194,17 @@ export function LoanForm({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="delivery_method">Modalidad de entrega</Label>
-                <select
-                  id="delivery_method"
-                  name="delivery_method"
-                  required
-                  value={deliveryMethod}
-                  onChange={(e) => {
-                    setDeliveryMethod(e.target.value);
-                    setConfirmedCashAdvance(false);
-                  }}
-                  className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {DELIVERY_METHODS.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <CatalogSelect
+                kind="loan_delivery_mode"
+                name="delivery_mode_id"
+                label="Modalidad de entrega"
+                options={deliveryModes}
+                required
+                onChange={(option) => {
+                  setDeliveryMethod(option?.behavior ?? 'cash');
+                  setConfirmedCashAdvance(false);
+                }}
+              />
 
               {isCashAdvance && (
                 <div className="space-y-2 rounded-md border border-ff-red/30 bg-ff-red/10 px-4 py-3">
@@ -293,22 +268,13 @@ export function LoanForm({
             </>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="category">Categoría de destino (opcional)</Label>
-            <select
-              id="category"
-              name="category"
-              defaultValue=""
-              className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="">Sin categoría</option>
-              {LOAN_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
+          <CatalogSelect
+            kind="loan_category"
+            name="category_id"
+            label="Categoría de destino (opcional)"
+            options={categories}
+            emptyLabel="Sin categoría"
+          />
 
           <div className="space-y-1.5">
             <Label htmlFor="agreed_payment_date">Fecha de pago acordada (opcional)</Label>

@@ -76,7 +76,7 @@ async function insertItem(
       user_id: userId,
       kind: input.kind,
       label: input.label,
-      behavior: input.kind === 'income_type' ? input.behavior : null,
+      behavior: 'behavior' in input ? input.behavior : null,
     })
     .select('id, label, behavior')
     .single();
