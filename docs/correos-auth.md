@@ -73,20 +73,33 @@ Otros dos ajustes del mismo panel:
 
 ### Opción A: script (recomendada)
 
-Genera la API token en Supabase → **Account → Access Tokens** (es de **toda la cuenta**: no se guarda en el repo ni en
-servidores; bórrala al terminar).
+Necesita un token personal de Supabase (**Account → Access Tokens**; empieza con `sbp_`). Es de **toda la cuenta**: no se
+guarda en el repo ni en servidores. Si ya lo tienes como `SUPABASE_ACCESS_TOKEN` en `apps/web/.env.local`, cárgalo desde
+ahí sin escribirlo ni mostrarlo; si no, pega el tuyo entre las comillas (el texto de ejemplo no sirve: el script lo
+detecta y no hace nada).
 
 ```powershell
-$env:SUPABASE_ACCESS_TOKEN = "<tu token>"
-$env:SUPABASE_PROJECT_REF  = "nfqdlsmiyriuuqlrvjuy"
-node supabase/templates/aplicar.mjs                      # simulacro: no usa la red
-node supabase/templates/aplicar.mjs --aplicar            # asuntos y plantillas
-node supabase/templates/aplicar.mjs --aplicar --avisos   # además activa los avisos de cambio de contraseña y de correo
+$env:SUPABASE_ACCESS_TOKEN = ((Get-Content apps\web\.env.local | Where-Object { $_ -match '^SUPABASE_ACCESS_TOKEN=' }) -replace '^SUPABASE_ACCESS_TOKEN=', '').Trim().Trim('"')
+$env:SUPABASE_PROJECT_REF = "nfqdlsmiyriuuqlrvjuy"
 ```
 
-Solo toca claves `mailer_*` de Auth, se niega a seguir si aún no hay SMTP propio y al final vuelve a leer la
-configuración para comprobar que quedó igual. **No uses `supabase config push`**: reemplaza toda la configuración de
-Auth con la del `config.toml` (Site URL de localhost incluido).
+Primero el simulacro (no usa la red) y después, ya con el SMTP activo y el logo desplegado, el envío real:
+
+```powershell
+node supabase/templates/aplicar.mjs
+```
+
+```powershell
+node supabase/templates/aplicar.mjs --aplicar
+```
+
+Con `--avisos` al final (`... --aplicar --avisos`) también se activan los avisos de cambio de contraseña y de correo.
+Cada comando va solo, tal cual: no copies los comentarios ni los textos entre `<` `>` de otras guías.
+
+Solo toca claves `mailer_*` de Auth, primero lee la configuración (si algo falla ahí, no cambia nada), se niega a seguir
+si aún no hay SMTP propio y al final vuelve a leer para comprobar que quedó igual. **No uses `supabase config push`**:
+reemplaza toda la configuración de Auth con la del `config.toml` (Site URL de localhost incluido). Al terminar, cierra la
+terminal o borra la variable (`Remove-Item Env:SUPABASE_ACCESS_TOKEN`).
 
 ### Opción B: a mano
 
