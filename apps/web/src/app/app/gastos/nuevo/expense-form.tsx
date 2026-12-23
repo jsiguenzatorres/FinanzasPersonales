@@ -316,7 +316,7 @@ export function ExpenseForm({
               onChange={setPaymentMethod}
               options={[
                 { value: 'account', label: 'Cuenta' },
-                { value: 'card', label: 'Tarjeta de crédito', disabled: cards.length === 0 },
+                { value: 'card', label: 'Tarjeta', disabled: cards.length === 0 },
               ]}
             />
           </div>

@@ -77,7 +77,9 @@ export async function buildFinnContext(
       .from('credit_cards')
       .select('bank_name, card_name, current_balance, credit_limit, utilization_pct')
       .eq('user_id', userId)
-      .eq('status', 'active'),
+      .eq('status', 'active')
+      // Solo las de crédito: la de débito no tiene límite ni deuda.
+      .eq('card_type', 'credit'),
   ]);
 
   let budgetInfo: FinnContextSnapshot['budget'] = { has_active_budget: false };
@@ -110,7 +112,7 @@ export async function buildFinnContext(
       card_name: c.card_name,
       utilization_pct: c.utilization_pct ?? 0,
       current_balance: c.current_balance,
-      credit_limit: c.credit_limit,
+      credit_limit: c.credit_limit ?? 0,
     })),
   };
 }

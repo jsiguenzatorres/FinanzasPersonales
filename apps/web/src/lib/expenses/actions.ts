@@ -4,6 +4,29 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { expenseCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { expenseMovementForCard } from '@/lib/credit-cards/movement';
+
+type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+/**
+ * Decide cómo se guarda el gasto según cómo se pagó. Con cuenta: gasto normal. Con tarjeta de
+ * crédito: cargo a la tarjeta. Con tarjeta de débito: gasto de la cuenta asociada a la tarjeta.
+ */
+async function resolveMovement(supabase: Supabase, accountId: string | undefined, cardId: string | undefined) {
+  if (!cardId) {
+    return { ok: true as const, kind: 'expense' as const, account_id: accountId ?? null };
+  }
+  const { data: card } = await supabase
+    .from('credit_cards')
+    .select('card_type, debit_account_id')
+    .eq('id', cardId)
+    .maybeSingle();
+  return expenseMovementForCard(
+    card
+      ? { card_type: card.card_type === 'debit' ? 'debit' : 'credit', debit_account_id: card.debit_account_id }
+      : null,
+  );
+}
 
 export async function createExpenseAction(formData: FormData) {
   const paymentMethod = formData.get('payment_method');
@@ -40,14 +63,17 @@ export async function createExpenseAction(formData: FormData) {
     redirect('/login');
   }
 
-  const kind = parsed.data.card_id ? 'cc_charge' : 'expense';
+  const movement = await resolveMovement(supabase, parsed.data.account_id, parsed.data.card_id);
+  if (!movement.ok) {
+    redirect('/app/gastos/nuevo?error=' + encodeURIComponent(movement.error));
+  }
 
   const { error } = await supabase.from('transactions').insert({
     user_id: user.id,
-    account_id: parsed.data.account_id ?? null,
+    account_id: movement.account_id,
     card_id: parsed.data.card_id ?? null,
     category_id: parsed.data.category_id ?? null,
-    kind,
+    kind: movement.kind,
     amount: parsed.data.amount,
     currency: parsed.data.currency,
     transaction_date: parsed.data.transaction_date,
@@ -100,15 +126,18 @@ export async function editExpenseAction(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const kind = parsed.data.card_id ? 'cc_charge' : 'expense';
+  const movement = await resolveMovement(supabase, parsed.data.account_id, parsed.data.card_id);
+  if (!movement.ok) {
+    redirect(`/app/gastos/${expenseId}/editar?error=` + encodeURIComponent(movement.error));
+  }
 
   const { error } = await supabase
     .from('transactions')
     .update({
-      account_id: parsed.data.account_id ?? null,
+      account_id: movement.account_id,
       card_id: parsed.data.card_id ?? null,
       category_id: parsed.data.category_id ?? null,
-      kind,
+      kind: movement.kind,
       amount: parsed.data.amount,
       currency: parsed.data.currency,
       transaction_date: parsed.data.transaction_date,

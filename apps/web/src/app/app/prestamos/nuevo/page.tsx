@@ -20,6 +20,8 @@ export default async function NewFamilyLoanPage({
       .from('credit_cards')
       .select('id, bank_name, card_name, currency')
       .eq('status', 'active')
+      // Compra o retiro «con tarjeta» solo existe con tarjeta de crédito.
+      .eq('card_type', 'credit')
       .order('created_at', { ascending: true }),
     existingTransactionId
       ? supabase

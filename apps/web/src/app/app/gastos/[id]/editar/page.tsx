@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { ExpenseForm } from '../../nuevo/expense-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
+import { cardOptionLabel } from '@/lib/credit-cards/movement';
 import { fetchHiddenCategoryIds, fetchVisibleGroups, includeCurrentCategory } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 
@@ -30,7 +31,7 @@ export default async function EditExpensePage({
       supabase.from('currencies').select('code').eq('is_active', true).order('code'),
       supabase
         .from('credit_cards')
-        .select('id, bank_name, card_name, currency')
+        .select('id, bank_name, card_name, currency, card_type')
         .eq('status', 'active')
         .order('created_at', { ascending: true }),
       getMySpaces(),
@@ -66,7 +67,7 @@ export default async function EditExpensePage({
 
   const cardOptions = (cards ?? []).map((c) => ({
     id: c.id,
-    label: `${c.bank_name} ${c.card_name}`,
+    label: cardOptionLabel(c),
     currency: c.currency,
   }));
 

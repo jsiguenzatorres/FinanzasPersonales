@@ -172,7 +172,14 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
 - Saldo actual, límite, % uso
 - Cálculo de pago para no generar intereses
 - Estados de cuenta importables (PDF parseado por Gemini)
-- **Pendiente (anotado 2026-12-23, a pedido del usuario): tarjeta de débito o de crédito, y saldo calculado.** Hoy solo existe
+- **Hecho en código (2026-12-23, rama `feat/tarjetas-debito-credito`, sin desplegar): tarjeta de débito o de crédito, y saldo calculado.**
+  La base ya estaba lista (migraciones `20261224…`). Qué cambió: el formulario «Nueva tarjeta» pide el tipo (Crédito/Débito) y muestra
+  solo lo que corresponde; crédito pide la «deuda que ya tiene la tarjeta (opcional)» en vez del saldo actual, que se calcula solo;
+  débito pide la cuenta asociada y no lleva límite, corte ni saldo propio (la lista muestra el saldo de la cuenta). Un gasto con
+  tarjeta de débito se guarda como gasto de la cuenta asociada; con crédito, como cargo a la tarjeta. Alertas, calendario, Neto y
+  tablero cuentan solo las de crédito; el pago de tarjeta no aplica a débito; los préstamos con tarjeta ofrecen solo crédito. Tipos
+  de `database.ts` regenerados de la base remota. Pendiente de este tema: elegir el banco de un catálogo editable (paso «Bancos»).
+  Texto original del pedido: Hoy solo existe
   la de crédito: el formulario exige límite, día de corte y día de pago, y el usuario que registró una de débito tuvo que
   inventarlos. Pedido: poder indicar si la tarjeta es **Débito o Crédito**. La de débito no tiene día de corte, día de pago ni
   límite, y se asocia a una cuenta bancaria para conocer su saldo sin pedirlo. La de crédito conserva esos datos y su saldo sale

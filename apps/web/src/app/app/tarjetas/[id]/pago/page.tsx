@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   Card,
   CardContent,
@@ -31,6 +32,20 @@ export default async function CardPaymentPage({
 
   if (!card) {
     return <p className="text-muted-foreground">Tarjeta no encontrada.</p>;
+  }
+
+  if (card.card_type === 'debit') {
+    return (
+      <div className="mx-auto max-w-md space-y-3">
+        <p className="text-muted-foreground">
+          {card.bank_name} {card.card_name} es una tarjeta de débito: no se paga, porque cada compra ya
+          salió de su cuenta.
+        </p>
+        <Link href="/app/tarjetas" className="text-sm underline">
+          Volver a tarjetas
+        </Link>
+      </div>
+    );
   }
 
   const paymentNoInterest = card.current_balance;

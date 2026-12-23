@@ -83,7 +83,8 @@ export default async function AppHomePage() {
       .from('credit_cards')
       .select('current_balance')
       .eq('user_id', userId)
-      .eq('status', 'active'),
+      .eq('status', 'active')
+      .eq('card_type', 'credit'),
     supabase
       .from('budgets')
       .select('id, total_allocated')

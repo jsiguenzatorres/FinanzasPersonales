@@ -1,180 +1,45 @@
 import { notFound } from 'next/navigation';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Input,
-  Label,
-} from '@flowfinance/ui';
-import { CreditCard as CreditCardIcon } from 'lucide-react';
-import { SubmitButton } from '@/components/submit-button';
-import { editCreditCardAction } from '@/lib/credit-cards/actions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { CardForm } from '../../card-form';
 
-const SV_BANKS = [
-  'BAC Credomatic',
-  'Banco Agrícola',
-  'Banco Cuscatlán',
-  'Davivienda',
-  'Banco Promerica',
-  'Banco Hipotecario',
-  'Banco Azul',
-  'Otro',
-];
-
-const CARD_BRANDS = ['Visa', 'MasterCard', 'American Express', 'Discover'];
-
-export default async function EditCreditCardPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function EditCreditCardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
   const { data: card } = await supabase.from('credit_cards').select('*').eq('id', id).single();
 
   if (!card) notFound();
 
+  let debitAccountName: string | null = null;
+  if (card.card_type === 'debit' && card.debit_account_id) {
+    const { data: account } = await supabase
+      .from('accounts')
+      .select('name')
+      .eq('id', card.debit_account_id)
+      .maybeSingle();
+    debitAccountName = account?.name ?? null;
+  }
+
   return (
-    <div className="mx-auto max-w-md">
-      <Card className="animate-fade-in-up">
-        <CardHeader>
-          <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-[10px] bg-ff-red/10">
-            <CreditCardIcon className="h-5 w-5 text-ff-red" aria-hidden="true" />
-          </div>
-          <CardTitle>Editar tarjeta</CardTitle>
-          <CardDescription>
-            Moneda ({card.currency}) y saldo actual no son editables aquí — el saldo se calcula de
-            tus cargos y pagos.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-
-          <form action={editCreditCardAction} className="space-y-4">
-            <input type="hidden" name="card_id" value={card.id} />
-
-            <div className="space-y-1.5">
-              <Label htmlFor="bank_name">Banco</Label>
-              <select
-                id="bank_name"
-                name="bank_name"
-                required
-                defaultValue={card.bank_name}
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {SV_BANKS.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="card_name">Nombre de la tarjeta</Label>
-              <Input id="card_name" name="card_name" required defaultValue={card.card_name} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="card_brand">Marca</Label>
-                <select
-                  id="card_brand"
-                  name="card_brand"
-                  defaultValue={card.card_brand ?? ''}
-                  className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {CARD_BRANDS.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="card_number_mask">Últimos 4 dígitos</Label>
-                <Input
-                  id="card_number_mask"
-                  name="card_number_mask"
-                  maxLength={4}
-                  defaultValue={card.card_number_mask ?? ''}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="credit_limit">Límite de crédito</Label>
-              <Input
-                id="credit_limit"
-                name="credit_limit"
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                defaultValue={card.credit_limit}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="cut_day">Día de corte</Label>
-                <Input
-                  id="cut_day"
-                  name="cut_day"
-                  type="number"
-                  min="1"
-                  max="31"
-                  required
-                  defaultValue={card.cut_day}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="payment_due_day">Día de pago</Label>
-                <Input
-                  id="payment_due_day"
-                  name="payment_due_day"
-                  type="number"
-                  min="1"
-                  max="31"
-                  required
-                  defaultValue={card.payment_due_day}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="interest_rate_annual_pct">Tasa anual (%)</Label>
-                <Input
-                  id="interest_rate_annual_pct"
-                  name="interest_rate_annual_pct"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  required
-                  defaultValue={card.interest_rate_annual * 100}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="min_payment_pct">Pago mínimo (%)</Label>
-                <Input
-                  id="min_payment_pct"
-                  name="min_payment_pct"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
-                  defaultValue={card.min_payment_pct ?? 5}
-                />
-              </div>
-            </div>
-
-            <SubmitButton className="w-full">Guardar cambios</SubmitButton>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <CardForm
+      currencies={[]}
+      debitAccounts={[]}
+      initial={{
+        id: card.id,
+        card_type: card.card_type === 'debit' ? 'debit' : 'credit',
+        bank_name: card.bank_name,
+        card_name: card.card_name,
+        card_brand: card.card_brand,
+        card_number_mask: card.card_number_mask,
+        currency: card.currency,
+        credit_limit: card.credit_limit,
+        cut_day: card.cut_day,
+        payment_due_day: card.payment_due_day,
+        // La base guarda 0.36; el formulario muestra 36. El redondeo evita 7.000000000000001.
+        interest_rate_annual_pct: Math.round(card.interest_rate_annual * 10000) / 100,
+        min_payment_pct: card.min_payment_pct,
+        opening_balance: card.opening_balance,
+        debit_account_name: debitAccountName,
+      }}
+    />
   );
 }
