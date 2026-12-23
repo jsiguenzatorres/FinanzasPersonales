@@ -156,11 +156,21 @@ describe('Configuración: agregar, renombrar y ocultar', () => {
     expect(insertMock).not.toHaveBeenCalled();
   });
 
-  it('un catálogo que todavía no se edita se rechaza', async () => {
+  it('un catálogo que no existe se rechaza', async () => {
     const url = await redirectOf(() =>
-      createCatalogItemAction(formData({ kind: 'relationship', label: 'Tío' })),
+      createCatalogItemAction(formData({ kind: 'otro', label: 'Tío' })),
     );
     expect(url).toContain('/app/configuracion?error=');
+  });
+
+  it('un parentesco se agrega desde su propia pantalla de Configuración', async () => {
+    const url = await redirectOf(() =>
+      createCatalogItemAction(formData({ kind: 'relationship', label: 'Cuñado' })),
+    );
+    expect(url).toContain('/app/configuracion/parentescos?message=');
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'relationship', label: 'Cuñado', behavior: null }),
+    );
   });
 
   it('renombrar actualiza solo el nombre, aunque el elemento esté en uso', async () => {

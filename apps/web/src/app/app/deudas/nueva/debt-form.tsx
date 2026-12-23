@@ -1,7 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@flowfinance/ui';
 import { TrendingDown } from 'lucide-react';
+import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
+import { ContactSelect } from '@/components/contact-select';
 import { SubmitButton } from '@/components/submit-button';
 import { createDebtAction, editDebtAction } from '@/lib/debts/actions';
 
@@ -31,8 +34,20 @@ const TYPES = [
   { value: 'other', label: 'Otra' },
 ];
 
-export function DebtForm({ initialValues }: { initialValues?: DebtInitialValues }) {
+export function DebtForm({
+  initialValues,
+  contacts = [],
+  relationships = [],
+}: {
+  initialValues?: DebtInitialValues;
+  /** Acreedores guardados en el directorio de contactos; solo al crear una deuda. */
+  contacts?: ContactOption[];
+  /** Parentescos del usuario, para agregar un contacto sin salir del formulario. */
+  relationships?: CatalogOption[];
+}) {
   const isEditing = !!initialValues;
+  // Acreedor elegido del directorio: su nombre se muestra y el servidor lo lee del contacto; sin él se escribe a mano.
+  const [contact, setContact] = useState<ContactOption | null>(null);
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -57,10 +72,31 @@ export function DebtForm({ initialValues }: { initialValues?: DebtInitialValues 
             <Input id="name" name="name" required placeholder="Préstamo Banco Agrícola" defaultValue={initialValues?.name} />
           </div>
 
+          {!isEditing && (
+            <ContactSelect
+              role="creditor"
+              contacts={contacts}
+              relationships={relationships}
+              onChange={setContact}
+            />
+          )}
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="creditor">Acreedor</Label>
-              <Input id="creditor" name="creditor" required defaultValue={initialValues?.creditor} />
+              <Input
+                key={contact?.id ?? 'manual-creditor'}
+                id="creditor"
+                name="creditor"
+                required
+                readOnly={!!contact}
+                defaultValue={contact?.name ?? initialValues?.creditor}
+              />
+              {contact && (
+                <p className="text-xs text-muted-foreground">
+                  Dato del contacto. Para cambiarlo, edítalo en Configuración → Contactos.
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="type">Tipo</Label>

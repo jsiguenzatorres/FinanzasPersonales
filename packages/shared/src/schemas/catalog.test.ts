@@ -56,10 +56,13 @@ describe('catalogItemCreateSchema', () => {
     ).toBe(false);
   });
 
-  it('por ahora no admite otros catálogos', () => {
-    expect(catalogItemCreateSchema.safeParse({ kind: 'relationship', label: 'Tío' }).success).toBe(
-      false,
-    );
+  it('un parentesco solo lleva nombre', () => {
+    const r = catalogItemCreateSchema.safeParse({ kind: 'relationship', label: ' Cuñado ' });
+    expect(r.success && r.data).toEqual({ kind: 'relationship', label: 'Cuñado' });
+  });
+
+  it('no admite un catálogo que no existe', () => {
+    expect(catalogItemCreateSchema.safeParse({ kind: 'otro', label: 'Tío' }).success).toBe(false);
   });
 });
 

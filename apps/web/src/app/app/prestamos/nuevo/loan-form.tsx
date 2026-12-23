@@ -11,9 +11,10 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { HandCoins } from 'lucide-react';
-import type { CatalogOption } from '@flowfinance/shared/schemas';
+import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
 import { createFamilyLoanAction } from '@/lib/loans/actions';
 import { CatalogSelect } from '@/components/catalog-select';
+import { ContactSelect } from '@/components/contact-select';
 import { SubmitButton } from '@/components/submit-button';
 
 interface AccountOption {
@@ -42,6 +43,8 @@ export interface ExistingTransaction {
 }
 
 export function LoanForm({
+  contacts,
+  relationships,
   deliveryModes,
   categories,
   accounts,
@@ -49,6 +52,10 @@ export function LoanForm({
   currencies,
   existingTransaction,
 }: {
+  /** Deudores guardados en el directorio de contactos (Configuración → Contactos). */
+  contacts: ContactOption[];
+  /** Parentescos del usuario, para agregar un contacto sin salir del formulario. */
+  relationships: CatalogOption[];
   /** Modalidades de entrega del usuario (catálogo editable); cada una se apoya en un valor interno (`behavior`). */
   deliveryModes: CatalogOption[];
   /** Categorías de destino del usuario (catálogo editable). */
@@ -60,6 +67,8 @@ export function LoanForm({
 }) {
   // Valor interno de la modalidad elegida: de él depende si pide tarjeta o cuenta y el aviso del retiro con tarjeta.
   const [deliveryMethod, setDeliveryMethod] = useState(deliveryModes[0]?.behavior ?? 'cash');
+  // Deudor elegido del directorio: sus datos se muestran y el servidor los lee del contacto; sin él se escriben a mano.
+  const [contact, setContact] = useState<ContactOption | null>(null);
   const [confirmedCashAdvance, setConfirmedCashAdvance] = useState(false);
   const [linkedAmount, setLinkedAmount] = useState(existingTransaction ? String(existingTransaction.amount) : '');
   const isRetroactive = !!existingTransaction;
@@ -83,19 +92,54 @@ export function LoanForm({
       <CardContent className="space-y-4">
 
         <form action={createFamilyLoanAction} className="space-y-4">
+          <ContactSelect
+            role="debtor"
+            contacts={contacts}
+            relationships={relationships}
+            onChange={setContact}
+          />
+
           <div className="space-y-1.5">
             <Label htmlFor="person_name">Nombre del deudor</Label>
-            <Input id="person_name" name="person_name" required placeholder="Nombre de la persona" />
+            <Input
+              key={contact?.id ?? 'manual-name'}
+              id="person_name"
+              name="person_name"
+              required
+              readOnly={!!contact}
+              defaultValue={contact?.name ?? ''}
+              placeholder="Nombre de la persona"
+            />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="relationship">Relación (opcional)</Label>
-            <Input id="relationship" name="relationship" placeholder="Hermano, prima, amigo..." />
+            <Input
+              key={contact?.id ?? 'manual-relationship'}
+              id="relationship"
+              name="relationship"
+              readOnly={!!contact}
+              defaultValue={contact?.relationship ?? ''}
+              placeholder="Hermano, prima, amigo..."
+            />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="person_email">Correo del deudor (opcional)</Label>
-            <Input id="person_email" name="person_email" type="email" placeholder="correo@ejemplo.com" />
+            <Input
+              key={contact?.id ?? 'manual-email'}
+              id="person_email"
+              name="person_email"
+              type="email"
+              readOnly={!!contact}
+              defaultValue={contact?.email ?? ''}
+              placeholder="correo@ejemplo.com"
+            />
+            {contact && (
+              <p className="text-xs text-muted-foreground">
+                Datos del contacto. Para cambiarlos, edítalo en Configuración → Contactos.
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">
               Si lo agregas, le llegan recordatorios automáticos por correo antes y después de la
               fecha de pago — no tienes que escribirle tú.

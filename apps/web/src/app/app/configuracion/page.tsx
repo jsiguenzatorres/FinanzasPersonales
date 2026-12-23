@@ -1,6 +1,16 @@
 import Link from 'next/link';
 import { Card, CardContent } from '@flowfinance/ui';
-import { ChevronRight, HandCoins, Landmark, Send, Tags, Target, type LucideIcon } from 'lucide-react';
+import {
+  ChevronRight,
+  HandCoins,
+  Heart,
+  Landmark,
+  Send,
+  Tags,
+  Target,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 
 /**
  * Menú de Configuración: aquí se cuelgan los aspectos de la app que el usuario puede personalizar (catálogos como las
@@ -36,6 +46,18 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Modalidades de entrega',
     description: 'Cómo entregas el dinero de un préstamo: efectivo, transferencia, tarjeta y las que agregues.',
     icon: Send,
+  },
+  {
+    href: '/app/configuracion/contactos',
+    title: 'Contactos',
+    description: 'Tus deudores y acreedores de siempre. Regístralos una vez y elígelos al crear un préstamo o una deuda.',
+    icon: Users,
+  },
+  {
+    href: '/app/configuracion/parentescos',
+    title: 'Parentescos',
+    description: 'La relación con tus contactos: hermano/a, amigo/a, vecino/a. Agrega los tuyos.',
+    icon: Heart,
   },
 ];
 
