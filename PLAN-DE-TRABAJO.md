@@ -310,7 +310,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   sin migración). Ocultar una categoría no borra nada: los gastos anteriores conservan su categoría, y los selectores de gastos,
   suscripciones y presupuestos más la clasificación automática de Neto dejan de ofrecerla (la que ya tiene asignada un gasto,
   suscripción o presupuesto que se edita sigue apareciendo). Pendientes: tipos de ingreso, bancos y tarjeta de débito/crédito
-  (necesitan migración y aprobación), y el resto de catálogos.
+  (necesitan migración y aprobación; **la migración de estos, más contactos, cuotas y vínculo préstamo–crédito, ya está escrita y
+  probada pero sin aplicar**: ver «Paquete de migración» más abajo), y el resto de catálogos.
 - **Pedido original (anotado 2026-12-23).** Los tipos de ingreso («Ingreso laboral», «Freelance», …) no deben ser
   fijos: el usuario tiene que poder **editarlos y agregar nuevos, también desde la misma pantalla del formulario**. Además debe
   existir un **menú de Configuración** de la app donde se vayan colgando todos los aspectos configurables, y lo mismo vale para
@@ -374,6 +375,60 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     desde Configuración, pero no desde el formulario ni renombrar las predefinidas (p. ej. «Videojuegos / Hobbies»).
     «Frecuencia» **no** pasa a catálogo: cada valor decide cómo se calcula el próximo cobro y el gasto mensual equivalente
     (ver «No deben ser configurables»).
+
+### Paquete de migración: catálogos, contactos, tarjetas y cuotas (escrito 2026-12-23, SIN aplicar)
+- **Estado:** escrito en `supabase/migrations/20261224100000…20261224100800` (9 archivos) con sus pruebas en
+  `supabase/tests/database/catalogos_tarjetas_contactos.test.sql`. **No está aplicado a la base remota** y la app **no usa todavía**
+  nada de esto: es solo la base de datos. Aplicarlo exige la aprobación del usuario (ver «Cómo aplicarlo»).
+- **Qué contiene** (cada archivo cubre un tema, en este orden):
+
+  | Archivo | Qué hace |
+  |---|---|
+  | `…100000_catalog_items` | Tabla genérica `catalog_items` (bancos, tipos de ingreso, categoría de destino y modalidad de entrega de préstamos, parentesco) con RLS; siembra por usuario; `ensure_my_catalogs()` para repararla desde la app |
+  | `…100100_contacts` | Directorio `contacts` (deudores/acreedores, persona o institución, sin documento de identidad), `contact_id` en `family_loans`, `loan_portfolio` y `debts`, y la función «Crear contactos desde mis préstamos y deudas» |
+  | `…100200_catalog_links` | `bank_id` (cuentas y tarjetas), `category_id` y `delivery_mode_id` (préstamos): enlaza lo existente y sincroniza texto ⇄ catálogo; renombrar actualiza los textos |
+  | `…100300_card_types` | Tarjeta de **débito o crédito**, `debit_account_id`, `opening_balance`; el patrimonio cuenta solo las de crédito |
+  | `…100400_cc_installment_plans` | `cc_installment_plans`: compras a cuotas sin intereses |
+  | `…100500_loan_debt_links` | `debts.credit_reference` y `family_loans.funded_by_debt_id` |
+  | `…100600_income_type_catalog` | `income_entries.income_type_id` (paso 1 «expandir»; el enum se conserva) |
+  | `…100700_category_overrides` | `user_category_overrides`: renombrar una categoría del sistema solo para el usuario |
+  | `…100800_same_owner_guards_new_refs` | Extiende las guardas «mismo dueño» a las referencias nuevas |
+- **Decisiones tomadas al escribirla** (más concretas que el diseño de arriba; corregir si alguna no convence):
+  1. **Una tabla genérica `catalog_items(kind, code, label, behavior, …)` con siembra por usuario**: cada usuario tiene su copia y todo
+     es editable, sin filas «del sistema» que ocultar. `kind`, `code`, `behavior` y dueño no cambian después de creado el elemento.
+  2. **Texto y catálogo conviven y se sincronizan con triggers** (`bank_name`⇄`bank_id`, `category`⇄`category_id`,
+     `delivery_method`⇄`delivery_mode_id`, `type`⇄`income_type_id`). Por eso la migración es compatible con la app actual y puede
+     aplicarse **antes** de publicar la app nueva; el id manda y el texto es una copia que se actualiza al renombrar.
+  3. **Modalidad de entrega:** `delivery_method` sigue siendo el valor interno (las 7 formas con lógica); el nombre que ve el usuario
+     sale de `delivery_mode_id`. Una modalidad propia («Depósito en ventanilla») declara en qué forma interna se apoya.
+  4. **Tarjeta de débito:** la cuenta va en una columna nueva `debit_account_id` y no en `account_id`, porque esa columna es la
+     «cuenta espejo» opcional del crédito con `ON DELETE SET NULL`, incompatible con una cuenta obligatoria.
+  5. **Saldo de crédito:** `current_balance = opening_balance + movimientos`. `opening_balance` se dedujo de los datos actuales sin
+     mover ningún saldo (probado con datos de ejemplo). Si la app actual escribe `current_balance` al crear o editar una tarjeta,
+     el trigger lo absorbe en `opening_balance`.
+  6. **Tipos de ingreso:** solo el paso «expandir». Un tipo propio se apoya en uno de los 8 valores del enum (`behavior`) para que los
+     reportes por enum sigan cuadrando. «Contraer» (quitar `type` y el enum) queda para una migración posterior, cuando ninguna
+     pantalla lea el enum: es irreversible y no debe ir junto con el cambio.
+  7. **Cuotas:** solo se guarda el acuerdo; las cuotas ya facturadas se calculan en la app desde los cortes (ver diseño de cuotas).
+  8. **Contactos:** cambiar el correo de un contacto no toca los préstamos existentes (ese correo es la llave del portal del deudor).
+  9. **Parentescos sembrados (13):** esposo/a, hijo/a, padre, madre, hermano/a, abuelo/a, tío/a, primo/a, amigo/a, compañero/a de
+     trabajo, propietario/a, vecino/a, otro. Bancos sembrados: los 7 de la lista actual más «Otro».
+- **Por confirmar con el usuario:** (a) que el gasto de una compra a cuotas se reconozca **una sola vez, por el total, el día de la
+  compra**; (b) que el primer corte de las cuotas se proponga según el día de corte de la tarjeta y sea editable; (c) la lista de
+  parentescos y de bancos sembrados; (d) cuándo hacer «contraer» de tipos de ingreso.
+- **Cómo se validó** (sin Docker, en un Postgres local desechable con simulación de lo que trae Supabase): las 59 migraciones se
+  aplican de cero; 109 comprobaciones nuevas pasan (RLS entre usuarios, restricciones, triggers, saldos, cuotas, contactos) y la
+  prueba de aislamiento existente no cambia de resultado; se simuló la actualización de una base **con datos** (saldos de tarjeta y
+  de cuenta idénticos antes y después, bancos y categorías propios conservados, enlaces correctos). El CI correrá las mismas
+  pruebas con pgTAP real al abrir el PR.
+- **Cómo aplicarlo** (cada paso con aprobación del usuario): (1) revisar los 9 archivos; (2) subir la rama y abrir el PR para que
+  corra el CI (`supabase db reset` + `supabase test db`); (3) copia de seguridad previa de las tablas afectadas (el plan Free no
+  trae copias automáticas); (4) aplicar a la base remota; (5) recién entonces implementar y desplegar la app nueva (**Sonnet**),
+  adaptando la tarjeta (`credit_limit`, `cut_day` y `payment_due_day` pasan a poder ser nulos) y regenerando
+  `packages/shared/src/types/database.ts`.
+- **Riesgos conocidos:** el relleno de datos actualiza `updated_at` de las cuentas, tarjetas, préstamos e ingresos existentes; un
+  banco o categoría escritos a mano que no estén en la lista sembrada pasan a ser elementos propios del usuario (no se pierden); no
+  hay migración inversa, pero como todo es aditivo basta con dejar de usar lo nuevo.
 
 ## Sub-fase 1.2 — Visión y control (Semanas 8-11)
 
