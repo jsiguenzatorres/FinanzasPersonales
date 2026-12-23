@@ -19,6 +19,9 @@ import { createExpenseAction, editExpenseAction } from '@/lib/expenses/actions';
 import { classifyExpenseCategory } from '@/lib/expenses/classify';
 import { scanReceiptAction } from '@/lib/expenses/ocr';
 import { compressImageFile } from '@/lib/attachments/compress-image';
+import { CategoryQuickAdd } from '@/components/category-quick-add';
+import { mergeGroup } from '@/lib/categories/options';
+import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
 import type { MySpace } from '@/lib/collab/get-my-spaces';
 
 interface CategoryOption {
@@ -60,6 +63,7 @@ export interface ExpenseInitialValues {
 
 export function ExpenseForm({
   categories,
+  categoryGroups,
   accounts,
   cards,
   currencies,
@@ -67,6 +71,8 @@ export function ExpenseForm({
   initialValues,
 }: {
   categories: CategoryOption[];
+  /** Grupos que se ofrecen al agregar una categoría desde este formulario. */
+  categoryGroups: GroupRef[];
   accounts: AccountOption[];
   cards: CardOption[];
   currencies: CurrencyOption[];
@@ -83,6 +89,9 @@ export function ExpenseForm({
     initialValues?.transaction_date ?? new Date().toISOString().slice(0, 10),
   );
   const [categoryId, setCategoryId] = useState(initialValues?.category_id ?? '');
+  // Categorías y grupos agregados desde este mismo formulario (se suman a los que llegaron del servidor).
+  const [addedCategories, setAddedCategories] = useState<CategoryOption[]>([]);
+  const [addedGroups, setAddedGroups] = useState<GroupRef[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<'account' | 'card'>(
     initialValues?.payment_method ?? 'account',
   );
@@ -141,7 +150,14 @@ export function ExpenseForm({
     });
   }
 
-  const grouped = categories.reduce<Record<string, CategoryOption[]>>((acc, c) => {
+  function handleCategoryCreated({ category, group }: { category: CategoryRef; group: GroupRef }) {
+    setAddedCategories((prev) => [...prev, { id: category.id, name: category.name, groupName: group.name }]);
+    setAddedGroups((prev) => mergeGroup(prev, group));
+    setCategoryId(category.id);
+    setSuggestion(null);
+  }
+
+  const grouped = [...categories, ...addedCategories].reduce<Record<string, CategoryOption[]>>((acc, c) => {
     (acc[c.groupName] ??= []).push(c);
     return acc;
   }, {});
@@ -286,6 +302,11 @@ export function ExpenseForm({
                 </optgroup>
               ))}
             </select>
+            <CategoryQuickAdd
+              mode="subcategory"
+              groups={addedGroups.reduce(mergeGroup, categoryGroups)}
+              onCreated={handleCategoryCreated}
+            />
           </div>
 
           <div className="space-y-1.5">

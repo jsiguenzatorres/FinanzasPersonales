@@ -15,6 +15,8 @@ import { SubmitButton } from '@/components/submit-button';
 import { SegmentedToggle } from '@/components/segmented-toggle';
 import { SpaceSelect } from '@/components/space-select';
 import { createBudgetAction, editBudgetAction } from '@/lib/budgets/actions';
+import { CategoryQuickAdd } from '@/components/category-quick-add';
+import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
 import type { MySpace } from '@/lib/collab/get-my-spaces';
 
 interface CategoryOption {
@@ -58,6 +60,17 @@ export function BudgetForm({
   const [allocations, setAllocations] = useState<Record<string, string>>(
     initialValues?.allocations ?? {},
   );
+
+  // Grupos agregados desde este mismo formulario (se suman a los que llegaron del servidor).
+  const [addedCategories, setAddedCategories] = useState<CategoryOption[]>([]);
+
+  function handleCategoryCreated({ group }: { category: CategoryRef; group: GroupRef }) {
+    setAddedCategories((prev) =>
+      [...categories, ...prev].some((c) => c.id === group.id)
+        ? prev
+        : [...prev, { id: group.id, name: group.name, icon: group.icon, avgSpent: 0 }],
+    );
+  }
 
   const totalAllocated = Object.values(allocations).reduce((sum, v) => sum + (Number(v) || 0), 0);
   const unallocated = Number(totalIncome || 0) - totalAllocated;
@@ -105,7 +118,7 @@ export function BudgetForm({
 
           <div className="space-y-2">
             <Label>Asignación por categoría</Label>
-            {categories.map((c) => (
+            {[...categories, ...addedCategories].map((c) => (
               <div key={c.id} className="flex items-center gap-3">
                 <input type="hidden" name="category_id" value={c.id} />
                 <div className="flex-1">
@@ -130,6 +143,7 @@ export function BudgetForm({
                 />
               </div>
             ))}
+            <CategoryQuickAdd mode="group" triggerLabel="Agregar categoría al presupuesto" onCreated={handleCategoryCreated} />
           </div>
 
           <div className="rounded-md border border-border bg-card px-4 py-3 text-sm">

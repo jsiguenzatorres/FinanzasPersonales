@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { ExpenseForm } from '../../nuevo/expense-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
-import { fetchHiddenCategoryIds, includeCurrentCategory } from '@/lib/categories/hidden';
+import { fetchHiddenCategoryIds, fetchVisibleGroups, includeCurrentCategory } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 
 export default async function EditExpensePage({
@@ -12,8 +12,9 @@ export default async function EditExpensePage({
 }) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
+  const hiddenIdsPromise = fetchHiddenCategoryIds(supabase);
 
-  const [{ data: expense }, { data: categoryRows }, { data: accounts }, { data: currencies }, { data: cards }, spaces, hiddenCategoryIds] =
+  const [{ data: expense }, { data: categoryRows }, { data: accounts }, { data: currencies }, { data: cards }, spaces, hiddenCategoryIds, categoryGroups] =
     await Promise.all([
       supabase.from('transactions').select('*').eq('id', id).is('deleted_at', null).single(),
       supabase
@@ -33,7 +34,8 @@ export default async function EditExpensePage({
         .eq('status', 'active')
         .order('created_at', { ascending: true }),
       getMySpaces(),
-      fetchHiddenCategoryIds(supabase),
+      hiddenIdsPromise,
+      hiddenIdsPromise.then((ids) => fetchVisibleGroups(supabase, ids)),
     ]);
 
   if (!expense) notFound();
@@ -72,6 +74,7 @@ export default async function EditExpensePage({
     <div className="mx-auto max-w-md">
       <ExpenseForm
         categories={categories}
+        categoryGroups={categoryGroups}
         accounts={accounts ?? []}
         cards={cardOptions}
         currencies={currencies ?? []}

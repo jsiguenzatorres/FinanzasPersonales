@@ -68,7 +68,8 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
 
-const { createCategoryAction, updateCategoryAction, setCategoryVisibilityAction } = await import('./actions');
+const { createCategoryAction, createCategoryQuickAction, updateCategoryAction, setCategoryVisibilityAction } =
+  await import('./actions');
 
 const USER_ID = '22222222-2222-2222-2222-222222222222';
 const GROUP_ID = '33333333-3333-3333-3333-333333333333';
@@ -331,6 +332,115 @@ describe('setCategoryVisibilityAction', () => {
   it('rechaza un id que no es UUID antes de consultar', async () => {
     const url = await captureRedirect(() => setCategoryVisibilityAction(formData({ category_id: 'no-es-uuid', visible: 'false' })));
     expect(url).toContain('?error=');
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('createCategoryQuickAction (alta desde los formularios)', () => {
+  const NEW_ID = '77777777-7777-7777-7777-777777777777';
+  const CHILD_ID = '88888888-8888-8888-8888-888888888888';
+  const GROUP = { id: GROUP_ID, name: 'Comida', icon: '🍽️', parent_id: null };
+
+  /** Responde al grupo padre, a las hermanas y a cada insert con los ids indicados (o con error). */
+  function quickResolver(opts: { insertIds?: (string | null)[]; siblings?: unknown[]; parent?: unknown } = {}) {
+    const ids = [...(opts.insertIds ?? [NEW_ID])];
+    resolver = (call, single) => {
+      if (call.op === 'insert') {
+        const id = ids.shift();
+        return id ? { data: { id }, error: null } : { data: null, error: { message: 'boom' } };
+      }
+      if (call.op === 'select') {
+        return single
+          ? { data: opts.parent === undefined ? GROUP : opts.parent, error: null }
+          : { data: opts.siblings ?? [], error: null };
+      }
+      return { data: null, error: null };
+    };
+  }
+
+  it('crea una subcategoría y devuelve lo necesario para agregarla al selector, sin redirigir', async () => {
+    quickResolver();
+    const result = await createCategoryQuickAction({ name: '  Gas propano ', parent_id: GROUP_ID, money_class: 'need' });
+    expect(result).toEqual({
+      ok: true,
+      category: { id: NEW_ID, name: 'Gas propano', parent_id: GROUP_ID },
+      group: { id: GROUP_ID, name: 'Comida', icon: '🍽️' },
+    });
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]?.payload).toMatchObject({ user_id: USER_ID, parent_id: GROUP_ID, name: 'Gas propano', is_system: false });
+  });
+
+  it('crea un grupo nuevo solo, con su ícono', async () => {
+    quickResolver();
+    const result = await createCategoryQuickAction({ name: 'Mascotas', money_class: 'want', icon: '🐶' });
+    expect(result).toEqual({
+      ok: true,
+      group: { id: NEW_ID, name: 'Mascotas', icon: '🐶' },
+      category: { id: NEW_ID, name: 'Mascotas', parent_id: null },
+    });
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('un ícono vacío no se guarda como texto vacío', async () => {
+    quickResolver();
+    await createCategoryQuickAction({ name: 'Mascotas', money_class: 'want', icon: '' });
+    expect(writes()[0]?.payload).toMatchObject({ icon: null });
+  });
+
+  it('con with_first_subcategory crea el grupo y una subcategoría con el mismo nombre, usable de inmediato', async () => {
+    quickResolver({ insertIds: [NEW_ID, CHILD_ID], parent: { id: NEW_ID, name: 'Mascotas', icon: '🐶', parent_id: null } });
+    const result = await createCategoryQuickAction({
+      name: 'Mascotas',
+      money_class: 'want',
+      icon: '🐶',
+      with_first_subcategory: true,
+    });
+    expect(result).toEqual({
+      ok: true,
+      group: { id: NEW_ID, name: 'Mascotas', icon: '🐶' },
+      category: { id: CHILD_ID, name: 'Mascotas', parent_id: NEW_ID },
+    });
+    const [group, child] = writes();
+    expect(group?.payload).toMatchObject({ parent_id: null, icon: '🐶' });
+    expect(child?.payload).toMatchObject({ parent_id: NEW_ID, name: 'Mascotas', icon: null, money_class: 'want' });
+  });
+
+  it('si la subcategoría falla, borra el grupo recién creado para no dejarlo vacío', async () => {
+    quickResolver({ insertIds: [NEW_ID, null], parent: { id: NEW_ID, name: 'Mascotas', icon: null, parent_id: null } });
+    const result = await createCategoryQuickAction({ name: 'Mascotas', money_class: 'want', with_first_subcategory: true });
+    expect(result).toEqual({ ok: false, error: 'No se pudo guardar la categoría.' });
+    const removal = calls.find((c) => c.op === 'delete');
+    expect(removal?.table).toBe('categories');
+    expect(removal?.filters).toEqual(expect.arrayContaining([['eq', 'id', NEW_ID], ['eq', 'user_id', USER_ID]]));
+  });
+
+  it('rechaza un nombre repetido en el grupo (sin tildes ni mayúsculas) y no escribe nada', async () => {
+    quickResolver({ siblings: [{ id: 'x', name: 'Cafeterías' }] });
+    const result = await createCategoryQuickAction({ name: 'cafeterias', parent_id: GROUP_ID, money_class: 'want' });
+    expect(result).toEqual({ ok: false, error: 'Ya existe una categoría con ese nombre en ese grupo.' });
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('rechaza un padre que no es un grupo visible para el usuario', async () => {
+    quickResolver({ parent: { id: SUB_ID, name: 'Algo', icon: null, parent_id: GROUP_ID } });
+    const result = await createCategoryQuickAction({ name: 'Otra', parent_id: SUB_ID, money_class: 'need' });
+    expect(result).toEqual({ ok: false, error: 'Elige un grupo válido.' });
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('devuelve el error de validación sin tocar la base', async () => {
+    expect(await createCategoryQuickAction({ name: '   ', money_class: 'need' })).toEqual({
+      ok: false,
+      error: 'Ingresa un nombre',
+    });
+    expect(await createCategoryQuickAction({ name: 'Algo', money_class: 'otra' })).toMatchObject({ ok: false });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('sin sesión devuelve un error en lugar de redirigir', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    const result = await createCategoryQuickAction({ name: 'Algo', money_class: 'need' });
+    expect(result).toMatchObject({ ok: false });
     expect(calls).toHaveLength(0);
   });
 });

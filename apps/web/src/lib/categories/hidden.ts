@@ -1,4 +1,6 @@
 import type { createSupabaseServerClient } from '@/lib/supabase/server';
+import { withoutHidden } from './rules';
+import type { GroupRef } from './quick-types';
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -32,4 +34,22 @@ export async function includeCurrentCategory(
   if (!currentId || options.some((option) => option.id === currentId)) return options;
   const { data } = await supabase.from('categories').select('id, name, parent_id').eq('id', currentId).maybeSingle();
   return data ? [...options, data] : options;
+}
+
+/**
+ * Grupos de categorías que el usuario puede elegir al agregar una categoría desde un formulario: los que no están
+ * archivados ni ocultos (incluye los que aún no tienen subcategorías).
+ */
+export async function fetchVisibleGroups(
+  supabase: SupabaseServerClient,
+  hiddenIds: Set<string>,
+): Promise<GroupRef[]> {
+  const { data } = await supabase
+    .from('categories')
+    .select('id, name, icon')
+    .is('parent_id', null)
+    .is('archived_at', null)
+    .order('sort_order')
+    .order('name');
+  return withoutHidden(data ?? [], hiddenIds);
 }

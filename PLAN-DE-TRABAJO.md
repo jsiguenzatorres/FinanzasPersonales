@@ -204,6 +204,41 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - **Implementación** (**Sonnet**): selector Débito/Crédito en «Nueva» y «Editar tarjeta» que muestra u oculta los campos;
     adaptar las pantallas de la lista de hallazgos; pruebas unitarias y pgTAP (restricciones y saldo de débito y de crédito).
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; ninguna tarjeta existente cambia de saldo.
+- **Pendiente (anotado 2026-12-23, a pedido del usuario): compras a cuotas sin intereses (tasa 0).** Ejemplo: un ventilador de $90
+  comprado con tarjeta y pagado en 3 cuotas de $30 sin interés. El banco **reserva los $90 del límite** pero **solo cobra cada cuota
+  en su corte**, y las cuotas se comportan como un pago recurrente del mismo valor durante el plazo. Aplica a compras propias y a
+  los préstamos familiares entregados con tarjeta («Compra con tarjeta para el familiar»).
+  - **Hallazgos de la revisión (2026-12-23):**
+    - **La reserva del límite ya sale bien:** el cargo suma los $90 al saldo de la tarjeta, el disponible baja $90 y el patrimonio
+      cuenta $90 de deuda (es deuda real, sin interés).
+    - **Lo que sale mal:** la app trata **todo** el saldo como exigible en el próximo pago: «Para no generar intereses» y el pago
+      mínimo (5 % del saldo) en `tarjetas/[id]/pago`, el evento de pago del calendario (`lib/calendar/aggregate.ts`) y la alerta de
+      vencimiento (`lib/dashboard/alerts.ts`). Con una compra a cuotas mostraría $90 cuando ese mes solo toca $30. Falta separar la
+      **deuda total** de lo **ya facturado**.
+    - **No sirve el módulo de gastos recurrentes** para esto: sumaría un gasto de $30 cada mes encima de los $90 de la compra y se
+      duplicaría en presupuesto y reportes. Las cuotas son el calendario de cobro del banco, no gastos nuevos: el gasto se
+      reconoce **una vez, el día de la compra, por el total** (decisión a confirmar).
+    - Los estados de cuenta (`cc_statements`) existen en la base pero la app aún no los usa.
+  - **Diseño propuesto** (**Opus/Fable**, requiere migración y se escribe antes de implementar):
+    - Tabla `cc_installment_plans` (usuario, tarjeta, transacción de la compra, descripción, total, número de cuotas, valor de la
+      cuota, tasa anual = 0 por defecto —deja lista la variante con interés, fuera de alcance—, primer corte en que se factura,
+      estado activa/completada/cancelada), con RLS por usuario.
+    - **Las cuotas ya facturadas se calculan, no se guardan:** cuántos cortes (`cut_day`) pasaron desde el primer corte, con tope
+      en el número de cuotas. Sin trabajo diario y sin columnas que se desactualicen; función pura con pruebas (cortes 29–31 y
+      meses cortos).
+    - **Exigible ahora** = saldo − lo que falta por facturar (cuotas restantes × valor de la cuota). El pago sin intereses, el
+      mínimo, el evento del calendario y la alerta usan «exigible ahora». Disponible y utilización siguen con el saldo total,
+      porque el límite sigue reservado.
+    - **Registro:** en el gasto con tarjeta, opción «Pagar en cuotas sin intereses» con el número de cuotas (la última absorbe el
+      redondeo) y el primer corte propuesto según el día de corte, editable (algunos bancos facturan la primera en el mismo
+      ciclo). Crea el cargo por el total y el plan en una sola operación; lo mismo desde el préstamo familiar con tarjeta.
+    - **Préstamo familiar:** sigue por el total (los $90 por cobrar al familiar) y el plan queda enlazado por la transacción: el
+      detalle muestra «Financiado en 3 cuotas de $30 con [tarjeta]; faltan N». Lo que el familiar te debe y lo que tú le debes al
+      banco son calendarios distintos.
+    - Cancelar o devolver la compra cancela el plan (el reembolso ya baja el saldo).
+  - **Implementación** (**Sonnet**): formularios de gasto y de préstamo, plan y cálculo de lo facturado, y adaptar lista de
+    tarjetas (pendiente por facturar), pago, calendario, alertas y contexto de Neto; pruebas unitarias y pgTAP.
+  - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
 ### MOD-13 — Préstamos familiares: mejoras pedidas (anotado 2026-12-23)
 - **Pedido del usuario** (al registrar un préstamo a un familiar con dinero que a su vez pidió prestado en una cooperativa):
@@ -232,9 +267,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     financiados con ella y lo que falta por cobrar. No cambia el patrimonio neto (la deuda y el préstamo por cobrar ya se cuentan
     cada uno por su lado), solo los relaciona.
   - **Referencia:** `debts.credit_reference` (texto opcional: número de crédito o de contrato), visible en la lista y en el detalle.
-  - **Acreedores:** catálogo editable por usuario (`creditors`: nombre y clase — banco, cooperativa, persona, propietario, otro) y
-    `debts.creditor_id` opcional; `debts.creditor` (texto) se conserva y se rellena desde el catálogo para no romper nada.
-    Los acreedores ya escritos como texto se pueden convertir al catálogo sin perder datos.
+  - **Acreedores y deudores:** ya no una lista de acreedores sino el **directorio de contactos** descrito abajo; `debts.creditor_id`
+    se reemplaza por `debts.contact_id` (opcional) y `debts.creditor` (texto) se conserva, rellenado desde el contacto.
   - **Categoría de destino:** catálogo editable (mismo mecanismo genérico del diseño de Configuración), sembrado con las 12 actuales;
     selector con «Agregar categoría…» en el propio formulario. `family_loans.category` sigue siendo el texto.
   - **Modalidad de entrega:** las 7 formas internas siguen fijas porque llevan lógica. Lo editable es **cómo se llaman y cuáles se
@@ -242,7 +276,32 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     internas** (p. ej. «Depósito en ventanilla» → transferencia). Se guarda la interna en `delivery_method` y el nombre elegido
     aparte. Decisión a confirmar con el usuario.
 - **Implementación** (**Sonnet**): selector de crédito y alta rápida; detalle de préstamo y de deuda con el vínculo; catálogos en
-  Configuración con la pantalla reutilizable; pruebas unitarias y pgTAP (RLS de `creditors`, FK y `set null`).
+  Configuración con la pantalla reutilizable; pruebas unitarias y pgTAP (RLS de `contacts`, FK y `set null`).
+- **Directorio de contactos** (pedido 2026-12-23: «como los favoritos de las apps de los bancos», para deudores y acreedores que se repiten,
+  empezando por los familiares). Hoy el deudor se escribe de cero en cada préstamo (`person_name`, `relationship`, `person_email`;
+  en la cartera `borrower_name`, `borrower_phone`, `borrower_email`) y el acreedor de una deuda es texto libre.
+  - **Datos que pide el formulario del contacto:** nombre completo, parentesco, correo y celular son los mínimos; dirección es
+    opcional. El parentesco es **obligatorio para deudores y opcional para acreedores** (pueden ser solo amigos o instituciones).
+  - **Propuesta de campos** (**a confirmar**): clase (deudor, acreedor o ambos); tipo (persona o institución: el banco o la
+    cooperativa solo llevan nombre o razón social, sin parentesco, y su correo y celular son opcionales); nombre completo;
+    alias para encontrarlo rápido; parentesco (lista editable: esposo/a, hijo/a, padre, madre, hermano/a, tío/a, primo/a, amigo/a,
+    compañero de trabajo, propietario, vecino, otro); correo; celular; dirección (opcional); notas; favorito (aparece primero) y
+    archivado. **No se pide documento de identidad** (dato sensible que no hace falta para cobrar); si hiciera falta, que sea
+    opcional y en otra fase.
+  - **Diseño** (**Opus/Fable**, requiere migración): tabla `contacts` con RLS por usuario y `on delete cascade` con la cuenta;
+    `family_loans.contact_id`, `loan_portfolio.contact_id` y `debts.contact_id` opcionales (`on delete set null`). Los textos
+    actuales (`person_name`, `person_email`, `borrower_*`, `creditor`) **se conservan** y se rellenan desde el contacto al guardar,
+    así lo ya registrado, el portal y los recordatorios siguen funcionando sin cambios.
+  - **Seguridad:** el correo de un préstamo es la **llave del portal del deudor** (la RLS compara `person_email` con el correo de su
+    sesión). Por eso cambiar el correo de un contacto **no se propaga solo** a préstamos ya existentes: pregunta y muestra cuáles
+    préstamos afectaría, y el correo sigue pasando por la normalización actual. El contacto guarda datos de terceros: solo el
+    dueño los ve, se borran con su cuenta y no se usan para escribirles sin que el préstamo tenga activados los recordatorios.
+  - **Pantallas:** «Contactos» en Configuración (listar, buscar, agregar, editar, favorito, archivar; no se elimina si tiene
+    préstamos o deudas); en los formularios de préstamo familiar, cartera y deuda, un selector de contactos con **«Agregar
+    contacto…» sin salir del formulario**, que rellena nombre, parentesco y correo; botón «Crear contactos desde mis préstamos y
+    deudas» (sin duplicar por nombre y correo) para no volver a escribir lo ya registrado.
+  - **Implementación** (**Sonnet**): tabla y acciones con pruebas unitarias y pgTAP (RLS, `set null`, no eliminar en uso),
+    selector reutilizable y alta rápida; reutiliza la regla de renombrar catálogos en uso.
 - **Reglas:** la migración se aplica a la base remota solo con aprobación; los préstamos y deudas existentes no cambian.
 
 ### Configuración de la app y catálogos configurables (transversal)
@@ -270,7 +329,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     `accounts` y en `credit_cards`; pasarlo a catálogo exige decidir si se agrega `bank_id` (así renombrar un banco actualiza
     sus cuentas y tarjetas) o se conserva el texto. Mismo mecanismo que los tipos de ingreso; se decide una sola vez en el diseño.
   - **Préstamos familiares** (pedido 2026-12-23): categoría de destino (12 textos copiados en dos pantallas) y modalidad de entrega
-    (7 valores con lógica), más acreedores de deudas propias hoy en texto libre. Detalle en MOD-13.
+    (7 valores con lógica), más los deudores y acreedores, hoy escritos de cero en cada préstamo o deuda (texto libre). Detalle en MOD-13.
   - **Otras listas fijas en formularios, candidatas a catálogo:** tipos de meta, de activo y de pasivo (patrimonio), categorías de
     préstamo, tipos de deuda, categorías de gasto de viaje, tipos de espacio compartido. Tipos de inversión y de cuenta: revisar
     caso por caso, porque algunos activan lógica (p. ej. cripto trae precios, tarjeta e inversión tienen su propio flujo).
@@ -288,7 +347,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
      formulario de ingresos, administración en Configuración, y actualizar clasificador y pruebas.
   5. **Bancos** (**Sonnet**; migración revisada con **Opus**, junto con la tarjeta de débito): catálogo editable, selector con
      «Agregar banco…» en los formularios de cuentas y tarjetas, y administración en Configuración.
-  6. **Acreedores, categoría de destino y modalidad de entrega de préstamos** (**Sonnet**; migración revisada con **Opus**, junto con
+  6. **Contactos, categoría de destino y modalidad de entrega de préstamos** (**Sonnet**; migración revisada con **Opus**, junto con
      el vínculo préstamo–crédito): ver MOD-13, arriba.
   7. **Resto de catálogos** (**Sonnet**, ajustes menores con **Haiku**): uno por uno con la pantalla reutilizable.
 - **Reglas:** toda migración se aplica a la base remota solo con aprobación del usuario. Lo que ya está en uso no se borra, se
@@ -306,9 +365,11 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - **Elementos del sistema** (las categorías predefinidas, que son filas compartidas): no se modifican; el usuario las
     **renombra solo para él** con una tabla de ajustes por usuario (`user_category_overrides`: usuario, categoría, nombre) y la
     app muestra ese nombre. **Requiere migración**. Hoy solo se pueden ocultar y renombrar las propias.
-  - **Alta desde el formulario:** opción «Agregar categoría…» en el propio selector (sin perder lo que se llevaba escrito) más un
-    enlace «Administrar categorías». **Sin migración** para las categorías de gasto; se puede hacer ya, en gastos, suscripciones
-    y presupuesto (**Sonnet**).
+  - **Alta desde el formulario:** ✅ hecho (2026-12-23, **sin migración**) para las categorías de gasto. «Agregar categoría» en el
+    selector de gastos y suscripciones (nuevo y editar) elige el grupo o crea uno nuevo, y en el presupuesto crea un grupo nuevo; todo
+    sin salir de la pantalla ni perder lo escrito, y deja la categoría ya seleccionada. Un grupo nuevo se crea con una subcategoría del
+    mismo nombre, porque los gastos solo se registran en subcategorías. Componente reutilizable `components/category-quick-add.tsx`
+    y acción `createCategoryQuickAction`. Pendiente: un enlace «Administrar categorías» desde esos formularios.
   - **Suscripciones** (la captura del pedido): «Categoría» usa las categorías de gasto, así que ya se puede ocultar o agregar
     desde Configuración, pero no desde el formulario ni renombrar las predefinidas (p. ej. «Videojuegos / Hobbies»).
     «Frecuencia» **no** pasa a catálogo: cada valor decide cómo se calcula el próximo cobro y el gasto mensual equivalente
