@@ -51,6 +51,31 @@
 
 ---
 
+## Cambios posteriores a v1.1 — paquete `20261224…` (escrito, aún sin aplicar a la base remota)
+
+Las tablas de este documento describen el diseño original; lo que cambia con el paquete de migración de catálogos, contactos y
+tarjetas (detalle de decisiones en `PLAN-DE-TRABAJO.md`, «Paquete de migración»):
+
+| Tabla | Cambio | Migración |
+|---|---|---|
+| `catalog_items` | **Nueva.** Listas editables por usuario: `kind` (`bank`, `income_type`, `loan_category`, `loan_delivery_mode`, `relationship`), `code` (clave interna estable de lo sembrado), `label`, `behavior` (valor interno en que se apoya: forma de entrega o valor del enum de ingreso), `sort_order`, `archived_at`. Único por usuario/tipo/nombre (sin distinguir mayúsculas). RLS por dueño | `…100000` |
+| `contacts` | **Nueva.** Directorio de deudores y acreedores: `kind` (`debtor`, `creditor`, `both`), `entity_type` (`person`, `institution`), `full_name`, `alias`, `relationship_id` (obligatorio para una persona deudora), `email` (normalizado), `phone`, `address`, `notes`, `is_favorite`, `archived_at`. Sin documento de identidad. RLS por dueño | `…100100` |
+| `family_loans`, `loan_portfolio`, `debts` | `contact_id → contacts` (opcional, `on delete set null`) | `…100100` |
+| `accounts`, `credit_cards` | `bank_id → catalog_items` (el texto `bank_name` se conserva sincronizado) | `…100200` |
+| `family_loans` | `category_id`, `delivery_mode_id → catalog_items` (`category` y `delivery_method` se conservan sincronizados); `funded_by_debt_id → debts` | `…100200`, `…100500` |
+| `credit_cards` | `card_type` (`credit` \| `debit`), `debit_account_id → accounts` (obligatoria en débito), `opening_balance` (deuda previa; `current_balance = opening_balance + movimientos`); `credit_limit`, `cut_day` y `payment_due_day` pasan a poder ser `NULL` (solo en débito) con `CHECK chk_card_type_fields`. El trigger de saldo ignora las de débito | `…100300` |
+| `v_net_worth_current` | El pasivo `credit_cards` cuenta solo `card_type = 'credit'` | `…100300` |
+| `cc_installment_plans` | **Nueva.** Compras a cuotas sin intereses: tarjeta (solo crédito), compra (`transaction_id`, única), `total_amount`, `installments_count` (2–120), `installment_amount`, `interest_rate_annual` (0), `first_billing_date`, `status` (`active`, `completed`, `cancelled`). Las cuotas facturadas se calculan en la app. RLS por dueño | `…100400` |
+| `debts` | `credit_reference` (número o referencia del crédito) | `…100500` |
+| `income_entries` | `income_type_id → catalog_items` (el enum `type` se conserva, deducido del `behavior`; se retirará en un paso «contraer» posterior) | `…100600` |
+| `user_category_overrides` | **Nueva.** Nombre propio del usuario para una categoría del sistema (`user_id`, `category_id`, `name`). RLS por dueño | `…100700` |
+
+Funciones nuevas: `seed_user_catalogs(uuid)` (interna), `ensure_my_catalogs()`, `create_contacts_from_existing()`,
+`contacts_find_or_create(...)`. Todas las referencias nuevas hacia tablas personales llevan la guarda `trg_same_owner`
+(`…100800`), y las que apuntan a `catalog_items` además validan el tipo con `trg_catalog_kind`.
+
+---
+
 ## Tabla de contenido
 
 1. [Convenciones generales](#1-convenciones-generales)
