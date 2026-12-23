@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Card, CardContent } from '@flowfinance/ui';
-import { ChevronRight, Tags, type LucideIcon } from 'lucide-react';
+import { ChevronRight, HandCoins, Landmark, Tags, type LucideIcon } from 'lucide-react';
 
 /**
  * Menú de Configuración: aquí se cuelgan los aspectos de la app que el usuario puede personalizar (catálogos como las
@@ -12,6 +12,18 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Categorías de gasto',
     description: 'Agrega las tuyas, renómbralas y oculta las que no usas.',
     icon: Tags,
+  },
+  {
+    href: '/app/configuracion/tipos-de-ingreso',
+    title: 'Tipos de ingreso',
+    description: 'Cómo clasificas lo que cobras. Agrega los tuyos y renombra los que ya hay.',
+    icon: HandCoins,
+  },
+  {
+    href: '/app/configuracion/bancos',
+    title: 'Bancos',
+    description: 'Los bancos de tus cuentas y tarjetas. Agrega una cooperativa o renombra uno.',
+    icon: Landmark,
   },
 ];
 

@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { creditCardCreateSchema, creditCardUpdateSchema } from './credit-card';
 
 const CUENTA = '11111111-1111-4111-8111-111111111111';
+const BANCO = '99999999-9999-4999-8999-999999999999';
 
 const credito = {
   card_type: 'credit' as const,
-  bank_name: 'Banco Ejemplo',
+  bank_id: BANCO,
   card_name: 'Visa Oro',
   currency: 'USD',
   credit_limit: 1500,
@@ -16,7 +17,7 @@ const credito = {
 
 const debito = {
   card_type: 'debit' as const,
-  bank_name: 'Banco Ejemplo',
+  bank_id: BANCO,
   card_name: 'Débito Nómina',
   debit_account_id: CUENTA,
 };

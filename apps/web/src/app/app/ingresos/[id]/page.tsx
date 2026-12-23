@@ -5,6 +5,7 @@ import { TrendingUp } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { listAttachments } from '@/lib/attachments/actions';
 import { AttachmentsSection } from '@/components/attachments-section';
+import { listCatalogRows } from '@/lib/catalogs/queries';
 
 const INCOME_TYPE_LABELS: Record<string, string> = {
   salary: 'Laboral',
@@ -29,6 +30,12 @@ export default async function IncomeDetailPage({ params }: { params: Promise<{ i
     .single();
 
   if (!income) notFound();
+
+  const typeRows = await listCatalogRows(supabase, 'income_type');
+  const typeName =
+    typeRows.find((t) => t.id === income.income_type_id)?.label ??
+    INCOME_TYPE_LABELS[income.type] ??
+    income.type;
 
   const attachments = await listAttachments('income_entry', id);
 
@@ -56,7 +63,7 @@ export default async function IncomeDetailPage({ params }: { params: Promise<{ i
           </div>
           <div className="grid grid-cols-2 gap-2 text-sm text-muted-foreground">
             <p>Fecha: {income.income_date}</p>
-            <p>Tipo: {INCOME_TYPE_LABELS[income.type] ?? income.type}</p>
+            <p>Tipo: {typeName}</p>
           </div>
           {!income.is_collected && <p className="text-sm text-ff-yellow">Pendiente de cobro</p>}
           {income.notes && <p className="text-sm text-muted-foreground">{income.notes}</p>}

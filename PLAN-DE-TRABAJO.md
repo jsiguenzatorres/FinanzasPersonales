@@ -178,7 +178,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   débito pide la cuenta asociada y no lleva límite, corte ni saldo propio (la lista muestra el saldo de la cuenta). Un gasto con
   tarjeta de débito se guarda como gasto de la cuenta asociada; con crédito, como cargo a la tarjeta. Alertas, calendario, Neto y
   tablero cuentan solo las de crédito; el pago de tarjeta no aplica a débito; los préstamos con tarjeta ofrecen solo crédito. Tipos
-  de `database.ts` regenerados de la base remota. Pendiente de este tema: elegir el banco de un catálogo editable (paso «Bancos»).
+  de `database.ts` regenerados de la base remota. El banco ya se elige de un catálogo editable (ver Configuración, abajo).
   Texto original del pedido: Hoy solo existe
   la de crédito: el formulario exige límite, día de corte y día de pago, y el usuario que registró una de débito tuvo que
   inventarlos. Pedido: poder indicar si la tarjeta es **Débito o Crédito**. La de débito no tiene día de corte, día de pago ni
@@ -316,9 +316,17 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   **administración de categorías de gasto** (`/app/configuracion/categorias`: agregar, renombrar las propias, ocultar y mostrar,
   sin migración). Ocultar una categoría no borra nada: los gastos anteriores conservan su categoría, y los selectores de gastos,
   suscripciones y presupuestos más la clasificación automática de Neto dejan de ofrecerla (la que ya tiene asignada un gasto,
-  suscripción o presupuesto que se edita sigue apareciendo). Pendientes: tipos de ingreso, bancos y tarjeta de débito/crédito
-  (**la base de datos ya está lista y aplicada (2026-12-23)** para estos, más contactos, cuotas y vínculo préstamo–crédito: falta la
-  app; ver «Paquete de migración» más abajo), y el resto de catálogos.
+  suscripción o presupuesto que se edita sigue apareciendo). ✅ Hechos también (rama `feat/catalogos-bancos-ingresos`): **bancos** y
+  **tipos de ingreso** editables, con su pantalla en Configuración (`/app/configuracion/bancos` y `/tipos-de-ingreso`: agregar,
+  renombrar —también los que ya están en uso, y lo registrado muestra el nombre nuevo— y ocultar/mostrar) y «Agregar banco» /
+  «Agregar tipo de ingreso» dentro de los formularios de cuentas, tarjetas e ingresos; la lista y el detalle de ingresos muestran el
+  nombre que el usuario le puso al tipo. Un tipo propio se apoya en uno de los 8 valores internos («Se cuenta como…»), así que los
+  reportes por tipo siguen cuadrando. El clasificador de Neto (`buildClassifyIncomePrompt`) acepta los tipos del usuario
+  (`user_types`) y `resolveUserIncomeType` devuelve el elegido; aún no hay pantalla que lo llame. Sin migración nueva (la base ya
+  estaba aplicada). Pendientes (la base ya está lista y aplicada el 2026-12-23): categoría de destino y modalidad de entrega de
+  préstamos, contactos, cuotas sin intereses y vínculo préstamo–crédito (ver «Paquete de migración» más abajo), y el resto de
+  catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
+  `CatalogAdmin` y `CatalogSelect` en su formulario.
 - **Pedido original (anotado 2026-12-23).** Los tipos de ingreso («Ingreso laboral», «Freelance», …) no deben ser
   fijos: el usuario tiene que poder **editarlos y agregar nuevos, también desde la misma pantalla del formulario**. Además debe
   existir un **menú de Configuración** de la app donde se vayan colgando todos los aspectos configurables, y lo mismo vale para
@@ -351,9 +359,9 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   2. ✅ **Menú de Configuración** (**Sonnet**): ruta `/app/configuracion` con una tarjeta por tema, entrada en `app-nav.tsx` y una
      pantalla reutilizable para administrar un catálogo (listar, renombrar, agregar, archivar, ordenar).
   3. ✅ **Categorías de gasto** (**Sonnet**): administrarlas desde Configuración sobre la tabla existente. Sin migración.
-  4. **Tipos de ingreso** (**Sonnet**; migración revisada con **Opus**): migración, selector con «Agregar tipo…» dentro del propio
+  4. ✅ **Tipos de ingreso** (**Sonnet**; migración revisada con **Opus**): migración, selector con «Agregar tipo…» dentro del propio
      formulario de ingresos, administración en Configuración, y actualizar clasificador y pruebas.
-  5. **Bancos** (**Sonnet**; migración revisada con **Opus**, junto con la tarjeta de débito): catálogo editable, selector con
+  5. ✅ **Bancos** (**Sonnet**; migración revisada con **Opus**, junto con la tarjeta de débito): catálogo editable, selector con
      «Agregar banco…» en los formularios de cuentas y tarjetas, y administración en Configuración.
   6. **Contactos, categoría de destino y modalidad de entrega de préstamos** (**Sonnet**; migración revisada con **Opus**, junto con
      el vínculo préstamo–crédito): ver MOD-13, arriba.

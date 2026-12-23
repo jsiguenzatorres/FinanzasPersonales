@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { CardForm } from '../../card-form';
 
 export default async function EditCreditCardPage({ params }: { params: Promise<{ id: string }> }) {
@@ -19,14 +20,17 @@ export default async function EditCreditCardPage({ params }: { params: Promise<{
     debitAccountName = account?.name ?? null;
   }
 
+  const banks = await fetchCatalogOptions(supabase, 'bank', card.bank_id);
+
   return (
     <CardForm
+      banks={banks}
       currencies={[]}
       debitAccounts={[]}
       initial={{
         id: card.id,
         card_type: card.card_type === 'debit' ? 'debit' : 'credit',
-        bank_name: card.bank_name,
+        bank_id: card.bank_id,
         card_name: card.card_name,
         card_brand: card.card_brand,
         card_number_mask: card.card_number_mask,

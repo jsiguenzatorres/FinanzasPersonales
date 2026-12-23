@@ -12,20 +12,11 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { TrendingUp } from 'lucide-react';
+import type { CatalogOption } from '@flowfinance/shared/schemas';
+import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
 import { calculateSvPayrollDeductions } from '@flowfinance/shared/utils';
 import { createIncomeAction, editIncomeAction } from '@/lib/income/actions';
-
-const INCOME_TYPES = [
-  { value: 'salary', label: 'Ingreso laboral' },
-  { value: 'freelance', label: 'Freelance / Proyectos' },
-  { value: 'rental', label: 'Renta de inmuebles' },
-  { value: 'investment_yield', label: 'Rendimientos / Inversiones' },
-  { value: 'loan_payment', label: 'Abono de préstamo' },
-  { value: 'business', label: 'Negocio propio' },
-  { value: 'eventual', label: 'Eventual' },
-  { value: 'other', label: 'Otro' },
-];
 
 interface Currency {
   code: string;
@@ -46,7 +37,8 @@ interface GoalOption {
 
 export interface IncomeInitialValues {
   id: string;
-  type: string;
+  /** Tipo del catálogo del usuario. */
+  income_type_id: string | null;
   source_name: string;
   gross_amount: string;
   net_amount: string;
@@ -59,11 +51,14 @@ export interface IncomeInitialValues {
 }
 
 export function IncomeForm({
+  incomeTypes,
   currencies,
   accounts,
   goals,
   initialValues,
 }: {
+  /** Tipos de ingreso del usuario (catálogo editable). Al editar incluye el del ingreso aunque esté oculto. */
+  incomeTypes: CatalogOption[];
   currencies: Currency[];
   accounts: Account[];
   goals: GoalOption[];
@@ -71,7 +66,11 @@ export function IncomeForm({
 }) {
   const isEditing = !!initialValues;
 
-  const [type, setType] = useState(initialValues?.type ?? 'salary');
+  // Solo «Ingreso laboral» (nómina) ofrece el cálculo de ISSS, AFP e ISR; los demás tipos no.
+  const [behavior, setBehavior] = useState<string | null>(() => {
+    const selected = incomeTypes.find((t) => t.id === (initialValues?.income_type_id ?? incomeTypes[0]?.id));
+    return selected?.behavior ?? null;
+  });
   const [grossAmount, setGrossAmount] = useState(initialValues?.gross_amount ?? '');
   const [netAmount, setNetAmount] = useState(initialValues?.net_amount ?? '');
   const [deductionsTotal, setDeductionsTotal] = useState(0);
@@ -131,23 +130,15 @@ export function IncomeForm({
           <input type="hidden" name="deductions_total" value={deductionsTotal} />
           {!isEditing && <input type="hidden" name="goal_allocation" value={allocationJson} />}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="type">Tipo de ingreso</Label>
-            <select
-              id="type"
-              name="type"
-              required
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {INCOME_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <CatalogSelect
+            kind="income_type"
+            name="income_type_id"
+            label="Tipo de ingreso"
+            options={incomeTypes}
+            defaultValue={initialValues?.income_type_id}
+            required
+            onChange={(option) => setBehavior(option?.behavior ?? null)}
+          />
 
           <div className="space-y-1.5">
             <Label htmlFor="source_name">Fuente</Label>
@@ -189,7 +180,7 @@ export function IncomeForm({
             </div>
           </div>
 
-          {type === 'salary' && (
+          {behavior === 'salary' && (
             <div className="space-y-2">
               <Button type="button" variant="outline" size="sm" onClick={handleCalculateSv}>
                 Calcular deducciones SV (ISSS + AFP + ISR)

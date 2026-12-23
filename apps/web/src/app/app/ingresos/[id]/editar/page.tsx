@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { IncomeForm } from '../../nueva/income-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 
 export default async function EditIncomePage({
   params,
@@ -22,15 +23,18 @@ export default async function EditIncomePage({
 
   if (!income) notFound();
 
+  const incomeTypes = await fetchCatalogOptions(supabase, 'income_type', income.income_type_id);
+
   return (
     <div className="mx-auto max-w-md">
       <IncomeForm
+        incomeTypes={incomeTypes}
         currencies={currencies ?? []}
         accounts={accounts ?? []}
         goals={[]}
         initialValues={{
           id: income.id,
-          type: income.type,
+          income_type_id: income.income_type_id,
           source_name: income.source_name,
           gross_amount: String(income.gross_amount),
           net_amount: String(income.net_amount),

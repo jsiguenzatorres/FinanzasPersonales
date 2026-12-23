@@ -11,6 +11,8 @@ import { Wallet } from 'lucide-react';
 import { ACCOUNT_CODE_MAX_LENGTH } from '@flowfinance/shared/schemas';
 import { createAccountAction } from '@/lib/accounts/actions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
 
 const ACCOUNT_TYPES = [
@@ -23,11 +25,10 @@ const ACCOUNT_TYPES = [
 
 export default async function NewAccountPage() {
   const supabase = await createSupabaseServerClient();
-  const { data: currencies } = await supabase
-    .from('currencies')
-    .select('code, name')
-    .eq('is_active', true)
-    .order('code');
+  const [{ data: currencies }, banks] = await Promise.all([
+    supabase.from('currencies').select('code, name').eq('is_active', true).order('code'),
+    fetchCatalogOptions(supabase, 'bank'),
+  ]);
 
   return (
     <div className="mx-auto max-w-md">
@@ -60,10 +61,7 @@ export default async function NewAccountPage() {
                 ))}
               </select>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="bank_name">Banco (opcional)</Label>
-              <Input id="bank_name" name="bank_name" placeholder="Banco Agrícola" />
-            </div>
+            <CatalogSelect kind="bank" name="bank_id" label="Banco (opcional)" options={banks} emptyLabel="Sin banco" />
             <div className="space-y-1.5">
               <Label htmlFor="account_code">Código de cuenta (opcional)</Label>
               <Input
