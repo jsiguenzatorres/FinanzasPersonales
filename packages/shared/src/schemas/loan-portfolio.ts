@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { currencyCodeSchema, isoDateSchema, moneyAmountSchema, uuidSchema } from './common';
+import { currencyCodeSchema, isoDateSchema, moneyAmountSchema, normalizedEmailSchema, uuidSchema } from './common';
 
 export const interestTypeSchema = z.enum(['simple', 'compound']);
 export type InterestType = z.infer<typeof interestTypeSchema>;
@@ -7,7 +7,7 @@ export type InterestType = z.infer<typeof interestTypeSchema>;
 export const loanPortfolioCreateSchema = z.object({
   borrower_name: z.string().min(1, 'Ingresa el nombre del deudor').max(150),
   borrower_phone: z.string().max(30).optional(),
-  borrower_email: z.string().email('Correo inválido').max(150).optional().or(z.literal('')),
+  borrower_email: normalizedEmailSchema.max(150).optional().or(z.literal('')),
   principal: moneyAmountSchema.refine((v) => v > 0, { message: 'El monto debe ser mayor a 0' }),
   currency: currencyCodeSchema,
   interest_rate_monthly: z.number().positive('La tasa debe ser mayor a 0').max(100, 'Revisa la tasa — parece muy alta'),
@@ -26,7 +26,7 @@ export type LoanPortfolioCreateInput = z.infer<typeof loanPortfolioCreateSchema>
 export const loanPortfolioUpdateSchema = z.object({
   borrower_name: z.string().min(1, 'Ingresa el nombre del deudor').max(150),
   borrower_phone: z.string().max(30).optional(),
-  borrower_email: z.string().email('Correo inválido').max(150).optional().or(z.literal('')),
+  borrower_email: normalizedEmailSchema.max(150).optional().or(z.literal('')),
   notes: z.string().max(2000).optional(),
   status: z.enum(['active', 'paid', 'defaulted', 'restructured', 'written_off']).optional(),
   reminders_enabled: z.boolean(),

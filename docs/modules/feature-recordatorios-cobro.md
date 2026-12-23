@@ -85,3 +85,47 @@ cuenta real de Resend con un dominio verificado para que esto funcione en produc
 
 Asunto y cuerpo en español latino, tono amable y directo, con el monto, la fecha, y quién
 presta (para que la persona sepa de qué trata sin tener que adivinar).
+
+## 7. Seguridad, límites y baja (agregado 2026-12-23)
+
+Los recordatorios salen desde el dominio verificado de la plataforma hacia correos que escribe cada
+titular, así que se agregaron estas protecciones:
+
+- **Contenido escapado.** Los nombres del titular y del deudor se escapan antes de ir al HTML del
+  correo (`escapeHtml` en `lib/reminders/email.ts`); en el asunto se quitan saltos de línea y se
+  recorta el largo. Un nombre con etiquetas ya no puede meter enlaces ni texto propio en un correo
+  que parece oficial.
+- **Enlace de baja en cada correo.** El deudor no tiene cuenta, así que la baja va firmada con HMAC
+  (`lib/reminders/unsubscribe.ts`, llave derivada de `CRON_SECRET`; rotar ese secreto invalida los
+  enlaces ya enviados). La ruta `/api/recordatorios/baja` responde:
+  - `GET`: página con un botón de confirmar (no apaga nada, porque los escáneres de correo abren
+    los enlaces).
+  - `POST`: pone `reminders_enabled = false` en ESE préstamo. También es lo que usa el botón
+    "Cancelar suscripción" de Gmail/Outlook (encabezados `List-Unsubscribe` y
+    `List-Unsubscribe-Post`, RFC 8058).
+  Si no se puede generar el enlace (falta `NEXT_PUBLIC_APP_URL` o `CRON_SECRET`), el cron responde
+  500 y no envía nada.
+- **Tope por titular.** Máximo 25 recordatorios por titular y por corrida diaria
+  (`lib/reminders/limits.ts`). Lo que queda fuera no se registra en `notifications`, así que se
+  evalúa de nuevo al día siguiente. La respuesta del cron incluye `capped` con cuántos quedaron
+  fuera.
+- **Correos normalizados.** `person_email` y `borrower_email` se guardan en minúsculas y sin
+  espacios (esquemas de `packages/shared` y trigger `normalize_debtor_email` en la base). Es
+  requisito del portal del deudor, que compara por igualdad exacta con el correo de la sesión.
+
+### Portal del deudor
+
+El deudor ya no lee las tablas de préstamos ni el perfil del titular: las políticas SELECT por
+correo se eliminaron (`20261223120100_portal_deudor_funcion_segura.sql`) porque RLS filtra filas, no
+columnas, y dejaban leer notas, cuentas de origen, teléfono, `tax_id`, etc. El portal lee con la
+función `public.portal_get_statement()`, que identifica al deudor por el correo **confirmado** de
+`auth.users` y devuelve solo los campos que muestra la pantalla (lista cerrada, validada por una
+prueba). El nombre del titular llega dentro de la respuesta como `lender_name`.
+
+### Pruebas
+
+`supabase/tests/database/aislamiento_rls.test.sql` (pgTAP, corre con `supabase test db` en el job
+de SQL del CI) prueba con dos usuarios, una deudora invitada y una con correo sin confirmar que:
+nadie ve ni modifica datos ajenos, nadie se sube `plan` ni `is_superadmin`, los archivos son por
+carpeta, y el portal devuelve solo la lista de campos prevista. También exige RLS en toda tabla de
+`public` y `search_path` fijo en toda función `SECURITY DEFINER`.

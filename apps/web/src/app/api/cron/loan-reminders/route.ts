@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getEligibleTrigger, type ReminderTrigger } from '@/lib/reminders/eligibility';
 import { sendLoanReminderEmail } from '@/lib/reminders/email';
+import { createSendBudget } from '@/lib/reminders/limits';
+import { buildUnsubscribeUrl } from '@/lib/reminders/unsubscribe';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -100,6 +102,16 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // Todo recordatorio lleva enlace de baja firmado. Si no se puede generar (falta
+  // la URL pública de la app), es un error de configuración: mejor fallar fuerte
+  // que enviar correos sin forma de darse de baja.
+  if (!buildUnsubscribeUrl('family_loan', '00000000-0000-0000-0000-000000000000')) {
+    return NextResponse.json(
+      { error: 'No se puede generar el enlace de baja: revisa NEXT_PUBLIC_APP_URL y CRON_SECRET' },
+      { status: 500 },
+    );
+  }
+
   const supabase = createSupabaseAdminClient();
   const today = todayIso();
 
@@ -109,9 +121,11 @@ export async function GET(request: Request) {
   ]);
   const candidates = [...familyLoanCandidates, ...loanPortfolioCandidates];
 
+  const budget = createSendBudget();
   let sent = 0;
   let failed = 0;
   let skipped = 0;
+  let capped = 0;
 
   for (const candidate of candidates) {
     const { data: pastNotifications } = await supabase
@@ -144,6 +158,15 @@ export async function GET(request: Request) {
       skipped++;
       continue;
     }
+
+    // Tope diario por titular (ver lib/reminders/limits.ts). Lo que queda fuera no
+    // se registra, así que se vuelve a evaluar mañana.
+    if (!budget.tryTake(candidate.userId)) {
+      capped++;
+      continue;
+    }
+
+    const unsubscribeUrl = buildUnsubscribeUrl(candidate.relatedEntityType, candidate.relatedEntityId)!;
 
     const title =
       trigger === 'overdue'
@@ -183,6 +206,7 @@ export async function GET(request: Request) {
       dueDate: candidate.dueDate,
       trigger,
       sourceLabel: candidate.sourceLabel,
+      unsubscribeUrl,
     });
 
     if (result.ok) {
@@ -200,5 +224,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ evaluated: candidates.length, sent, failed, skipped });
+  return NextResponse.json({ evaluated: candidates.length, sent, failed, skipped, capped });
 }

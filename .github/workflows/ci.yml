@@ -67,3 +67,8 @@ jobs:
 
       - name: Apply migrations
         run: supabase db reset
+
+      # Pruebas de aislamiento entre usuarios (RLS) con pgTAP: supabase/tests/database/.
+      # Corren sobre la base ya migrada y terminan en ROLLBACK, sin dejar datos.
+      - name: RLS isolation tests (pgTAP)
+        run: supabase test db

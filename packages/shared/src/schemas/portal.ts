@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { normalizedEmailSchema } from './common';
 
 export const portalAccessRequestSchema = z.object({
-  email: z.string().email('Correo inválido'),
+  email: normalizedEmailSchema,
 });
 
 export type PortalAccessRequestInput = z.infer<typeof portalAccessRequestSchema>;

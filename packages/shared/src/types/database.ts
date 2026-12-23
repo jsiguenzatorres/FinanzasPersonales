@@ -3996,6 +3996,7 @@ export type Database = {
       }
       is_collab_member: { Args: { p_space_id: string }; Returns: boolean }
       leave_collab_space: { Args: { p_space_id: string }; Returns: undefined }
+      portal_get_statement: { Args: never; Returns: Json }
       resolve_budget_category_id: {
         Args: { p_category_id: string }
         Returns: string
