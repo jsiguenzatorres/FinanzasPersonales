@@ -1,0 +1,93 @@
+# Seguridad y aislamiento de datos
+
+> Última revisión: 2026-12-23. Complementa `docs/modules/feature-recordatorios-cobro.md` (correos de cobro)
+> y `docs/schema/SCHEMA-COMPLETO.md` (esquema).
+
+## 1. Cómo se aísla a cada usuario
+
+FlowFinance usa **una sola base con filas separadas por usuario** (no una base por usuario). El aislamiento lo
+hace PostgreSQL, no la aplicación, en cuatro capas:
+
+| Capa | Qué garantiza | Dónde |
+|---|---|---|
+| **RLS en toda tabla** | Cada fila solo la ve y la modifica su dueño (`auth.uid() = user_id`) | migraciones `supabase/migrations/*` |
+| **Guarda de referencias** | Una fila no puede apuntar a cuentas, tarjetas, préstamos, etc. de otro usuario | `trg_same_owner` (`20261223120300_same_owner_guards.sql`) |
+| **Columnas protegidas** | Nadie se cambia `plan`, `is_superadmin` ni el `email` del perfil desde la API; en `notifications` solo se edita `status` y `read_at` | `protect_privileged_user_columns()`, privilegios por columna (`20261223120200_*.sql`) |
+| **Archivos por carpeta** | En Storage, cada usuario solo accede a `<su_user_id>/…` | políticas de `storage.objects` |
+
+Además:
+
+- Los datos se leen con el cliente **con sesión del usuario** (clave anónima + cookies): RLS siempre aplica.
+  El cliente de servicio (`createSupabaseAdminClient`, ignora RLS) se usa solo en rutas de servidor puntuales:
+  panel de administración, los dos crons, la baja de recordatorios y la consulta de deudores del portal.
+- **Portal del deudor:** el deudor no tiene acceso a las tablas. Lee su estado de cuenta con
+  `portal_get_statement()`, que devuelve una lista cerrada de campos y solo si el correo de la sesión está
+  confirmado. Ver `20261223120100_portal_deudor_funcion_segura.sql`.
+- **Acceso al portal:** el formulario solo envía el enlace si el correo figura como deudor, responde igual en
+  todos los casos (no revela a quién le han prestado) y limita a 3 intentos por hora por correo y 15 por IP
+  (`lib/portal/rate-limit.ts`; en memoria, un solo proceso).
+- Un invitado del portal (sesión sin perfil) que entre a `/app` es devuelto a `/portal/dashboard`.
+
+### Pruebas
+
+`supabase/tests/database/aislamiento_rls.test.sql` (pgTAP) corre con `supabase test db` en el job de SQL del CI.
+Usa dos usuarios, una deudora invitada y una con correo sin confirmar, y falla si:
+
+- una tabla de `public` queda sin RLS o una función `SECURITY DEFINER` sin `search_path` fijo;
+- alguien ve, modifica o borra datos, perfiles, archivos o notificaciones ajenos;
+- alguien se sube `plan`/`is_superadmin` o cambia el correo del perfil;
+- una referencia apunta a datos de otro usuario;
+- el portal devuelve un campo que no está en su lista, o algo a un correo sin confirmar;
+- se agrega una FK hacia una tabla personal sin su guarda.
+
+### Al agregar una tabla o una columna
+
+1. `enable row level security` y una política de dueño con `with check`.
+2. Si tiene una FK hacia `accounts`, `credit_cards`, `loan_portfolio`, `family_loans`, `debts`, `investments` o
+   `subscriptions`: ejecutar `select public.install_same_owner_guards();` al final de la migración (es
+   idempotente; la prueba avisa si se olvida).
+3. Si el portal debe mostrar un campo nuevo: agregarlo a `portal_get_statement()`, a
+   `lib/portal/statement.ts` y a la lista cerrada de la prueba. No abrir políticas SELECT para deudores.
+4. Una tabla compartida en espacios colaborativos NO debe agregarse a `same_owner_parent_tables()`.
+5. Una política no debe consultar con RLS otra tabla cuyas políticas la consulten de vuelta: PostgreSQL falla con
+   `infinite recursion detected in policy` (pasó entre `users`, `collab_members` y `collab_spaces`). Para romper el
+   ciclo se usa una función `SECURITY DEFINER` con `search_path` fijo, como `is_collab_member()` y
+   `has_pending_collab_invite()`. La prueba de aislamiento lee esas tablas como usuario normal y avisaría.
+
+## 2. Ajustes de Supabase Auth que NO viven en el repositorio
+
+Se configuran en el panel de Supabase (proyecto remoto) y la seguridad del portal depende de ellos. El
+`config.toml` del repo solo aplica al Supabase local.
+
+| Ajuste | Valor requerido | Por qué |
+|---|---|---|
+| Authentication → Sign In / Providers → Email → **Confirm email** | **Activado** | Si está apagado, cualquiera puede registrarse con el correo de otra persona con una contraseña y ver sus préstamos en el portal: la cuenta nace "confirmada" sin demostrar que el correo es suyo. |
+| Authentication → Emails → **SMTP Settings** | SMTP propio (Resend: `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña = clave de API de Resend) | El correo integrado de Supabase solo entrega a miembros de la organización y tiene un límite horario bajo: los usuarios reales no recibirían los correos de confirmación ni los enlaces del portal. |
+| Authentication → Sign In / Providers → **Allow new users to sign up** | Activado | El portal crea la cuenta de invitado del deudor al enviar el primer enlace. |
+| Authentication → Rate Limits | Revisar "emails sent per hour" | Segunda barrera tras el límite propio del portal. |
+| Authentication → Attack Protection → **CAPTCHA** | Recomendado (Turnstile o hCaptcha) | Frena formularios públicos automatizados. Hoy no está implementado en la app. |
+| Authentication → URL Configuration | Site URL y Redirect URLs del dominio de producción | Los enlaces de los correos vuelven a la app. |
+
+### Comprobación de solo lectura
+
+Con un token de acceso personal de Supabase (`SUPABASE_ACCESS_TOKEN`, es de **toda la cuenta**: no se guarda en
+el repositorio ni en servidores) se puede leer la configuración sin cambiar nada. Los nombres de campo son los de
+la API de gestión; si alguno sale vacío, revisarlo en el panel.
+
+```powershell
+$h = @{ Authorization = "Bearer $env:SUPABASE_ACCESS_TOKEN" }
+$cfg = Invoke-RestMethod -Headers $h -Uri "https://api.supabase.com/v1/projects/<project-ref>/config/auth"
+$cfg | Select-Object mailer_autoconfirm, disable_signup, smtp_host, mailer_otp_exp, security_captcha_enabled
+```
+
+`mailer_autoconfirm` debe ser `False` (equivale a "Confirm email" activado).
+
+## 3. Límites conocidos
+
+- El límite de intentos del portal vive en memoria: se reinicia al reiniciar el contenedor y no se comparte entre
+  réplicas. Con más de una réplica hay que moverlo a Redis/Postgres.
+- Los correos de cobro salen del dominio verificado hacia direcciones que escribe cada titular. Hay escape de
+  HTML, enlace de baja firmado y tope diario por titular (ver doc de recordatorios), pero no hay confirmación
+  previa del deudor.
+- Los respaldos y la retención de datos dependen del plan de Supabase; el plan Free no ofrece respaldos
+  recuperables.

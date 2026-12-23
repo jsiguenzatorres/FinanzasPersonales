@@ -16,4 +16,12 @@ export const isoDateSchema = z
 
 export const uuidSchema = z.string().uuid();
 
+/**
+ * Correo de una persona ajena a la cuenta (deudor, invitado): se recorta y pasa a
+ * minúsculas ANTES de validar. Supabase Auth guarda los correos en minúsculas y el
+ * portal del deudor compara por igualdad exacta, así que "Maria@Gmail.com " debe
+ * guardarse como "maria@gmail.com". La base lo refuerza con un trigger.
+ */
+export const normalizedEmailSchema = z.string().trim().toLowerCase().email('Correo inválido');
+
 export const moneyClassSchema = z.enum(['need', 'want', 'savings_debt']);

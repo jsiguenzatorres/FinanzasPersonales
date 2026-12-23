@@ -12,6 +12,11 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+const requestHeaders = new Headers({ 'x-real-ip': '203.0.113.9' });
+vi.mock('next/headers', () => ({
+  headers: vi.fn(() => Promise.resolve(requestHeaders)),
+}));
+
 const mockSupabase = {
   auth: {
     signInWithOtp: vi.fn(),
@@ -23,7 +28,13 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
 
+const isRegisteredDebtorEmail = vi.fn();
+vi.mock('@/lib/portal/debtor', () => ({
+  isRegisteredDebtorEmail: (email: string) => isRegisteredDebtorEmail(email),
+}));
+
 const { requestPortalAccessAction, portalSignOutAction } = await import('./actions');
+const { resetPortalAccessLimits } = await import('./rate-limit');
 
 function formData(fields: Record<string, string>): FormData {
   const fd = new FormData();
@@ -41,24 +52,30 @@ async function captureRedirect(fn: () => Promise<void>): Promise<string> {
   throw new Error('Se esperaba un redirect y no ocurrió');
 }
 
+function request(email: string) {
+  return captureRedirect(() => requestPortalAccessAction(formData({ email })));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  resetPortalAccessLimits();
+  requestHeaders.set('x-real-ip', '203.0.113.9');
+  isRegisteredDebtorEmail.mockResolvedValue(true);
+  mockSupabase.auth.signInWithOtp.mockResolvedValue({ error: null });
 });
 
 describe('requestPortalAccessAction', () => {
-  it('rechaza un correo inválido antes de llamar a Supabase', async () => {
-    const url = await captureRedirect(() => requestPortalAccessAction(formData({ email: 'invalido' })));
+  it('rechaza un correo inválido antes de consultar o llamar a Supabase', async () => {
+    const url = await request('invalido');
     expect(url).toContain('/portal?error=');
+    expect(isRegisteredDebtorEmail).not.toHaveBeenCalled();
     expect(mockSupabase.auth.signInWithOtp).not.toHaveBeenCalled();
   });
 
-  it('marca la sesión como portal_guest y redirige al mensaje de éxito', async () => {
-    mockSupabase.auth.signInWithOtp.mockResolvedValue({ error: null });
+  it('a un deudor registrado le marca la sesión como portal_guest y envía el enlace', async () => {
+    const url = await request('deudor@test.com');
 
-    const url = await captureRedirect(() =>
-      requestPortalAccessAction(formData({ email: 'deudor@test.com' })),
-    );
-
+    expect(isRegisteredDebtorEmail).toHaveBeenCalledWith('deudor@test.com');
     expect(mockSupabase.auth.signInWithOtp).toHaveBeenCalledWith(
       expect.objectContaining({
         email: 'deudor@test.com',
@@ -72,14 +89,86 @@ describe('requestPortalAccessAction', () => {
     expect(url).toContain('/portal?message=');
   });
 
-  it('redirige con error si Supabase falla al enviar el enlace', async () => {
-    mockSupabase.auth.signInWithOtp.mockResolvedValue({ error: { message: 'fail' } });
+  it('normaliza el correo (mayúsculas y espacios) antes de buscarlo', async () => {
+    await request('  Deudor@Test.COM ');
+    expect(isRegisteredDebtorEmail).toHaveBeenCalledWith('deudor@test.com');
+  });
 
-    const url = await captureRedirect(() =>
-      requestPortalAccessAction(formData({ email: 'deudor@test.com' })),
-    );
+  it('un correo que NO es deudor no recibe enlace ni se le crea cuenta', async () => {
+    isRegisteredDebtorEmail.mockResolvedValue(false);
+
+    await request('cualquiera@test.com');
+
+    expect(mockSupabase.auth.signInWithOtp).not.toHaveBeenCalled();
+  });
+
+  it('responde exactamente igual para un deudor y para quien no lo es (sin enumeración)', async () => {
+    isRegisteredDebtorEmail.mockResolvedValue(true);
+    const forDebtor = await request('deudor@test.com');
+
+    isRegisteredDebtorEmail.mockResolvedValue(false);
+    const forStranger = await request('otro@test.com');
+
+    expect(forStranger).toBe(forDebtor);
+    expect(forDebtor).toContain('/portal?message=');
+  });
+
+  it('si Supabase falla al enviar, tampoco lo delata: mismo mensaje y queda en el registro', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockSupabase.auth.signInWithOtp.mockResolvedValue({ error: { message: 'rate limit' } });
+
+    const failed = await request('deudor@test.com');
+    isRegisteredDebtorEmail.mockResolvedValue(false);
+    const notDebtor = await request('otro@test.com');
+
+    expect(failed).toBe(notDebtor);
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('[portal]'), 'rate limit');
+    consoleError.mockRestore();
+  });
+
+  it('si no se puede comprobar si es deudor, avisa del error y no envía nada', async () => {
+    isRegisteredDebtorEmail.mockResolvedValue(null);
+
+    const url = await request('deudor@test.com');
 
     expect(url).toContain('/portal?error=');
+    expect(mockSupabase.auth.signInWithOtp).not.toHaveBeenCalled();
+  });
+
+  it('limita a 3 intentos por hora para un mismo correo, sin consultar la base al excederlo', async () => {
+    for (let i = 0; i < 3; i++) {
+      expect(await request('deudor@test.com')).toContain('/portal?message=');
+    }
+    isRegisteredDebtorEmail.mockClear();
+    mockSupabase.auth.signInWithOtp.mockClear();
+
+    const url = await request('deudor@test.com');
+
+    expect(url).toContain('/portal?error=');
+    expect(isRegisteredDebtorEmail).not.toHaveBeenCalled();
+    expect(mockSupabase.auth.signInWithOtp).not.toHaveBeenCalled();
+  });
+
+  it('el límite de un correo no afecta a otros', async () => {
+    for (let i = 0; i < 3; i++) await request('uno@test.com');
+    expect(await request('dos@test.com')).toContain('/portal?message=');
+  });
+
+  it('limita a 15 intentos por hora desde una misma IP, aunque cambien los correos', async () => {
+    for (let i = 0; i < 15; i++) {
+      expect(await request(`persona${i}@test.com`)).toContain('/portal?message=');
+    }
+    expect(await request('persona16@test.com')).toContain('/portal?error=');
+
+    requestHeaders.set('x-real-ip', '198.51.100.7');
+    expect(await request('persona17@test.com')).toContain('/portal?message=');
+  });
+
+  it('sin IP conocida solo aplica el límite por correo', async () => {
+    requestHeaders.delete('x-real-ip');
+    for (let i = 0; i < 20; i++) {
+      expect(await request(`persona${i}@test.com`)).toContain('/portal?message=');
+    }
   });
 });
 

@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, Button } from '@flowfinance/u
 import { HandCoins, BadgePercent, CheckCircle2 } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { portalSignOutAction } from '@/lib/portal/actions';
+import { parsePortalStatement } from '@/lib/portal/statement';
 
 const FAMILY_STATUS_LABELS: Record<string, string> = {
   active: 'Pendiente',
@@ -36,64 +37,14 @@ export default async function PortalDashboardPage() {
   if (!user?.email) redirect('/portal');
   const email = user.email;
 
-  const [{ data: familyLoans }, { data: portfolioLoans }] = await Promise.all([
-    supabase
-      .from('family_loans')
-      .select('id, user_id, person_name, original_amount, balance, currency, delivery_date, agreed_payment_date, status')
-      .eq('person_email', email)
-      .order('delivery_date', { ascending: false }),
-    supabase
-      .from('loan_portfolio')
-      .select(
-        'id, user_id, borrower_name, principal, currency, interest_rate_monthly, interest_type, term_months, start_date, payment_day, monthly_payment, total_to_collect, balance_pending, status',
-      )
-      .eq('borrower_email', email)
-      .is('deleted_at', null)
-      .order('start_date', { ascending: false }),
-  ]);
+  // Todo el estado de cuenta sale de una función de la base que devuelve solo los
+  // campos que se muestran aquí (ver migración 20261223120100). El deudor ya no
+  // puede leer las tablas de préstamos ni el perfil de quien le prestó.
+  const { data: rawStatement } = await supabase.rpc('portal_get_statement');
+  const statement = parsePortalStatement(rawStatement);
 
-  const familyLoanIds = (familyLoans ?? []).map((l) => l.id);
-  const portfolioLoanIds = (portfolioLoans ?? []).map((l) => l.id);
-
-  const [{ data: familyPayments }, { data: portfolioPayments }, { data: lenders }] = await Promise.all([
-    familyLoanIds.length > 0
-      ? supabase
-          .from('family_loan_payments')
-          .select('id, loan_id, amount, resulting_balance, paid_at')
-          .in('loan_id', familyLoanIds)
-          .order('paid_at', { ascending: false })
-      : Promise.resolve({ data: [] as { id: string; loan_id: string; amount: number; resulting_balance: number; paid_at: string }[] }),
-    portfolioLoanIds.length > 0
-      ? supabase
-          .from('loan_payments')
-          .select('id, loan_id, amount, balance_after, payment_date, installment_number')
-          .in('loan_id', portfolioLoanIds)
-          .order('payment_date', { ascending: false })
-      : Promise.resolve({
-          data: [] as { id: string; loan_id: string; amount: number; balance_after: number; payment_date: string; installment_number: number | null }[],
-        }),
-    supabase
-      .from('users')
-      .select('id, display_name')
-      .in('id', [...new Set([...(familyLoans ?? []).map((l) => l.user_id), ...(portfolioLoans ?? []).map((l) => l.user_id)])]),
-  ]);
-
-  const lenderMap = new Map((lenders ?? []).map((l) => [l.id, l.display_name]));
-  const familyPaymentsByLoan = new Map<string, typeof familyPayments>();
-  for (const p of familyPayments ?? []) {
-    const list = familyPaymentsByLoan.get(p.loan_id) ?? [];
-    list.push(p);
-    familyPaymentsByLoan.set(p.loan_id, list);
-  }
-  const portfolioPaymentsByLoan = new Map<string, typeof portfolioPayments>();
-  for (const p of portfolioPayments ?? []) {
-    const list = portfolioPaymentsByLoan.get(p.loan_id) ?? [];
-    list.push(p);
-    portfolioPaymentsByLoan.set(p.loan_id, list);
-  }
-
-  const allFamily = familyLoans ?? [];
-  const allPortfolio = portfolioLoans ?? [];
+  const allFamily = statement.family_loans;
+  const allPortfolio = statement.portfolio_loans;
   const pendingFamily = allFamily.filter((l) => l.status === 'active');
   const closedFamily = allFamily.filter((l) => l.status !== 'active');
   const pendingPortfolio = allPortfolio.filter((l) => l.status === 'active' || l.status === 'defaulted');
@@ -133,7 +84,7 @@ export default async function PortalDashboardPage() {
                   <HandCoins className="h-5 w-5 text-ff-yellow" aria-hidden="true" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">{lenderMap.get(loan.user_id) ?? 'Préstamo'}</CardTitle>
+                  <CardTitle className="text-base">{loan.lender_name}</CardTitle>
                   <p className="text-xs text-muted-foreground">
                     Entregado {fmtDate(loan.delivery_date)}
                     {loan.agreed_payment_date && ` · vence ${fmtDate(loan.agreed_payment_date)}`}
@@ -145,10 +96,10 @@ export default async function PortalDashboardPage() {
                   <p className="font-mono text-xl">{fmtMoney(loan.balance, loan.currency)}</p>
                   <p className="text-xs text-muted-foreground">de {fmtMoney(loan.original_amount, loan.currency)}</p>
                 </div>
-                {(familyPaymentsByLoan.get(loan.id)?.length ?? 0) > 0 && (
+                {loan.payments.length > 0 && (
                   <div className="space-y-1 border-t border-border pt-3">
                     <p className="text-xs font-medium text-muted-foreground">Pagos</p>
-                    {familyPaymentsByLoan.get(loan.id)!.map((p) => (
+                    {loan.payments.map((p) => (
                       <div key={p.id} className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">{fmtDate(p.paid_at)}</span>
                         <span className="font-mono">{fmtMoney(p.amount, loan.currency)}</span>
@@ -172,7 +123,7 @@ export default async function PortalDashboardPage() {
                   <BadgePercent className="h-5 w-5 text-ff-yellow" aria-hidden="true" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">{lenderMap.get(loan.user_id) ?? 'Préstamo'}</CardTitle>
+                  <CardTitle className="text-base">{loan.lender_name}</CardTitle>
                   <p className="text-xs text-muted-foreground">
                     {loan.interest_rate_monthly}% mensual ({loan.interest_type === 'compound' ? 'compuesto' : 'simple'}) ·{' '}
                     {loan.term_months} meses · cobro día {loan.payment_day}
@@ -186,10 +137,10 @@ export default async function PortalDashboardPage() {
                     cuota {fmtMoney(loan.monthly_payment ?? 0, loan.currency)}
                   </p>
                 </div>
-                {(portfolioPaymentsByLoan.get(loan.id)?.length ?? 0) > 0 && (
+                {loan.payments.length > 0 && (
                   <div className="space-y-1 border-t border-border pt-3">
                     <p className="text-xs font-medium text-muted-foreground">Pagos</p>
-                    {portfolioPaymentsByLoan.get(loan.id)!.map((p) => (
+                    {loan.payments.map((p) => (
                       <div key={p.id} className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">
                           {fmtDate(p.payment_date)}
@@ -217,7 +168,7 @@ export default async function PortalDashboardPage() {
                     <CheckCircle2 className="h-4 w-4 text-ff-green" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{lenderMap.get(loan.user_id) ?? 'Préstamo'}</p>
+                    <p className="truncate font-medium">{loan.lender_name}</p>
                     <p className="text-xs text-muted-foreground">
                       {loan.kind === 'family'
                         ? (FAMILY_STATUS_LABELS[loan.status] ?? loan.status)

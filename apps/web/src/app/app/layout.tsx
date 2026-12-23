@@ -13,7 +13,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     redirect('/login');
   }
 
-  const { data: profile } = await supabase.from('users').select('is_superadmin').eq('id', user.id).single();
+  const { data: profile, error: profileError } = await supabase
+    .from('users')
+    .select('is_superadmin')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  // Invitado del portal del deudor: tiene sesión pero no perfil de FlowFinance (el alta
+  // lo omite a propósito). No debe ver el menú de la app ni sus pantallas vacías.
+  // Solo si la consulta respondió sin error: un fallo momentáneo no debe sacar a nadie.
+  if (!profile && !profileError) {
+    redirect('/portal/dashboard');
+  }
 
   return (
     // Columna en celular/tablet (la barra superior móvil va arriba, a todo el ancho) y fila desde lg
