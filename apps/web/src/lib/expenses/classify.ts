@@ -1,10 +1,10 @@
 'use server';
 
-import { createFinnClient } from '@flowfinance/finn/client';
 import {
   buildClassifyExpensePrompt,
   expenseClassificationSchema,
 } from '@flowfinance/finn/prompts/classify-expense';
+import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function classifyExpenseCategory(input: {
@@ -13,7 +13,7 @@ export async function classifyExpenseCategory(input: {
   amount: number;
   currency: string;
 }): Promise<{ category_id: string; category_name: string; confidence: number } | null> {
-  if (!process.env.GEMINI_API_KEY) return null;
+  if (!isAiConfigured()) return null;
 
   const supabase = await createSupabaseServerClient();
   const {
@@ -31,10 +31,7 @@ export async function classifyExpenseCategory(input: {
 
   const names = categories.map((c) => c.name);
 
-  const client = createFinnClient({
-    apiKey: process.env.GEMINI_API_KEY,
-    nvidiaApiKey: process.env.NVIDIA_API_KEY,
-  });
+  const client = getFinnClient();
   const prompt = buildClassifyExpensePrompt({
     merchant_name: input.merchant_name,
     description: input.description,

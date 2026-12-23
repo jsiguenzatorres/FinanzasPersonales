@@ -1,5 +1,6 @@
 import { GoogleGenAI, type Content, type FunctionDeclaration } from '@google/genai';
 import { nimJsonCascade, NIM_CLASSIFY_CASCADE, NIM_OCR_CASCADE } from './nim-fallback';
+import { createOpenRouterBackend, type OpenRouterBackend, type OpenRouterModels } from './openrouter';
 
 // Alias "latest" de Google — apuntan siempre al modelo flash vigente, evita
 // romperse cuando Google retira una versión fija (ej. gemini-2.5-flash dejó
@@ -20,6 +21,8 @@ export interface ChatWithToolsResult {
   toolCalls: Array<{ name: string; input: unknown; output: unknown }>;
   tokensIn: number;
   tokensOut: number;
+  /** Modelo que respondió (solo lo informa el backend de OpenRouter). */
+  model?: string;
 }
 
 export interface ExtractFromImageParams {
@@ -50,7 +53,7 @@ export interface FinnClient {
   generateGroundedItinerary(prompt: string, model?: FinnModel): Promise<GroundedItineraryResult>;
 }
 
-interface CreateOptions {
+interface GeminiOptions {
   apiKey: string;
   defaultModel?: FinnModel;
   /**
@@ -68,7 +71,7 @@ interface CreateOptions {
  * - Usa Flash (más capaz) por defecto para conversación.
  * - Usa Flash-Lite para clasificación y daily brief (más barato).
  */
-export function createFinnClient(opts: CreateOptions): FinnClient {
+function createGeminiClient(opts: GeminiOptions): FinnClient {
   const genAI = new GoogleGenAI({ apiKey: opts.apiKey });
   const defaultModel = opts.defaultModel ?? 'gemini-flash-latest';
   const nvidiaApiKey = opts.nvidiaApiKey;
@@ -235,4 +238,102 @@ export function createFinnClient(opts: CreateOptions): FinnClient {
   }
 
   return { chat, classifyJson, chatWithTools, extractFromImage, transcribeAudio, generateGroundedItinerary };
+}
+
+interface CreateOptions {
+  /** OpenRouter: si se indica, es el proveedor PRINCIPAL de chat, clasificación, OCR y audio. */
+  openRouterApiKey?: string;
+  /** Modelos de OpenRouter por tarea (los vacíos o ausentes usan DEFAULT_OPENROUTER_MODELS). */
+  openRouterModels?: Partial<OpenRouterModels>;
+  /**
+   * Gemini directo: RESPALDO cuando OpenRouter falla (saldo agotado 402, cuota
+   * 429, caída o cualquier otro error). Sin OpenRouter es el proveedor único.
+   * Es obligatorio para generateGroundedItinerary(): el grounding con Google
+   * Maps solo existe en la API de Gemini, no en OpenRouter.
+   */
+  apiKey?: string;
+  defaultModel?: FinnModel;
+  /** Respaldo opcional NVIDIA NIM dentro de Gemini (ver GeminiOptions). */
+  nvidiaApiKey?: string;
+}
+
+function describeError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Cliente de IA de Neto. Con OPENROUTER_API_KEY, todas las llamadas van primero
+ * a OpenRouter y, si fallan por cualquier motivo, se repiten en Gemini directo
+ * (si hay GEMINI_API_KEY). Sin OpenRouter se comporta como antes: solo Gemini.
+ *
+ * Las herramientas de Neto son de solo lectura (ver tools/definitions.ts), así
+ * que repetir chatWithTools() en Gemini tras un fallo a mitad de camino no
+ * duplica ningún efecto.
+ */
+export function createFinnClient(opts: CreateOptions): FinnClient {
+  const gemini = opts.apiKey
+    ? createGeminiClient({ apiKey: opts.apiKey, defaultModel: opts.defaultModel, nvidiaApiKey: opts.nvidiaApiKey })
+    : null;
+  const router = opts.openRouterApiKey
+    ? createOpenRouterBackend({ apiKey: opts.openRouterApiKey, models: opts.openRouterModels })
+    : null;
+
+  if (!gemini && !router) {
+    throw new Error('createFinnClient: falta OPENROUTER_API_KEY o GEMINI_API_KEY.');
+  }
+
+  async function withFallback<T>(
+    label: string,
+    viaRouter: ((r: OpenRouterBackend) => Promise<T>) | null,
+    viaGemini: (g: FinnClient) => Promise<T>,
+  ): Promise<T> {
+    if (router && viaRouter) {
+      try {
+        return await viaRouter(router);
+      } catch (err) {
+        if (!gemini) throw err;
+        console.warn(`[FINN] OpenRouter falló en ${label}; se usa Gemini directo de respaldo:`, describeError(err));
+      }
+    }
+    if (!gemini) {
+      throw new Error(`${label}: requiere GEMINI_API_KEY (no está disponible en OpenRouter).`);
+    }
+    return viaGemini(gemini);
+  }
+
+  return {
+    chat: (prompt, model) =>
+      withFallback(
+        'chat',
+        (r) => r.chat(prompt),
+        (g) => g.chat(prompt, model),
+      ),
+    classifyJson: <T>(prompt: string, model?: FinnModel) =>
+      withFallback<T>(
+        'classifyJson',
+        (r) => r.classifyJson<T>(prompt),
+        (g) => g.classifyJson<T>(prompt, model),
+      ),
+    chatWithTools: (params) =>
+      withFallback(
+        'chatWithTools',
+        (r) => r.chatWithTools(params),
+        (g) => g.chatWithTools(params),
+      ),
+    extractFromImage: <T>(params: ExtractFromImageParams) =>
+      withFallback<T>(
+        'extractFromImage',
+        (r) => r.extractFromImage<T>(params),
+        (g) => g.extractFromImage<T>(params),
+      ),
+    transcribeAudio: (params) =>
+      withFallback(
+        'transcribeAudio',
+        (r) => r.transcribeAudio(params),
+        (g) => g.transcribeAudio(params),
+      ),
+    // Grounding con Google Maps: exclusivo de Gemini, no hay equivalente en OpenRouter.
+    generateGroundedItinerary: (prompt, model) =>
+      withFallback('generateGroundedItinerary', null, (g) => g.generateGroundedItinerary(prompt, model)),
+  };
 }

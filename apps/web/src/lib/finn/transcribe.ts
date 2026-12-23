@@ -1,7 +1,7 @@
 'use server';
 
-import { createFinnClient } from '@flowfinance/finn/client';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from './ai-client';
 
 export type TranscribeResult = { ok: true; text: string } | { ok: false; error: string };
 
@@ -21,11 +21,11 @@ export async function transcribeAudioAction(audioBase64: string, mimeType: strin
     return { ok: false, error: 'Sesión expirada. Vuelve a iniciar sesión.' };
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    return { ok: false, error: 'Neto no está configurado (falta GEMINI_API_KEY).' };
+  if (!isAiConfigured()) {
+    return { ok: false, error: AI_NOT_CONFIGURED_MESSAGE };
   }
 
-  const client = createFinnClient({ apiKey: process.env.GEMINI_API_KEY });
+  const client = getFinnClient();
 
   try {
     const text = await client.transcribeAudio({ audioBase64, mimeType });

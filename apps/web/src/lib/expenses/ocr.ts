@@ -1,9 +1,9 @@
 'use server';
 
 import { randomUUID } from 'node:crypto';
-import { createFinnClient } from '@flowfinance/finn/client';
 import { RECEIPT_OCR_PROMPT, receiptOcrSchema, type ReceiptOcrData } from '@flowfinance/finn/prompts/extract-receipt';
 import { getPlanLimits } from '@flowfinance/shared/config';
+import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export type ScanReceiptResult =
@@ -33,8 +33,8 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
     return { ok: false, error: 'No autenticado.' };
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    return { ok: false, error: 'OCR no está configurado (falta GEMINI_API_KEY).' };
+  if (!isAiConfigured()) {
+    return { ok: false, error: 'OCR no está configurado (falta OPENROUTER_API_KEY o GEMINI_API_KEY).' };
   }
 
   const { data: profile } = await supabase
@@ -66,10 +66,7 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
   const arrayBuffer = await file.arrayBuffer();
   const base64 = Buffer.from(arrayBuffer).toString('base64');
 
-  const client = createFinnClient({
-    apiKey: process.env.GEMINI_API_KEY,
-    nvidiaApiKey: process.env.NVIDIA_API_KEY,
-  });
+  const client = getFinnClient();
 
   let extracted: unknown;
   try {

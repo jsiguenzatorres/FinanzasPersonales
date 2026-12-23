@@ -20,7 +20,7 @@ export async function generateTripItineraryAction(formData: FormData) {
   }
 
   if (!process.env.GEMINI_API_KEY) {
-    redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent('Neto no está configurado (falta GEMINI_API_KEY).'));
+    redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent('El itinerario con Google Maps necesita GEMINI_API_KEY (no existe en OpenRouter).'));
   }
 
   const supabase = await createSupabaseServerClient();

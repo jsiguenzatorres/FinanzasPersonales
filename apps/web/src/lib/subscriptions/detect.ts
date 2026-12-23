@@ -1,7 +1,7 @@
 'use server';
 
-import { createFinnClient } from '@flowfinance/finn/client';
 import { buildDetectSubscriptionPrompt, subscriptionDetectionSchema } from '@flowfinance/finn/prompts';
+import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { advanceByFrequency } from '@flowfinance/shared/utils';
 import type { RecurrenceFreq } from '@flowfinance/shared/schemas';
@@ -97,7 +97,7 @@ function findCandidateGroups(
  * simplemente vuelve a analizar.
  */
 export async function analyzeSubscriptionsAction(): Promise<SubscriptionSuggestion[]> {
-  if (!process.env.GEMINI_API_KEY) return [];
+  if (!isAiConfigured()) return [];
 
   const supabase = await createSupabaseServerClient();
   const {
@@ -128,10 +128,7 @@ export async function analyzeSubscriptionsAction(): Promise<SubscriptionSuggesti
 
   if (candidates.length === 0) return [];
 
-  const client = createFinnClient({
-    apiKey: process.env.GEMINI_API_KEY,
-    nvidiaApiKey: process.env.NVIDIA_API_KEY,
-  });
+  const client = getFinnClient();
 
   const results = await Promise.all(
     candidates.map(async (group) => {

@@ -2,10 +2,10 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { createFinnClient } from '@flowfinance/finn/client';
 import { buildFinnSystemPrompt } from '@flowfinance/finn/prompts/system';
 import { FINN_TOOLS } from '@flowfinance/finn/tools/definitions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from './ai-client';
 import { buildFinnContext } from './context';
 import { executeFinnTool } from './tools';
 
@@ -89,10 +89,9 @@ export async function sendFinnMessageAction(formData: FormData) {
       parts: [{ text: m.content! }],
     }));
 
-  if (!process.env.GEMINI_API_KEY) {
+  if (!isAiConfigured()) {
     redirect(
-      `/app/finn?conversation_id=${conversationId}&error=` +
-        encodeURIComponent('Neto no está configurado (falta GEMINI_API_KEY).'),
+      `/app/finn?conversation_id=${conversationId}&error=` + encodeURIComponent(AI_NOT_CONFIGURED_MESSAGE),
     );
   }
 
@@ -113,7 +112,7 @@ export async function sendFinnMessageAction(formData: FormData) {
     contextJson: JSON.stringify(context, null, 2),
   });
 
-  const client = createFinnClient({ apiKey: process.env.GEMINI_API_KEY });
+  const client = getFinnClient();
 
   try {
     const result = await client.chatWithTools({
@@ -131,7 +130,7 @@ export async function sendFinnMessageAction(formData: FormData) {
       content: result.text,
       tokens_in: result.tokensIn,
       tokens_out: result.tokensOut,
-      model: 'gemini-flash-latest',
+      model: result.model ?? 'gemini-flash-latest',
     });
   } catch (err) {
     console.error('[FINN chat] error en chatWithTools:', err);
