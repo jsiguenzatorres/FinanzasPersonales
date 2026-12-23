@@ -11,6 +11,9 @@ import {
 import { Banknote } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
 import { registerPaymentAction } from '@/lib/credit-cards/actions';
+import { minimumPayment } from '@/lib/credit-cards/payment';
+import { fetchActivePlans, todayIso } from '@/lib/installments/queries';
+import { dueNow, pendingToBill } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export default async function CardPaymentPage({
@@ -48,8 +51,14 @@ export default async function CardPaymentPage({
     );
   }
 
-  const paymentNoInterest = card.current_balance;
-  const minimumPayment = Math.max(card.current_balance * ((card.min_payment_pct ?? 5) / 100), 10);
+  // Lo que el banco cobra de verdad: el saldo menos las cuotas que todavía no factura.
+  const plans = await fetchActivePlans(supabase, [card.id]);
+  const today = todayIso();
+  const pending = pendingToBill(plans, today);
+  const paymentNoInterest = dueNow(card.current_balance, plans, today);
+  const minimum = minimumPayment(paymentNoInterest, card.min_payment_pct);
+  const money = (n: number) =>
+    new Intl.NumberFormat('es-SV', { style: 'currency', currency: card.currency }).format(n);
 
   return (
     <div className="mx-auto max-w-md">
@@ -81,12 +90,14 @@ export default async function CardPaymentPage({
             </p>
             <p>
               Pago mínimo:{' '}
-              <span className="font-mono text-ff-yellow">
-                {new Intl.NumberFormat('es-SV', { style: 'currency', currency: card.currency }).format(
-                  minimumPayment,
-                )}
-              </span>
+              <span className="font-mono text-ff-yellow">{money(minimum)}</span>
             </p>
+            {pending > 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Tu saldo incluye {money(pending)} de compras a cuotas sin intereses que el banco todavía
+                no factura: se cobran en sus próximos cortes, no ahora.
+              </p>
+            )}
           </div>
 
           <form action={registerPaymentAction} className="space-y-4">

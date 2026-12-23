@@ -18,3 +18,4 @@ export * from './debt';
 export * from './trip';
 export * from './collab';
 export * from './portal';
+export * from './installment';

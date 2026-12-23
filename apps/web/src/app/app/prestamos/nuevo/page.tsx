@@ -36,7 +36,7 @@ export default async function NewFamilyLoanPage({
     supabase.from('currencies').select('code').eq('is_active', true).order('code'),
     supabase
       .from('credit_cards')
-      .select('id, bank_name, card_name, currency')
+      .select('id, bank_name, card_name, currency, cut_day')
       .eq('status', 'active')
       // Compra o retiro «con tarjeta» solo existe con tarjeta de crédito.
       .eq('card_type', 'credit')
@@ -55,6 +55,7 @@ export default async function NewFamilyLoanPage({
     id: c.id,
     label: `${c.bank_name} ${c.card_name}`,
     currency: c.currency,
+    cutDay: c.cut_day,
   }));
 
   return (

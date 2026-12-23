@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
+import { dueNow, pendingToBill } from '@flowfinance/shared/utils';
+import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 
 export interface FinnContextSnapshot {
   liquidity: { total_balance: number };
@@ -18,6 +20,10 @@ export interface FinnContextSnapshot {
     utilization_pct: number;
     current_balance: number;
     credit_limit: number;
+    /** Lo que el banco cobra de verdad en el próximo pago (el saldo menos las cuotas sin intereses aún no facturadas). */
+    due_now: number;
+    /** Compras a cuotas sin intereses: lo que ya ocupa el cupo pero el banco todavía no factura. */
+    pending_installments: number;
   }>;
 }
 
@@ -75,12 +81,14 @@ export async function buildFinnContext(
       .gte('transaction_date', startStr),
     supabase
       .from('credit_cards')
-      .select('bank_name, card_name, current_balance, credit_limit, utilization_pct')
+      .select('id, bank_name, card_name, current_balance, credit_limit, utilization_pct')
       .eq('user_id', userId)
       .eq('status', 'active')
       // Solo las de crédito: la de débito no tiene límite ni deuda.
       .eq('card_type', 'credit'),
   ]);
+
+  const plansByCard = groupPlansByCard(await fetchActivePlans(supabase));
 
   let budgetInfo: FinnContextSnapshot['budget'] = { has_active_budget: false };
   if (budget) {
@@ -113,6 +121,8 @@ export async function buildFinnContext(
       utilization_pct: c.utilization_pct ?? 0,
       current_balance: c.current_balance,
       credit_limit: c.credit_limit ?? 0,
+      due_now: dueNow(c.current_balance, plansByCard.get(c.id) ?? [], today),
+      pending_installments: pendingToBill(plansByCard.get(c.id) ?? [], today),
     })),
   };
 }

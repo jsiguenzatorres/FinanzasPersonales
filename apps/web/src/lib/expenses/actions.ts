@@ -5,6 +5,13 @@ import { revalidatePath } from 'next/cache';
 import { expenseCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { expenseMovementForCard } from '@/lib/credit-cards/movement';
+import {
+  cancelPlansOfTransaction,
+  createInstallmentPlan,
+  readInstallmentForm,
+  undoPurchase,
+} from '@/lib/installments/create';
+import { fetchPlanForTransaction } from '@/lib/installments/queries';
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -68,7 +75,19 @@ export async function createExpenseAction(formData: FormData) {
     redirect('/app/gastos/nuevo?error=' + encodeURIComponent(movement.error));
   }
 
-  const { error } = await supabase.from('transactions').insert({
+  // Cuotas sin intereses: solo una compra con tarjeta de crédito (cargo a la tarjeta) se paga en cuotas.
+  const installments = readInstallmentForm(formData, parsed.data.transaction_date);
+  if (!installments.ok) redirect('/app/gastos/nuevo?error=' + encodeURIComponent(installments.error));
+  if (installments.plan && movement.kind !== 'cc_charge') {
+    redirect(
+      '/app/gastos/nuevo?error=' +
+        encodeURIComponent('Las cuotas sin intereses solo aplican a compras con tarjeta de crédito.'),
+    );
+  }
+
+  const { data: tx, error } = await supabase
+    .from('transactions')
+    .insert({
     user_id: user.id,
     account_id: movement.account_id,
     card_id: parsed.data.card_id ?? null,
@@ -83,15 +102,34 @@ export async function createExpenseAction(formData: FormData) {
     receipt_url: parsed.data.receipt_url ?? null,
     capture_source: parsed.data.receipt_url ? 'ocr_receipt' : 'manual',
     collab_space_id: parsed.data.collab_space_id ?? null,
-  });
+  })
+    .select('id')
+    .single();
 
-  if (error) {
-    redirect('/app/gastos/nuevo?error=' + encodeURIComponent(error.message));
+  if (error || !tx) {
+    redirect('/app/gastos/nuevo?error=' + encodeURIComponent(error?.message ?? 'No se pudo guardar el gasto.'));
+  }
+
+  // El cargo ya subió el saldo de la tarjeta por el total; el plan solo guarda el acuerdo de cuotas.
+  if (installments.plan && parsed.data.card_id) {
+    const created = await createInstallmentPlan(supabase, {
+      userId: user.id,
+      cardId: parsed.data.card_id,
+      transactionId: tx.id,
+      description: parsed.data.description || parsed.data.merchant_name || 'Compra a cuotas',
+      total: parsed.data.amount,
+      plan: installments.plan,
+    });
+    if (!created.ok) {
+      await undoPurchase(supabase, tx.id);
+      redirect('/app/gastos/nuevo?error=' + encodeURIComponent(created.error));
+    }
   }
 
   revalidatePath('/app/gastos');
   revalidatePath('/app/cuentas');
   revalidatePath('/app/tarjetas');
+  revalidatePath('/app/calendario');
   revalidatePath('/app');
   redirect('/app/gastos');
 }
@@ -129,6 +167,29 @@ export async function editExpenseAction(formData: FormData) {
   const movement = await resolveMovement(supabase, parsed.data.account_id, parsed.data.card_id);
   if (!movement.ok) {
     redirect(`/app/gastos/${expenseId}/editar?error=` + encodeURIComponent(movement.error));
+  }
+
+  // Una compra a cuotas fija el total, la moneda y la tarjeta: cambiarlos descuadraría el acuerdo con el banco.
+  const plan = await fetchPlanForTransaction(supabase, expenseId);
+  if (plan && plan.status === 'active') {
+    const { data: current } = await supabase
+      .from('transactions')
+      .select('amount, currency, card_id')
+      .eq('id', expenseId)
+      .maybeSingle();
+    if (
+      current &&
+      (Number(current.amount) !== parsed.data.amount ||
+        current.currency !== parsed.data.currency ||
+        current.card_id !== (parsed.data.card_id ?? null))
+    ) {
+      redirect(
+        `/app/gastos/${expenseId}/editar?error=` +
+          encodeURIComponent(
+            'Esta compra está en cuotas sin intereses: el monto, la moneda y la tarjeta no se pueden cambiar. Elimínala y regístrala de nuevo.',
+          ),
+      );
+    }
   }
 
   const { error } = await supabase
@@ -169,9 +230,12 @@ export async function deleteExpenseAction(formData: FormData) {
     .from('transactions')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', txId);
+  // Sin la compra no hay cuotas que facturar: el plan se cancela.
+  await cancelPlansOfTransaction(supabase, txId);
 
   revalidatePath('/app/gastos');
   revalidatePath('/app/cuentas');
   revalidatePath('/app/tarjetas');
+  revalidatePath('/app/calendario');
   revalidatePath('/app');
 }

@@ -24,7 +24,7 @@ export default async function NewExpensePage() {
       supabase.from('currencies').select('code').eq('is_active', true).order('code'),
       supabase
         .from('credit_cards')
-        .select('id, bank_name, card_name, currency, card_type')
+        .select('id, bank_name, card_name, currency, card_type, cut_day')
         .eq('status', 'active')
         .order('created_at', { ascending: true }),
       getMySpaces(),
@@ -55,6 +55,8 @@ export default async function NewExpensePage() {
     id: c.id,
     label: cardOptionLabel(c),
     currency: c.currency,
+    cardType: c.card_type === 'debit' ? ('debit' as const) : ('credit' as const),
+    cutDay: c.cut_day,
   }));
 
   return (

@@ -16,6 +16,7 @@ import { createFamilyLoanAction } from '@/lib/loans/actions';
 import { CatalogSelect } from '@/components/catalog-select';
 import { ContactSelect } from '@/components/contact-select';
 import { DebtSelect } from '@/components/debt-select';
+import { InstallmentFields } from '@/components/installment-fields';
 import { SubmitButton } from '@/components/submit-button';
 
 interface AccountOption {
@@ -28,6 +29,8 @@ interface CardOption {
   id: string;
   label: string;
   currency: string;
+  /** Día de corte de la tarjeta de crédito: propone el primer corte de las cuotas. */
+  cutDay: number | null;
 }
 
 interface CurrencyOption {
@@ -75,6 +78,12 @@ export function LoanForm({
   const [contact, setContact] = useState<ContactOption | null>(null);
   const [confirmedCashAdvance, setConfirmedCashAdvance] = useState(false);
   const [linkedAmount, setLinkedAmount] = useState(existingTransaction ? String(existingTransaction.amount) : '');
+  // Monto, moneda, fecha y tarjeta se siguen aquí para ofrecer y calcular las cuotas sin intereses.
+  const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState('USD');
+  const [deliveryDate, setDeliveryDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [cardId, setCardId] = useState(cards[0]?.id ?? '');
+  const selectedCard = cards.find((c) => c.id === cardId);
   const isRetroactive = !!existingTransaction;
 
   const isCardDelivery = deliveryMethod === 'credit_purchase' || deliveryMethod === 'credit_cash_advance';
@@ -211,6 +220,8 @@ export function LoanForm({
                     step="0.01"
                     min="0.01"
                     required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -219,7 +230,8 @@ export function LoanForm({
                     id="currency"
                     name="currency"
                     required
-                    defaultValue="USD"
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
                     className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {currencies.map((c) => (
@@ -238,7 +250,8 @@ export function LoanForm({
                   name="delivery_date"
                   type="date"
                   required
-                  defaultValue={new Date().toISOString().slice(0, 10)}
+                  value={deliveryDate}
+                  onChange={(e) => setDeliveryDate(e.target.value)}
                 />
               </div>
 
@@ -281,6 +294,8 @@ export function LoanForm({
                     id="origin_card_id"
                     name="origin_card_id"
                     required
+                    value={cardId}
+                    onChange={(e) => setCardId(e.target.value)}
                     className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {cards.map((c) => (
@@ -314,6 +329,15 @@ export function LoanForm({
                 </div>
               )}
             </>
+          )}
+
+          {!isRetroactive && deliveryMethod === 'credit_purchase' && cards.length > 0 && (
+            <InstallmentFields
+              amount={amount}
+              currency={currency}
+              purchaseDate={deliveryDate}
+              cutDay={selectedCard?.cutDay ?? null}
+            />
           )}
 
           <CatalogSelect

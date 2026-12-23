@@ -5,6 +5,7 @@ import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { cardOptionLabel } from '@/lib/credit-cards/movement';
 import { fetchHiddenCategoryIds, fetchVisibleGroups, includeCurrentCategory } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
+import { fetchPlanForTransaction } from '@/lib/installments/queries';
 
 export default async function EditExpensePage({
   params,
@@ -31,7 +32,7 @@ export default async function EditExpensePage({
       supabase.from('currencies').select('code').eq('is_active', true).order('code'),
       supabase
         .from('credit_cards')
-        .select('id, bank_name, card_name, currency, card_type')
+        .select('id, bank_name, card_name, currency, card_type, cut_day')
         .eq('status', 'active')
         .order('created_at', { ascending: true }),
       getMySpaces(),
@@ -40,6 +41,10 @@ export default async function EditExpensePage({
     ]);
 
   if (!expense) notFound();
+
+  // Si la compra se paga en cuotas, el formulario bloquea el monto, la moneda y la tarjeta.
+  const plan = await fetchPlanForTransaction(supabase, expense.id);
+  const activePlan = plan && plan.status === 'active' ? plan : null;
 
   // La categoría actual del gasto sigue como opción aunque ya se haya ocultado o archivado.
   const rawCategories = await includeCurrentCategory(
@@ -69,6 +74,8 @@ export default async function EditExpensePage({
     id: c.id,
     label: cardOptionLabel(c),
     currency: c.currency,
+    cardType: c.card_type === 'debit' ? ('debit' as const) : ('credit' as const),
+    cutDay: c.cut_day,
   }));
 
   return (
@@ -80,6 +87,16 @@ export default async function EditExpensePage({
         cards={cardOptions}
         currencies={currencies ?? []}
         spaces={spaces}
+        installmentPlan={
+          activePlan
+            ? {
+                count: activePlan.installments_count,
+                amount: new Intl.NumberFormat('es-SV', { style: 'currency', currency: expense.currency }).format(
+                  activePlan.installment_amount,
+                ),
+              }
+            : undefined
+        }
         initialValues={{
           id: expense.id,
           merchant_name: expense.merchant_name ?? '',
