@@ -138,6 +138,34 @@ VPS_TARGET=deploy@72.61.4.66 make deploy      # o un alias de ~/.ssh/config; sol
 
 ---
 
+## App instalable (PWA) en celular y tablet
+
+FlowFinance se instala como app desde el navegador, sin tienda de apps (requiere HTTPS, que producción ya tiene).
+
+| Dispositivo | Cómo se instala |
+|---|---|
+| Android (Chrome, Edge, Samsung Internet) | Desde la segunda visita aparece una invitación dentro de `/app` con el botón **Instalar**. También en **Perfil → Instalar la app**, o menú ⋮ → *Instalar app*. |
+| iPhone / iPad (Safari) | iOS no tiene aviso automático: la invitación y **Perfil** muestran los pasos **Compartir → Añadir a pantalla de inicio**. |
+| Escritorio (Chrome, Edge) | Ícono de instalar en la barra de direcciones, o **Perfil → Instalar la app**. |
+
+La invitación se muestra una vez cada 14 días (si la cierran con «Ahora no») y nunca si la app ya está instalada.
+
+**Piezas** (todo en `apps/web`):
+- `src/app/manifest.ts` — nombre, colores, íconos y atajos (Gasto, Neto, Préstamos). Sin `orientation`: la tablet puede girar.
+- `public/sw.js` — service worker mínimo. **No guarda datos financieros ni respuestas de API**; solo cachea `public/offline.html`,
+  la pantalla «Sin conexión» autocontenida (sin CSS/JS externos, porque justo no hay red para bajarlos).
+  Si cambias `offline.html`, sube la versión de `CACHE_NAME` en `sw.js`.
+- `public/icons/*` — íconos de la marca, generados desde `docs/marketing/logos` con
+  `node apps/web/scripts/generate-pwa-icons.mjs` (los PNG se commitean; no se regeneran en cada build).
+- `src/lib/pwa/install.ts` (+ tests) — lógica pura de cuándo invitar. `src/components/pwa/*` — proveedor del evento
+  `beforeinstallprompt`, banner y tarjeta de Perfil.
+
+**Probarlo:** hay que usar un build de producción (`next build` + `next start`). En `next dev` Next 15 coloca
+`<link rel="manifest">` dentro del `<body>` y Chrome no lo detecta, así que parece «no instalable» aunque en producción sí lo es.
+En Chrome: DevTools → Application → Manifest muestra los errores de instalabilidad.
+
+---
+
 ## Documentos vivos
 
 | Doc | Propósito |

@@ -3,6 +3,7 @@ import { User, Lock } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { updatePasswordAction } from '@/lib/auth/actions';
 import { SubmitButton } from '@/components/submit-button';
+import { InstallCard } from '@/components/pwa/install-card';
 
 const PLAN_LABELS: Record<string, string> = {
   free: 'Gratis',
@@ -37,6 +38,8 @@ export default async function ProfilePage() {
           </CardDescription>
         </CardHeader>
       </Card>
+
+      <InstallCard />
 
       <Card className="animate-fade-in-up">
         <CardHeader>
