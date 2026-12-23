@@ -11,8 +11,8 @@ ARG NODE_VERSION=22-alpine
 FROM node:${NODE_VERSION} AS deps
 WORKDIR /app
 
-# pnpm vía corepack (incluido en Node 22)
-RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
+# pnpm vía corepack (incluido en Node 22). Misma versión que "packageManager" del package.json.
+RUN corepack enable && corepack prepare pnpm@9.14.0 --activate
 
 # Copia manifests
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
@@ -27,7 +27,7 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
 # ─── Stage 2: builder ──────────────────────────────────────────────────────
 FROM node:${NODE_VERSION} AS builder
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
+RUN corepack enable && corepack prepare pnpm@9.14.0 --activate
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
@@ -62,8 +62,10 @@ USER nextjs
 
 EXPOSE 3000
 
-# Health check para Docker
+# Health check para Docker.
+# 127.0.0.1 y no "localhost": en Alpine localhost resuelve primero a ::1 (IPv6) y Next
+# escucha solo en IPv4 (HOSTNAME=0.0.0.0), así que con localhost siempre quedaba "unhealthy".
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-  CMD wget -q -O /dev/null http://localhost:3000/api/health || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1
 
 CMD ["node", "apps/web/server.js"]

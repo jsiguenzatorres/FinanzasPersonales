@@ -27,7 +27,7 @@
     "docker:build": "docker compose -f vps/docker-compose.yml build",
     "docker:up": "docker compose -f vps/docker-compose.yml up -d",
     "docker:down": "docker compose -f vps/docker-compose.yml down",
-    "deploy:prod": "bash vps/scripts/deploy.sh"
+    "deploy:prod": "bash vps/scripts/ship.sh"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -37,4 +37,4 @@ docker-build:
 	docker build -f vps/Dockerfile -t flowfinance-web:local .
 
 deploy:
-	bash vps/scripts/deploy.sh
+	bash vps/scripts/ship.sh
