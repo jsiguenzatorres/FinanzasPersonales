@@ -100,6 +100,10 @@ insert into public.loan_payments (user_id, loan_id, installment_number, payment_
 insert into storage.objects (bucket_id, name) values
   ('receipts', 'a11ce000-0000-4000-8000-000000000001/recibo-de-alice.png');
 
+insert into public.notifications (id, user_id, kind, title, body, channel, metadata) values
+  ('ee000000-0000-4000-8000-000000000001', 'a11ce000-0000-4000-8000-000000000001', 'loan_overdue',
+   'Recordatorio enviado', 'cuerpo', 'email', '{"trigger": "overdue"}');
+
 -- ─── 1. Estructura (como superusuario) ───────────────────────────────────────
 select is_empty(
   $$ select c.relname
@@ -148,6 +152,42 @@ update public.family_loans set person_email = '   ' where id = 'f1000000-0000-40
 select is((select person_email from public.family_loans where id = 'f1000000-0000-4000-8000-000000000003'),
           null::text, 'un correo en blanco se guarda como NULL');
 
+-- ─── 2b. El correo del perfil sigue al de la cuenta de acceso ────────────────
+-- (antes de simular sesiones: sin credenciales de la API, como lo hace Supabase Auth)
+update auth.users set email = 'alice.nueva@test.local' where id = 'a11ce000-0000-4000-8000-000000000001';
+select is((select email from public.users where id = 'a11ce000-0000-4000-8000-000000000001'),
+          'alice.nueva@test.local', 'si cambia el correo de la cuenta de acceso, el perfil lo copia');
+update auth.users set email = 'alice@test.local' where id = 'a11ce000-0000-4000-8000-000000000001';
+select is((select email from public.users where id = 'a11ce000-0000-4000-8000-000000000001'),
+          'alice@test.local', 'y vuelve a seguirlo');
+
+-- ─── 2c. Guardas contra referencias a datos de otro usuario ──────────────────
+select has_trigger('public', 'transactions', 'trg_same_owner', 'transactions tiene la guarda de referencias');
+select has_trigger('public', 'family_loans', 'trg_same_owner', 'family_loans tiene la guarda de referencias');
+select has_trigger('public', 'loan_portfolio', 'trg_same_owner', 'loan_portfolio tiene la guarda de referencias');
+select has_trigger('public', 'loan_payments', 'trg_same_owner', 'loan_payments tiene la guarda de referencias');
+select has_trigger('public', 'accounts', 'trg_same_owner', 'accounts (cuenta madre) tiene la guarda de referencias');
+
+-- Si alguien agrega una FK a una tabla personal sin guarda, falla aquí. Arreglo:
+--   select public.install_same_owner_guards();   (en una migración nueva)
+select is_empty(
+  $$ select c.conrelid::regclass::text as tabla_sin_guarda, a.attname as columna
+       from pg_constraint c
+       join pg_class cc     on cc.oid = c.conrelid
+       join pg_namespace cn on cn.oid = cc.relnamespace and cn.nspname = 'public'
+       join pg_class pc     on pc.oid = c.confrelid
+       join pg_namespace pn on pn.oid = pc.relnamespace and pn.nspname = 'public'
+       join pg_attribute a  on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+      where c.contype = 'f'
+        and cardinality(c.conkey) = 1
+        and pc.relname = any (public.same_owner_parent_tables())
+        and exists (select 1 from pg_attribute u
+                     where u.attrelid = c.conrelid and u.attname = 'user_id' and not u.attisdropped)
+        and not exists (select 1 from pg_trigger t
+                         where t.tgrelid = c.conrelid and t.tgname = 'trg_same_owner' and not t.tgisinternal) $$,
+  'Toda FK hacia una tabla personal tiene su guarda trg_same_owner'
+);
+
 -- ─── 3. Bob (usuario normal) no ve ni toca lo de Alice ───────────────────────
 reset role;
 select pg_temp.act_as('b0b00000-0000-4000-8000-000000000002', 'bob@test.local');
@@ -170,6 +210,37 @@ select throws_ok(
   $$ insert into public.accounts (user_id, name, type)
      values ('a11ce000-0000-4000-8000-000000000001', 'intruso', 'checking') $$,
   '42501', null, 'Bob no puede crear una cuenta a nombre de Alice'
+);
+
+select is((select count(*) from public.notifications), 0::bigint, 'Bob no ve las notificaciones de Alice');
+
+-- Referencias a datos ajenos: la llave foránea solo verifica que exista, la guarda exige que sea de él.
+select throws_ok(
+  $$ insert into public.family_loans (user_id, person_name, original_amount, balance, delivery_date,
+                                      delivery_method, origin_account_id)
+     values ('b0b00000-0000-4000-8000-000000000002', 'Intruso', 10, 10, '2026-10-01', 'cash',
+             'a0000000-0000-4000-8000-0000000000a1') $$,
+  '23503', null, 'Bob no puede crear un préstamo propio usando la cuenta de Alice como origen'
+);
+select throws_ok(
+  $$ insert into public.loan_portfolio (user_id, borrower_name, principal, interest_rate_monthly, term_months,
+                                        start_date, payment_day, balance_pending, account_id)
+     values ('b0b00000-0000-4000-8000-000000000002', 'Intruso', 100, 2, 6, '2026-10-01', 5, 100,
+             'a0000000-0000-4000-8000-0000000000a1') $$,
+  '23503', null, 'Bob no puede crear un préstamo de cartera propio ligado a la cuenta de Alice'
+);
+select throws_ok(
+  $$ insert into public.accounts (user_id, name, type, parent_account_id)
+     values ('b0b00000-0000-4000-8000-000000000002', 'Subcuenta falsa', 'checking',
+             'a0000000-0000-4000-8000-0000000000a1') $$,
+  '23503', null, 'Bob no puede colgar una cuenta suya de la cuenta de Alice'
+);
+select lives_ok(
+  $$ insert into public.family_loans (user_id, person_name, original_amount, balance, delivery_date,
+                                      delivery_method, origin_account_id)
+     values ('b0b00000-0000-4000-8000-000000000002', 'Legítimo', 10, 10, '2026-10-01', 'cash',
+             'a0000000-0000-4000-8000-0000000000b1') $$,
+  'Bob sí puede usar su propia cuenta como origen'
 );
 
 update public.accounts set name = 'hackeada' where id = 'a0000000-0000-4000-8000-0000000000a1';
@@ -198,17 +269,55 @@ select pg_temp.act_as('a11ce000-0000-4000-8000-000000000001', 'alice@test.local'
 set local role authenticated;
 
 select is((select count(*) from public.accounts), 1::bigint, 'Alice ve su cuenta y no la de Bob');
-select is((select count(*) from public.family_loans), 4::bigint, 'Alice ve sus 4 préstamos familiares');
+select is((select count(*) from public.family_loans), 4::bigint, 'Alice ve sus 4 préstamos familiares (y no el de Bob)');
 select is((select count(*) from public.loan_portfolio), 1::bigint, 'Alice ve su préstamo de cartera');
 select is((select count(*) from storage.objects where bucket_id = 'receipts'), 1::bigint, 'Alice ve su recibo');
 
-update public.users set plan = 'pro', is_superadmin = true where id = 'a11ce000-0000-4000-8000-000000000001';
+select is((select count(*) from public.notifications), 1::bigint, 'Alice ve su notificación');
+
+-- Notificaciones: solo se puede marcar como leída; el resto (kind, metadata, ...) alimenta la deduplicación del cron.
+select throws_ok(
+  $$ update public.notifications set metadata = '{"trigger": "manipulado"}'
+      where id = 'ee000000-0000-4000-8000-000000000001' $$,
+  '42501', null, 'Alice no puede reescribir la metadata de una notificación'
+);
+select throws_ok(
+  $$ update public.notifications set related_entity_id = gen_random_uuid()
+      where id = 'ee000000-0000-4000-8000-000000000001' $$,
+  '42501', null, 'Alice no puede cambiar a qué préstamo se refiere una notificación'
+);
+select lives_ok(
+  $$ update public.notifications set read_at = now() where id = 'ee000000-0000-4000-8000-000000000001' $$,
+  'Alice sí puede marcar su notificación como leída'
+);
+
+-- Referencias entre usuarios: cambiar a la cuenta de Bob se rechaza; usar la propia, no.
+select throws_ok(
+  $$ update public.family_loans set origin_account_id = 'a0000000-0000-4000-8000-0000000000b1'
+      where id = 'f1000000-0000-4000-8000-000000000001' $$,
+  '23503', null, 'Alice no puede ligar su préstamo a la cuenta de Bob'
+);
+select lives_ok(
+  $$ update public.family_loans set notes = 'editado por Alice'
+      where id = 'f1000000-0000-4000-8000-000000000001' $$,
+  'editar otras columnas de un préstamo existente no dispara la guarda'
+);
+
+update public.users
+   set plan = 'pro', is_superadmin = true, email = 'robado@test.local'
+ where id = 'a11ce000-0000-4000-8000-000000000001';
 
 reset role;
 select is((select plan::text from public.users where id = 'a11ce000-0000-4000-8000-000000000001'),
           'free', 'Alice no puede subirse el plan desde la API');
 select is((select is_superadmin from public.users where id = 'a11ce000-0000-4000-8000-000000000001'),
           false, 'Alice no puede hacerse superadministradora desde la API');
+select is((select email from public.users where id = 'a11ce000-0000-4000-8000-000000000001'),
+          'alice@test.local', 'Alice no puede cambiar el correo de su perfil desde la API');
+select is((select metadata ->> 'trigger' from public.notifications where id = 'ee000000-0000-4000-8000-000000000001'),
+          'overdue', 'la metadata de la notificación quedó intacta');
+select isnt((select read_at from public.notifications where id = 'ee000000-0000-4000-8000-000000000001'),
+          null::timestamptz, 'y la notificación sí quedó marcada como leída');
 
 -- ─── 5. María: deudora invitada, correo confirmado ───────────────────────────
 reset role;
