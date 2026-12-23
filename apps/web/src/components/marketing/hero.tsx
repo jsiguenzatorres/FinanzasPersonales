@@ -22,7 +22,8 @@ export function Hero() {
 
       <div className="relative mx-auto grid max-w-6xl gap-16 px-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
         {/* ── Copy ─────────────────────────────────────────────────── */}
-        <div>
+        {/* min-w-0: un hijo de grid no se encoge por debajo de su contenido sin esto */}
+        <div className="min-w-0">
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -37,12 +38,14 @@ export function Hero() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="font-display text-[2.75rem] leading-[1.05] tracking-tight text-landing-ink sm:text-6xl"
+            // Syne es una tipografía muy ancha: la frase en terracota ("préstamos familiares") mide
+            // ~16 veces el tamaño de la fuente. Con whitespace-nowrap ensanchaba la columna del
+            // grid y empujaba el mockup fuera de pantalla; ahora puede partirse en dos líneas y el
+            // tamaño baja en celular y en 2 columnas (lg+), donde la columna mide 480–550 px.
+            className="font-display text-[2.25rem] leading-[1.05] tracking-tight text-landing-ink sm:text-5xl lg:text-[2.75rem]"
           >
             Tu dinero, tus{' '}
-            <span className="relative whitespace-nowrap text-landing-terracotta">
-              préstamos familiares
-            </span>
+            <span className="relative text-landing-terracotta">préstamos familiares</span>
             <br />
             y tu patrimonio. Sin hojas de cálculo.
           </motion.h1>
@@ -96,7 +99,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 30, rotateX: -4 }}
           animate={{ opacity: 1, y: 0, rotateX: 0 }}
           transition={{ duration: 0.9, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative"
+          className="relative min-w-0"
         >
           <TiltCard className="p-6 shadow-2xl shadow-landing-ink/10" glowColor="189, 90, 52">
             <div className="mb-5 flex items-center justify-between">
