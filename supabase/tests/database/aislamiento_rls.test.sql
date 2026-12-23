@@ -104,6 +104,12 @@ insert into public.notifications (id, user_id, kind, title, body, channel, metad
   ('ee000000-0000-4000-8000-000000000001', 'a11ce000-0000-4000-8000-000000000001', 'loan_overdue',
    'Recordatorio enviado', 'cuerpo', 'email', '{"trigger": "overdue"}');
 
+-- Espacio colaborativo de Alice con una invitación pendiente para Bob (solo por correo: user_id nulo).
+insert into public.collab_spaces (id, owner_id, name, kind) values
+  ('5ace0000-0000-4000-8000-000000000001', 'a11ce000-0000-4000-8000-000000000001', 'Casa de Alice', 'family');
+insert into public.collab_members (space_id, invited_email, role, status) values
+  ('5ace0000-0000-4000-8000-000000000001', 'bob@test.local', 'member', 'invited');
+
 -- ─── 1. Estructura (como superusuario) ───────────────────────────────────────
 select is_empty(
   $$ select c.relname
@@ -136,6 +142,10 @@ select ok(
 select ok(
   has_function_privilege('authenticated', 'public.portal_get_statement()', 'execute'),
   'authenticated sí puede ejecutar portal_get_statement()'
+);
+select ok(
+  not has_function_privilege('anon', 'public.has_pending_collab_invite(uuid)', 'execute'),
+  'anon no puede ejecutar has_pending_collab_invite()'
 );
 
 -- ─── 2. Correos de deudores normalizados ─────────────────────────────────────
@@ -199,6 +209,15 @@ select is((select count(*) from public.accounts where user_id = 'a11ce000-0000-4
 select is((select count(*) from public.users), 1::bigint, 'Bob solo ve su propio perfil');
 select is((select count(*) from public.users where id = 'a11ce000-0000-4000-8000-000000000001'),
           0::bigint, 'Bob no ve el perfil de Alice, aunque ella le prestó dinero');
+
+-- Espacios colaborativos: sus políticas se consultan entre sí; no deben caer en recursión infinita
+-- (20261223120400). Bob solo ve el espacio al que está invitado y su propia invitación.
+select lives_ok($$ select count(*) from public.collab_members $$, 'Bob puede consultar collab_members sin recursión de políticas');
+select lives_ok($$ select count(*) from public.collab_spaces $$, 'Bob puede consultar collab_spaces sin recursión de políticas');
+select is((select count(*) from public.collab_spaces where id = '5ace0000-0000-4000-8000-000000000001'),
+          1::bigint, 'Bob, invitado por correo, ve el espacio al que lo invitaron');
+select is((select count(*) from public.collab_members where invited_email = 'bob@test.local'),
+          1::bigint, 'Bob ve su propia invitación');
 
 select is((select count(*) from public.family_loans), 0::bigint,
           'Bob no lee family_loans por la API: ni siquiera el préstamo que Alice le hizo a él');
@@ -274,6 +293,8 @@ select is((select count(*) from public.loan_portfolio), 1::bigint, 'Alice ve su 
 select is((select count(*) from storage.objects where bucket_id = 'receipts'), 1::bigint, 'Alice ve su recibo');
 
 select is((select count(*) from public.notifications), 1::bigint, 'Alice ve su notificación');
+select is((select count(*) from public.collab_spaces), 1::bigint, 'Alice ve su espacio colaborativo');
+select is((select count(*) from public.collab_members), 1::bigint, 'Alice ve las invitaciones de su espacio');
 
 -- Notificaciones: solo se puede marcar como leída; el resto (kind, metadata, ...) alimenta la deduplicación del cron.
 select throws_ok(
@@ -329,6 +350,8 @@ select is((select count(*) from public.family_loan_payments), 0::bigint, 'María
 select is((select count(*) from public.loan_portfolio), 0::bigint, 'María no puede leer loan_portfolio');
 select is((select count(*) from public.loan_payments), 0::bigint, 'María no puede leer loan_payments');
 select is((select count(*) from public.users), 0::bigint, 'María no puede leer perfiles de usuarios (tampoco el de Alice)');
+select is((select count(*) from public.collab_spaces), 0::bigint, 'María no ve espacios colaborativos ajenos');
+select is((select count(*) from public.collab_members), 0::bigint, 'María no ve invitaciones ajenas');
 
 select set_config('test.maria', public.portal_get_statement()::text, true);
 
