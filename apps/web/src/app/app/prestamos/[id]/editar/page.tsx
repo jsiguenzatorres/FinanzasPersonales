@@ -11,8 +11,10 @@ import {
 import { HandCoins } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
 import { CatalogSelect } from '@/components/catalog-select';
+import { DebtSelect } from '@/components/debt-select';
 import { editFamilyLoanAction } from '@/lib/loans/actions';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { fetchDebtOptions } from '@/lib/debts/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export default async function EditFamilyLoanPage({
@@ -26,7 +28,11 @@ export default async function EditFamilyLoanPage({
 
   if (!loan) notFound();
 
-  const categories = await fetchCatalogOptions(supabase, 'loan_category', loan.category_id);
+  const [categories, debts, { data: currencies }] = await Promise.all([
+    fetchCatalogOptions(supabase, 'loan_category', loan.category_id),
+    fetchDebtOptions(supabase, loan.funded_by_debt_id),
+    supabase.from('currencies').select('code').eq('is_active', true).order('code'),
+  ]);
 
   return (
     <div className="mx-auto max-w-md">
@@ -82,6 +88,13 @@ export default async function EditFamilyLoanPage({
               options={categories}
               defaultValue={loan.category_id}
               emptyLabel="Sin categoría"
+            />
+            <DebtSelect
+              name="funded_by_debt_id"
+              label="Crédito con el que lo financiaste"
+              debts={debts}
+              currencies={currencies ?? []}
+              defaultValue={loan.funded_by_debt_id}
             />
             <div className="space-y-1.5">
               <Label htmlFor="agreed_payment_date">Fecha de pago acordada</Label>

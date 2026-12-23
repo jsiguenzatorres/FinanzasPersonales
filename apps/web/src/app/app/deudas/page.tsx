@@ -126,8 +126,9 @@ export default async function DebtsPage({
                     )}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {debt.creditor} · {TYPE_LABELS[debt.type] ?? debt.type} · {debt.interest_rate_annual}%
-                    anual
+                    {debt.creditor}
+                    {debt.credit_reference ? ` (ref. ${debt.credit_reference})` : ''} ·{' '}
+                    {TYPE_LABELS[debt.type] ?? debt.type} · {debt.interest_rate_annual}% anual
                   </p>
                 </div>
                 <div className="shrink-0 text-right">

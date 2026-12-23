@@ -22,6 +22,8 @@ export const debtCreateSchema = z.object({
   next_payment_date: isoDateSchema.optional(),
   next_payment_amount: moneyAmountSchema.optional(),
   notes: z.string().max(2000).optional(),
+  /** Número o referencia del crédito (la que da el banco, la cooperativa o el prestamista). Igual que el CHECK de la base. */
+  credit_reference: z.string().trim().max(60, 'La referencia no puede pasar de 60 caracteres').optional(),
 });
 
 export type DebtCreateInput = z.infer<typeof debtCreateSchema>;
@@ -31,6 +33,32 @@ export const debtUpdateSchema = debtCreateSchema.extend({
 });
 
 export type DebtUpdateInput = z.infer<typeof debtUpdateSchema>;
+
+/**
+ * Alta rápida de un crédito desde el formulario de un préstamo («Registrar un crédito nuevo»): solo lo básico. Queda
+ * como préstamo personal con el saldo igual al monto; el resto se completa después al editar la deuda.
+ */
+export const debtQuickCreateSchema = debtCreateSchema.pick({
+  name: true,
+  creditor: true,
+  original_amount: true,
+  currency: true,
+  interest_rate_annual: true,
+  start_date: true,
+  credit_reference: true,
+});
+
+export type DebtQuickCreateInput = z.infer<typeof debtQuickCreateSchema>;
+
+/** Una deuda lista para mostrar en un selector (p. ej. «¿Con qué crédito lo financiaste?»). */
+export interface DebtOption {
+  id: string;
+  name: string;
+  creditor: string;
+  reference: string | null;
+  currency: string;
+  balance: number;
+}
 
 export const debtPaymentCreateSchema = z.object({
   debt_id: uuidSchema,

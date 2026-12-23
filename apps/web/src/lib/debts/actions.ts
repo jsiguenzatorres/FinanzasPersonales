@@ -2,10 +2,16 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { debtCreateSchema, debtUpdateSchema, debtPaymentCreateSchema } from '@flowfinance/shared/schemas';
+import {
+  debtCreateSchema,
+  debtQuickCreateSchema,
+  debtUpdateSchema,
+  debtPaymentCreateSchema,
+} from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { contactErrorMessage, formText } from '@/lib/contacts/form';
 import { resolveContact } from '@/lib/contacts/queries';
+import type { QuickDebtResult } from './quick-types';
 
 function parseDebtForm(formData: FormData) {
   return {
@@ -24,6 +30,7 @@ function parseDebtForm(formData: FormData) {
       ? Number(formData.get('next_payment_amount'))
       : undefined,
     notes: formData.get('notes') || undefined,
+    credit_reference: formData.get('credit_reference') || undefined,
   };
 }
 
@@ -58,6 +65,7 @@ export async function createDebtAction(formData: FormData) {
     name: parsed.data.name,
     creditor: parsed.data.creditor,
     contact_id: contact?.id ?? null,
+    credit_reference: parsed.data.credit_reference || null,
     type: parsed.data.type,
     original_amount: parsed.data.original_amount,
     current_balance: parsed.data.current_balance,
@@ -79,6 +87,55 @@ export async function createDebtAction(formData: FormData) {
   revalidatePath('/app/patrimonio');
   revalidatePath('/app');
   redirect('/app/deudas');
+}
+
+/**
+ * Alta rápida de un crédito desde el formulario de un préstamo familiar: no redirige, devuelve la deuda para dejarla
+ * elegida. Queda como préstamo personal con el saldo igual al monto prestado; el resto se completa al editarla.
+ */
+export async function createDebtQuickAction(input: unknown): Promise<QuickDebtResult> {
+  const parsed = debtQuickCreateSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+
+  const { data, error } = await supabase
+    .from('debts')
+    .insert({
+      user_id: user.id,
+      name: parsed.data.name,
+      creditor: parsed.data.creditor,
+      type: 'personal_loan',
+      original_amount: parsed.data.original_amount,
+      current_balance: parsed.data.original_amount,
+      currency: parsed.data.currency,
+      interest_rate_annual: parsed.data.interest_rate_annual,
+      start_date: parsed.data.start_date,
+      credit_reference: parsed.data.credit_reference || null,
+    })
+    .select('id, name, creditor, credit_reference, currency, current_balance')
+    .single();
+
+  if (error || !data) return { ok: false, error: 'No se pudo guardar. Inténtalo de nuevo.' };
+
+  for (const path of ['/app/deudas', '/app/patrimonio', '/app']) revalidatePath(path);
+  return {
+    ok: true,
+    debt: {
+      id: data.id,
+      name: data.name,
+      creditor: data.creditor,
+      reference: data.credit_reference,
+      currency: data.currency,
+      balance: data.current_balance,
+    },
+  };
 }
 
 export async function editDebtAction(formData: FormData) {
@@ -110,6 +167,7 @@ export async function editDebtAction(formData: FormData) {
       next_payment_date: parsed.data.next_payment_date ?? null,
       next_payment_amount: parsed.data.next_payment_amount ?? null,
       notes: parsed.data.notes ?? null,
+      credit_reference: parsed.data.credit_reference || null,
       ...(parsed.data.status ? { status: parsed.data.status } : {}),
     })
     .eq('id', debtId);

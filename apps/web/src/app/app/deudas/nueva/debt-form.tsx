@@ -24,6 +24,7 @@ export interface DebtInitialValues {
   next_payment_amount: string;
   notes: string;
   status: string;
+  credit_reference: string;
 }
 
 const TYPES = [
@@ -114,6 +115,21 @@ export function DebtForm({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="credit_reference">Referencia del crédito (opcional)</Label>
+            <Input
+              id="credit_reference"
+              name="credit_reference"
+              maxLength={60}
+              autoComplete="off"
+              defaultValue={initialValues?.credit_reference}
+              placeholder="N.º de crédito o de contrato"
+            />
+            <p className="text-xs text-muted-foreground">
+              La que te da el banco, la cooperativa o el prestamista. Se ve en la lista y en el detalle de la deuda.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">

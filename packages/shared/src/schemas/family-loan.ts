@@ -31,6 +31,8 @@ export const familyLoanCreateSchema = z
     origin_card_id: uuidSchema.optional(),
     /** Categoría de destino del catálogo del usuario. */
     category_id: uuidSchema.optional(),
+    /** Crédito propio (deuda) con cuyo dinero se prestó. Opcional. */
+    funded_by_debt_id: uuidSchema.optional(),
     agreed_payment_date: isoDateSchema.optional(),
     notes: z.string().max(2000).optional(),
     reminders_enabled: z.boolean(),
@@ -54,6 +56,7 @@ export const familyLoanUpdateSchema = z.object({
   relationship: z.string().max(100).optional(),
   person_email: normalizedEmailSchema.max(255).optional().or(z.literal('')),
   category_id: uuidSchema.optional(),
+  funded_by_debt_id: uuidSchema.optional(),
   agreed_payment_date: isoDateSchema.optional(),
   notes: z.string().max(2000).optional(),
   reminders_enabled: z.boolean(),

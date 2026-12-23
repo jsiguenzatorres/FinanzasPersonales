@@ -268,12 +268,17 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     valor **activa lógica**: tarjeta (compra o retiro) exige elegir tarjeta y genera cargo de crédito; el resto exige cuenta de
     origen y genera salida por transferencia (`lib/loans/actions.ts`). Es el mismo caso que los tipos de cuenta.
 - **Diseño propuesto** (**Opus/Fable**; requiere migración y se escribe antes de implementar):
-  - **Crédito de origen:** `family_loans.funded_by_debt_id` (opcional, FK a `debts`, `on delete set null`). En el formulario:
+  - ✅ **Crédito de origen (hecho 2026-12-23, rama `feat/vinculo-prestamo-credito`):** `family_loans.funded_by_debt_id` (opcional, FK a `debts`, `on delete set null`). En el formulario:
     «¿Con qué crédito lo financiaste? (opcional)» con las deudas activas y la opción «Registrar un crédito nuevo…» para crearlo sin
     salir. Vista del préstamo: muestra el crédito, su acreedor y referencia. Vista de la deuda: lista los préstamos familiares
     financiados con ella y lo que falta por cobrar. No cambia el patrimonio neto (la deuda y el préstamo por cobrar ya se cuentan
     cada uno por su lado), solo los relaciona.
-  - **Referencia:** `debts.credit_reference` (texto opcional: número de crédito o de contrato), visible en la lista y en el detalle.
+  - ✅ **Referencia (hecho 2026-12-23):** `debts.credit_reference` (texto opcional: número de crédito o de contrato), visible en la lista y en el detalle.
+    Se escribe en el formulario de la deuda (alta y edición) y en el alta rápida «Registrar un crédito nuevo» del préstamo. El servidor
+    solo acepta un crédito activo del usuario (al editar, también el que el préstamo ya tenía aunque se haya pagado); la base lo
+    refuerza con la guarda de mismo dueño. La deuda recién creada desde el préstamo queda como préstamo personal con el saldo igual al
+    monto; el plazo y la cuota se completan al editarla. **Pendiente:** elegir o cambiar el crédito desde la deuda (hoy se hace desde el
+    préstamo).
   - **Acreedores y deudores:** ya no una lista de acreedores sino el **directorio de contactos** descrito abajo; `debts.creditor_id`
     se reemplaza por `debts.contact_id` (opcional) y `debts.creditor` (texto) se conserva, rellenado desde el contacto.
   - ✅ **Categoría de destino (hecho 2026-12-23):** catálogo editable (mismo mecanismo genérico del diseño de Configuración), sembrado con
@@ -337,7 +342,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   (`user_types`) y `resolveUserIncomeType` devuelve el elegido; aún no hay pantalla que lo llame. Sin migración nueva (la base ya
   estaba aplicada). ✅ También la **categoría de destino** y la **modalidad de entrega** de los préstamos (rama
   `feat/catalogos-prestamos`). ✅ También el **directorio de contactos** y los **parentescos** (rama `feat/contactos`).
-  Pendientes (la base ya está lista y aplicada el 2026-12-23): cuotas sin intereses y vínculo préstamo–crédito (ver «Paquete de migración» más abajo), y el resto de
+  ✅ También el **vínculo préstamo–crédito** y la **referencia del crédito** (rama `feat/vinculo-prestamo-credito`, sin migración nueva).
+  Pendientes (la base ya está lista y aplicada el 2026-12-23): cuotas sin intereses (ver «Paquete de migración» más abajo), y el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.
 - **Pedido original (anotado 2026-12-23).** Los tipos de ingreso («Ingreso laboral», «Freelance», …) no deben ser
@@ -376,8 +382,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
      formulario de ingresos, administración en Configuración, y actualizar clasificador y pruebas.
   5. ✅ **Bancos** (**Sonnet**; migración revisada con **Opus**, junto con la tarjeta de débito): catálogo editable, selector con
      «Agregar banco…» en los formularios de cuentas y tarjetas, y administración en Configuración.
-  6. **Contactos, categoría de destino y modalidad de entrega de préstamos** (**Sonnet**; migración revisada con **Opus**, junto con
-     el vínculo préstamo–crédito): ver MOD-13, arriba.
+  6. ✅ **Contactos, categoría de destino, modalidad de entrega de préstamos y vínculo préstamo–crédito** (**Sonnet**; migración
+     revisada con **Opus**): ver MOD-13, arriba.
   7. **Resto de catálogos** (**Sonnet**, ajustes menores con **Haiku**): uno por uno con la pantalla reutilizable.
 - **Reglas:** toda migración se aplica a la base remota solo con aprobación del usuario. Lo que ya está en uso no se borra, se
   archiva (como las cuentas). Los datos existentes conservan su clasificación al migrar.

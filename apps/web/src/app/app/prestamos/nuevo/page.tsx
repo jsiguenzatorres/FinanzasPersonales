@@ -2,6 +2,7 @@ import { LoanForm } from './loan-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { fetchContactOptions } from '@/lib/contacts/queries';
+import { fetchDebtOptions } from '@/lib/debts/queries';
 
 export default async function NewFamilyLoanPage({
   searchParams,
@@ -16,6 +17,7 @@ export default async function NewFamilyLoanPage({
     relationships,
     deliveryModes,
     categories,
+    debts,
     { data: accounts },
     { data: currencies },
     { data: cards },
@@ -25,6 +27,7 @@ export default async function NewFamilyLoanPage({
     fetchCatalogOptions(supabase, 'relationship'),
     fetchCatalogOptions(supabase, 'loan_delivery_mode'),
     fetchCatalogOptions(supabase, 'loan_category'),
+    fetchDebtOptions(supabase),
     supabase
       .from('accounts')
       .select('id, name, currency')
@@ -61,6 +64,7 @@ export default async function NewFamilyLoanPage({
         relationships={relationships}
         deliveryModes={deliveryModes}
         categories={categories}
+        debts={debts}
         accounts={accounts ?? []}
         cards={cardOptions}
         currencies={currencies ?? []}

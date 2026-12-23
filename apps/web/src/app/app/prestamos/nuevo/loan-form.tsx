@@ -11,10 +11,11 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { HandCoins } from 'lucide-react';
-import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
+import type { CatalogOption, ContactOption, DebtOption } from '@flowfinance/shared/schemas';
 import { createFamilyLoanAction } from '@/lib/loans/actions';
 import { CatalogSelect } from '@/components/catalog-select';
 import { ContactSelect } from '@/components/contact-select';
+import { DebtSelect } from '@/components/debt-select';
 import { SubmitButton } from '@/components/submit-button';
 
 interface AccountOption {
@@ -47,6 +48,7 @@ export function LoanForm({
   relationships,
   deliveryModes,
   categories,
+  debts,
   accounts,
   cards,
   currencies,
@@ -60,6 +62,8 @@ export function LoanForm({
   deliveryModes: CatalogOption[];
   /** Categorías de destino del usuario (catálogo editable). */
   categories: CatalogOption[];
+  /** Créditos propios activos con los que se puede haber financiado el préstamo. */
+  debts: DebtOption[];
   accounts: AccountOption[];
   cards: CardOption[];
   currencies: CurrencyOption[];
@@ -318,6 +322,13 @@ export function LoanForm({
             label="Categoría de destino (opcional)"
             options={categories}
             emptyLabel="Sin categoría"
+          />
+
+          <DebtSelect
+            name="funded_by_debt_id"
+            label="¿Con qué crédito lo financiaste? (opcional)"
+            debts={debts}
+            currencies={currencies}
           />
 
           <div className="space-y-1.5">

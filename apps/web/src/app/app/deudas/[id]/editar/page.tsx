@@ -32,6 +32,7 @@ export default async function EditDebtPage({
           next_payment_amount: debt.next_payment_amount ? String(debt.next_payment_amount) : '',
           notes: debt.notes ?? '',
           status: debt.status,
+          credit_reference: debt.credit_reference ?? '',
         }}
       />
     </div>
