@@ -1,11 +1,11 @@
-// FlowFinance — service worker mínimo. Habilita la instalación como app (PWA) en
+// NovaCashtera — service worker mínimo. Habilita la instalación como app (PWA) en
 // Android, iPhone/iPad y escritorio. NO cachea datos financieros ni respuestas de
 // API (son personales y cambian según quién inició sesión): solo guarda una
 // pantalla de "sin conexión" autocontenida para cuando falla la navegación sin red.
 //
 // Si cambias /offline.html, sube la versión de CACHE_NAME para que los
 // dispositivos descarguen la nueva (el evento `activate` borra las anteriores).
-const CACHE_NAME = 'flowfinance-shell-v2';
+const CACHE_NAME = 'novacashtera-shell-v3';
 const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', (event) => {

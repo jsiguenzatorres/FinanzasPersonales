@@ -1,0 +1,51 @@
+import Link from 'next/link';
+import { Card, CardContent } from '@flowfinance/ui';
+import { ChevronRight, Tags, type LucideIcon } from 'lucide-react';
+
+/**
+ * Menú de Configuración: aquí se cuelgan los aspectos de la app que el usuario puede personalizar (catálogos como las
+ * categorías de gasto). Para sumar uno, agrega una entrada a SECCIONES y crea su pantalla en /app/configuracion/<ruta>.
+ */
+const SECCIONES: { href: string; title: string; description: string; icon: LucideIcon }[] = [
+  {
+    href: '/app/configuracion/categorias',
+    title: 'Categorías de gasto',
+    description: 'Agrega las tuyas, renómbralas y oculta las que no usas.',
+    icon: Tags,
+  },
+];
+
+export default function ConfigurationPage() {
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-2xl">Configuración</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Personaliza las listas y opciones que usa la app. Lo que ya registraste no cambia.
+        </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        {SECCIONES.map(({ href, title, description, icon: Icon }, i) => (
+          <Link key={href} href={href} className="group block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card
+              className="animate-fade-in-up h-full transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-landing-terracotta/50"
+              style={{ animationDelay: `${i * 40}ms` }}
+            >
+              <CardContent className="flex items-center gap-3 py-5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-ff-blue/10">
+                  <Icon className="h-5 w-5 text-ff-blue" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{title}</p>
+                  <p className="text-sm text-muted-foreground">{description}</p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

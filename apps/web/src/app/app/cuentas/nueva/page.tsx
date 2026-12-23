@@ -8,6 +8,7 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { Wallet } from 'lucide-react';
+import { ACCOUNT_CODE_MAX_LENGTH } from '@flowfinance/shared/schemas';
 import { createAccountAction } from '@/lib/accounts/actions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { SubmitButton } from '@/components/submit-button';
@@ -62,6 +63,20 @@ export default async function NewAccountPage() {
             <div className="space-y-1.5">
               <Label htmlFor="bank_name">Banco (opcional)</Label>
               <Input id="bank_name" name="bank_name" placeholder="Banco Agrícola" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="account_code">Código de cuenta (opcional)</Label>
+              <Input
+                id="account_code"
+                name="account_code"
+                maxLength={ACCOUNT_CODE_MAX_LENGTH}
+                autoComplete="off"
+                placeholder="000-000-000000-0"
+              />
+              <p className="text-xs text-muted-foreground">
+                El número con el que el banco identifica la cuenta. Te ayuda a distinguir varias cuentas del mismo
+                banco; en la lista solo se ven los últimos 4.
+              </p>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">

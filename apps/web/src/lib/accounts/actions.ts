@@ -10,6 +10,7 @@ export async function createAccountAction(formData: FormData) {
     name: formData.get('name'),
     type: formData.get('type'),
     bank_name: formData.get('bank_name') || undefined,
+    account_code: formData.get('account_code') || undefined,
     currency: formData.get('currency'),
     initial_balance: Number(formData.get('initial_balance')),
   });
@@ -33,6 +34,7 @@ export async function createAccountAction(formData: FormData) {
     name: parsed.data.name,
     type: parsed.data.type,
     bank_name: parsed.data.bank_name ?? null,
+    account_number_mask: parsed.data.account_code ?? null, // columna heredada; guarda el código de la cuenta
     currency: parsed.data.currency,
     balance: parsed.data.initial_balance,
     initial_balance: parsed.data.initial_balance,
@@ -54,6 +56,7 @@ export async function editAccountAction(formData: FormData) {
     name: formData.get('name'),
     type: formData.get('type'),
     bank_name: formData.get('bank_name') || undefined,
+    account_code: formData.get('account_code') || undefined,
   });
 
   if (!parsed.success) {
@@ -68,6 +71,7 @@ export async function editAccountAction(formData: FormData) {
       name: parsed.data.name,
       type: parsed.data.type,
       bank_name: parsed.data.bank_name ?? null,
+      account_number_mask: parsed.data.account_code ?? null,
     })
     .eq('id', accountId);
 

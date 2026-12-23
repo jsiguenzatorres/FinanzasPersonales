@@ -100,7 +100,7 @@ describe('sendLoanReminderEmail', () => {
   beforeEach(() => {
     sendMock.mockReset();
     vi.stubEnv('RESEND_API_KEY', 're_test_key');
-    vi.stubEnv('EMAIL_FROM', 'FlowFinance <recordatorios@test.com>');
+    vi.stubEnv('EMAIL_FROM', 'NovaCashtera <recordatorios@test.com>');
   });
 
   afterEach(() => {

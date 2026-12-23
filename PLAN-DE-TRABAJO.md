@@ -147,6 +147,17 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
 - Conciliación bancaria manual
 - Proyección de saldo a 90 días (cálculo determinista, no ML aún)
 - Importación CSV (BBVA, Banorte, Santander, Citibanamex)
+- ✅ **Código de cuenta (hecho 2026-12-23, a pedido del usuario).** «Nueva cuenta» y «Editar cuenta» tienen el campo «Código de
+  cuenta (opcional)», en vez de escribir el código dentro del nombre. Sirve sobre todo con varias cuentas del mismo banco.
+  - Se guarda en la columna existente `accounts.account_number_mask` (sin migración). Validación: `accountCodeSchema`
+    (`packages/shared/src/schemas/account.ts`), con letras, números, espacios, puntos y guiones, máximo 34.
+  - La lista de cuentas muestra solo los últimos 4 (`Ahorro · Banco Ejemplo · •••• 0000`); el código completo solo se ve al
+    editar. Neto (el asistente de IA) no lo recibe: sus consultas a cuentas leen nombre, tipo, saldo y moneda.
+  - Decisión: el spec original limitaba el campo a 4 dígitos; se amplió al código completo porque el usuario ya lo guardaba entero
+    en el nombre (misma exposición, ahora aparte y enmascarado en la lista). Volver a solo 4 dígitos, o cifrarlo, es un cambio en
+    `accountCodeSchema` (y, para cifrar, en las acciones y la lectura).
+  - Pendiente aparte (**Sonnet**): los selectores de cuenta (gastos, ingresos, metas, préstamos) siguen mostrando solo el nombre;
+    añadir ahí los últimos 4 ayudaría a distinguir cuentas del mismo banco.
 
 ### MOD-04 — Gastos
 - Registro manual rápido (≤ 3 taps)
@@ -161,6 +172,147 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
 - Saldo actual, límite, % uso
 - Cálculo de pago para no generar intereses
 - Estados de cuenta importables (PDF parseado por Gemini)
+- **Pendiente (anotado 2026-12-23, a pedido del usuario): tarjeta de débito o de crédito, y saldo calculado.** Hoy solo existe
+  la de crédito: el formulario exige límite, día de corte y día de pago, y el usuario que registró una de débito tuvo que
+  inventarlos. Pedido: poder indicar si la tarjeta es **Débito o Crédito**. La de débito no tiene día de corte, día de pago ni
+  límite, y se asocia a una cuenta bancaria para conocer su saldo sin pedirlo. La de crédito conserva esos datos y su saldo sale
+  de los movimientos hechos con esa tarjeta. Los bancos pasan a ser un catálogo editable (ver Configuración, abajo).
+  - **Hallazgos de la revisión (2026-12-23):**
+    - **El saldo de crédito ya se calcula solo.** El disparador `update_credit_card_balance` (migración
+      `20260709000300_credit_card_charge_support.sql`) suma cada cargo (`cc_charge`), interés y comisión, y resta cada pago
+      (`cc_payment`) y reembolso, y se corrige al editar o borrar el movimiento. Lo que no puede deducir es la deuda que la
+      tarjeta ya tenía antes de usar la app: ese es el «Saldo actual (si ya tiene deuda)» del formulario, que hoy se guarda en el
+      mismo `current_balance` y no queda separado, así que no se puede recalcular ni auditar.
+    - **El límite no entra en el saldo:** el disponible (`límite − saldo`) y el % de uso ya son columnas calculadas.
+    - **Un gasto con tarjeta es siempre `cc_charge`** (`lib/expenses/actions.ts`) y ese tipo no toca ninguna cuenta bancaria:
+      correcto para crédito, incorrecto para débito, donde el dinero sale de la cuenta.
+    - `credit_cards` exige `credit_limit`, `cut_day` y `payment_due_day` (`not null`): una tarjeta de débito no cabe sin migración.
+    - **Pantallas que asumen crédito y habría que adaptar:** lista de tarjetas (uso, disponible, corte y pago), pago de tarjeta,
+      alertas del tablero (`lib/dashboard/alerts.ts`), calendario (`lib/calendar/aggregate.ts`, usa el día de pago), contexto de
+      Neto (`lib/finn/context.ts`), suma de deuda del tablero, las vistas de patrimonio (pasivo `credit_cards`) y los selectores
+      de tarjeta de gastos y préstamos.
+  - **Diseño propuesto** (**Opus/Fable**, requiere migración y se escribe antes de implementar):
+    - `credit_cards.card_type` (`credit` | `debit`; las existentes quedan `credit`). Crédito exige límite, corte y pago; débito
+      los prohíbe y exige `account_id` (CHECK en la base).
+    - **Débito:** un gasto con esa tarjeta se guarda como `expense` con `account_id` = la cuenta vinculada y `card_id` = la
+      tarjeta. El disparador de cuentas ya descuenta el saldo y el de tarjetas ignora ese tipo. El saldo que se muestra es el de
+      la cuenta; no se pide ni se guarda aparte.
+    - **Crédito:** guardar la deuda previa en una columna propia (`opening_balance`, opcional, el único dato que se escribe) y que
+      `current_balance = opening_balance + movimientos`; la migración deduce `opening_balance` de los datos actuales sin cambiar
+      ningún saldo existente. El campo del formulario pasa a llamarse «Deuda que ya tiene la tarjeta (opcional)».
+    - Las vistas de patrimonio cuentan solo las tarjetas de crédito como pasivo.
+  - **Implementación** (**Sonnet**): selector Débito/Crédito en «Nueva» y «Editar tarjeta» que muestra u oculta los campos;
+    adaptar las pantallas de la lista de hallazgos; pruebas unitarias y pgTAP (restricciones y saldo de débito y de crédito).
+  - **Reglas:** la migración se aplica a la base remota solo con aprobación; ninguna tarjeta existente cambia de saldo.
+
+### MOD-13 — Préstamos familiares: mejoras pedidas (anotado 2026-12-23)
+- **Pedido del usuario** (al registrar un préstamo a un familiar con dinero que a su vez pidió prestado en una cooperativa):
+  1. No hay dónde indicar el **crédito del que salió el dinero**: ni una referencia (número de crédito) ni **a quién se le pidió
+     prestado** (un banco, una cooperativa, un amigo, el propietario…), para vincular el préstamo familiar con esa deuda.
+  2. La **categoría de destino** y la **modalidad de entrega** del formulario deben poder editarse, igual que los tipos de ingreso
+     y los bancos.
+  - **Supuesto (a confirmar):** «a quien le pedimos prestado» es el **acreedor de una deuda propia** (módulo Deudas), no el deudor del
+    préstamo familiar. Si se refería a otra cosa, ajustar antes de implementar.
+- **Hallazgos de la revisión (2026-12-23):**
+  - **Vínculo con una deuda propia: no existe.** `family_loans` no tiene relación con `debts`. Hoy solo hay una categoría de texto
+    «Deudas / créditos» y las notas libres. `debts` guarda el acreedor como **texto libre** (`creditor`), el tipo en un enum de 5
+    valores y no tiene columna de **número de referencia** del crédito (solo `contract_url` y `notes`).
+  - **Categoría de destino:** es una lista fija de 12 textos (`LOAN_CATEGORIES`) **copiada** en `prestamos/nuevo/loan-form.tsx` y
+    `prestamos/[id]/editar/page.tsx`, guardada como texto libre en `family_loans.category` (sin restricción en la base). No usa la
+    tabla `categories` y el movimiento va con `category_id = null` a propósito (no es gasto personal y no debe contar en el
+    presupuesto), así que **no se reutilizan las categorías de gasto** de Configuración. Al ser texto, pasarla a catálogo editable
+    **no obliga a convertir datos**: los textos existentes se conservan.
+  - **Modalidad de entrega: no se puede dejar totalmente libre.** `family_loans.delivery_method` tiene un CHECK con 7 valores y cada
+    valor **activa lógica**: tarjeta (compra o retiro) exige elegir tarjeta y genera cargo de crédito; el resto exige cuenta de
+    origen y genera salida por transferencia (`lib/loans/actions.ts`). Es el mismo caso que los tipos de cuenta.
+- **Diseño propuesto** (**Opus/Fable**; requiere migración y se escribe antes de implementar):
+  - **Crédito de origen:** `family_loans.funded_by_debt_id` (opcional, FK a `debts`, `on delete set null`). En el formulario:
+    «¿Con qué crédito lo financiaste? (opcional)» con las deudas activas y la opción «Registrar un crédito nuevo…» para crearlo sin
+    salir. Vista del préstamo: muestra el crédito, su acreedor y referencia. Vista de la deuda: lista los préstamos familiares
+    financiados con ella y lo que falta por cobrar. No cambia el patrimonio neto (la deuda y el préstamo por cobrar ya se cuentan
+    cada uno por su lado), solo los relaciona.
+  - **Referencia:** `debts.credit_reference` (texto opcional: número de crédito o de contrato), visible en la lista y en el detalle.
+  - **Acreedores:** catálogo editable por usuario (`creditors`: nombre y clase — banco, cooperativa, persona, propietario, otro) y
+    `debts.creditor_id` opcional; `debts.creditor` (texto) se conserva y se rellena desde el catálogo para no romper nada.
+    Los acreedores ya escritos como texto se pueden convertir al catálogo sin perder datos.
+  - **Categoría de destino:** catálogo editable (mismo mecanismo genérico del diseño de Configuración), sembrado con las 12 actuales;
+    selector con «Agregar categoría…» en el propio formulario. `family_loans.category` sigue siendo el texto.
+  - **Modalidad de entrega:** las 7 formas internas siguen fijas porque llevan lógica. Lo editable es **cómo se llaman y cuáles se
+    muestran** (ocultar Bitcoin si no se usa, renombrar «Débito») y **agregar modalidades propias que se apoyan en una de las
+    internas** (p. ej. «Depósito en ventanilla» → transferencia). Se guarda la interna en `delivery_method` y el nombre elegido
+    aparte. Decisión a confirmar con el usuario.
+- **Implementación** (**Sonnet**): selector de crédito y alta rápida; detalle de préstamo y de deuda con el vínculo; catálogos en
+  Configuración con la pantalla reutilizable; pruebas unitarias y pgTAP (RLS de `creditors`, FK y `set null`).
+- **Reglas:** la migración se aplica a la base remota solo con aprobación; los préstamos y deudas existentes no cambian.
+
+### Configuración de la app y catálogos configurables (transversal)
+- **Estado (2026-12-23):** ✅ hechos el **menú de Configuración** (`/app/configuracion`, entrada en la barra lateral) y la
+  **administración de categorías de gasto** (`/app/configuracion/categorias`: agregar, renombrar las propias, ocultar y mostrar,
+  sin migración). Ocultar una categoría no borra nada: los gastos anteriores conservan su categoría, y los selectores de gastos,
+  suscripciones y presupuestos más la clasificación automática de Neto dejan de ofrecerla (la que ya tiene asignada un gasto,
+  suscripción o presupuesto que se edita sigue apareciendo). Pendientes: tipos de ingreso, bancos y tarjeta de débito/crédito
+  (necesitan migración y aprobación), y el resto de catálogos.
+- **Pedido original (anotado 2026-12-23).** Los tipos de ingreso («Ingreso laboral», «Freelance», …) no deben ser
+  fijos: el usuario tiene que poder **editarlos y agregar nuevos, también desde la misma pantalla del formulario**. Además debe
+  existir un **menú de Configuración** de la app donde se vayan colgando todos los aspectos configurables, y lo mismo vale para
+  cualquier otra función que use un catálogo que deba poder configurarse.
+- **Hallazgos de la revisión del código (2026-12-23):**
+  - **Tipos de ingreso:** hoy son un enum de Postgres `income_type` con 8 valores, repetido en 4 sitios: el enum
+    (`supabase/migrations/20260630120000_extensions_and_enums.sql`), el esquema `packages/shared/src/schemas/income.ts`, la lista
+    `INCOME_TYPES` con las etiquetas (`ingresos/nueva/income-form.tsx`) y el clasificador de Neto
+    (`packages/finn/src/prompts/classify-income.ts`). Ninguna otra lógica depende de un valor concreto, así que pasarlo a catálogo
+    no rompe reportes. Pero `income_entries.type` es `not null` y de tipo enum: **requiere migración**.
+  - **Categorías de gasto:** ya eran un catálogo en base de datos (`categories`: del sistema, propias y «ocultar» las del sistema,
+    con RLS) pero no había pantalla para administrarlas (ya existe, ver Estado). No necesitó migración.
+  - **Menú de Configuración:** no existía (solo `/app/perfil`); ya existe.
+  - **Bancos** (pedido 2026-12-23: editables igual que los tipos de ingreso): la lista está fija en el código (`SV_BANKS`, copiada
+    en `tarjetas/nueva` y `tarjetas/[id]/editar`, más «Otro») y en cuentas el banco es texto libre. `bank_name` es texto en
+    `accounts` y en `credit_cards`; pasarlo a catálogo exige decidir si se agrega `bank_id` (así renombrar un banco actualiza
+    sus cuentas y tarjetas) o se conserva el texto. Mismo mecanismo que los tipos de ingreso; se decide una sola vez en el diseño.
+  - **Préstamos familiares** (pedido 2026-12-23): categoría de destino (12 textos copiados en dos pantallas) y modalidad de entrega
+    (7 valores con lógica), más acreedores de deudas propias hoy en texto libre. Detalle en MOD-13.
+  - **Otras listas fijas en formularios, candidatas a catálogo:** tipos de meta, de activo y de pasivo (patrimonio), categorías de
+    préstamo, tipos de deuda, categorías de gasto de viaje, tipos de espacio compartido. Tipos de inversión y de cuenta: revisar
+    caso por caso, porque algunos activan lógica (p. ej. cripto trae precios, tarjeta e inversión tienen su propio flujo).
+  - **No deben ser configurables** (mueven cálculos): frecuencias de recurrencia, modos de presupuesto, estados, roles, estrategias
+    de deuda y plan de suscripción.
+- **Propuesta por fases:**
+  1. **Diseño** (**Opus/Fable**): una tabla por catálogo o una genérica `catalog_items(kind, …)`; si los valores por defecto se
+     siembran por usuario (todo editable) o son del sistema más los propios (como `categories`); migración de `income_entries.type`
+     en dos pasos (agregar y rellenar, luego retirar el enum) sin perder datos; RLS con pruebas pgTAP; cómo recibe el clasificador de
+     Neto el catálogo del usuario. Queda escrito antes de implementar.
+  2. ✅ **Menú de Configuración** (**Sonnet**): ruta `/app/configuracion` con una tarjeta por tema, entrada en `app-nav.tsx` y una
+     pantalla reutilizable para administrar un catálogo (listar, renombrar, agregar, archivar, ordenar).
+  3. ✅ **Categorías de gasto** (**Sonnet**): administrarlas desde Configuración sobre la tabla existente. Sin migración.
+  4. **Tipos de ingreso** (**Sonnet**; migración revisada con **Opus**): migración, selector con «Agregar tipo…» dentro del propio
+     formulario de ingresos, administración en Configuración, y actualizar clasificador y pruebas.
+  5. **Bancos** (**Sonnet**; migración revisada con **Opus**, junto con la tarjeta de débito): catálogo editable, selector con
+     «Agregar banco…» en los formularios de cuentas y tarjetas, y administración en Configuración.
+  6. **Acreedores, categoría de destino y modalidad de entrega de préstamos** (**Sonnet**; migración revisada con **Opus**, junto con
+     el vínculo préstamo–crédito): ver MOD-13, arriba.
+  7. **Resto de catálogos** (**Sonnet**, ajustes menores con **Haiku**): uno por uno con la pantalla reutilizable.
+- **Reglas:** toda migración se aplica a la base remota solo con aprobación del usuario. Lo que ya está en uso no se borra, se
+  archiva (como las cuentas). Los datos existentes conservan su clasificación al migrar.
+- **Editar catálogos que ya están en uso** (pedido 2026-12-23, con la pantalla «Nueva suscripción» de ejemplo): un elemento que ya
+  tiene movimientos, suscripciones, préstamos o presupuestos asociados **se puede renombrar y cambiar, no solo ocultar**, y se
+  puede **agregar o editar desde el mismo formulario** donde se usa. Reglas para todos los catálogos:
+  - **Renombrar:** si el dato referencia el elemento por **id** (categorías, y los catálogos nuevos), el historial muestra el
+    nombre nuevo sin tocar nada. Si lo guarda como **texto** (categoría de destino del préstamo, `bank_name` en cuentas y
+    tarjetas, `creditor` en deudas), renombrar **actualiza también esos textos del usuario** en la misma operación; mejor aún,
+    pasarlos a referencia por id en el diseño.
+  - **Eliminar:** solo si no está en uso; si lo está, se archiva (deja de ofrecerse y lo ya registrado lo conserva).
+  - **Duplicados:** no se aceptan dos elementos con el mismo nombre (sin distinguir mayúsculas ni acentos). Renombrar a un nombre
+    existente ofrece **combinar** (pasa lo asociado al otro y archiva este).
+  - **Elementos del sistema** (las categorías predefinidas, que son filas compartidas): no se modifican; el usuario las
+    **renombra solo para él** con una tabla de ajustes por usuario (`user_category_overrides`: usuario, categoría, nombre) y la
+    app muestra ese nombre. **Requiere migración**. Hoy solo se pueden ocultar y renombrar las propias.
+  - **Alta desde el formulario:** opción «Agregar categoría…» en el propio selector (sin perder lo que se llevaba escrito) más un
+    enlace «Administrar categorías». **Sin migración** para las categorías de gasto; se puede hacer ya, en gastos, suscripciones
+    y presupuesto (**Sonnet**).
+  - **Suscripciones** (la captura del pedido): «Categoría» usa las categorías de gasto, así que ya se puede ocultar o agregar
+    desde Configuración, pero no desde el formulario ni renombrar las predefinidas (p. ej. «Videojuegos / Hobbies»).
+    «Frecuencia» **no** pasa a catálogo: cada valor decide cómo se calcula el próximo cobro y el gasto mensual equivalente
+    (ver «No deben ser configurables»).
 
 ## Sub-fase 1.2 — Visión y control (Semanas 8-11)
 

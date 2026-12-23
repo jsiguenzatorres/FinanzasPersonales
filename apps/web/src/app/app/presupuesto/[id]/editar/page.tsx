@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 import { BudgetForm } from '../../nuevo/budget-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
+import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
+import { withoutHidden } from '@/lib/categories/rules';
 
 export default async function EditBudgetPage({
   params,
@@ -11,16 +13,29 @@ export default async function EditBudgetPage({
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: budget }, { data: budgetCategories }, { data: allCategories }, spaces] = await Promise.all([
-    supabase.from('budgets').select('*').eq('id', id).single(),
-    supabase.from('budget_categories').select('category_id, allocated_amount').eq('budget_id', id),
-    supabase.from('categories').select('id, name, icon, parent_id').is('archived_at', null),
-    getMySpaces(),
-  ]);
+  const [{ data: budget }, { data: budgetCategories }, { data: allCategories }, spaces, hiddenCategoryIds] =
+    await Promise.all([
+      supabase.from('budgets').select('*').eq('id', id).single(),
+      supabase.from('budget_categories').select('category_id, allocated_amount').eq('budget_id', id),
+      // Todas, incluso archivadas: el gasto de subcategorías ocultas sigue sumando a su grupo.
+      supabase.from('categories').select('id, name, icon, parent_id, archived_at'),
+      getMySpaces(),
+      fetchHiddenCategoryIds(supabase),
+    ]);
 
   if (!budget) notFound();
 
-  const parentCategories = (allCategories ?? []).filter((c) => !c.parent_id);
+  // Un grupo oculto o archivado que ya tiene monto en este presupuesto se sigue ofreciendo: si desapareciera del
+  // formulario, al guardar se perdería su asignación.
+  const unavailableIds = new Set([
+    ...hiddenCategoryIds,
+    ...(allCategories ?? []).filter((c) => c.archived_at).map((c) => c.id),
+  ]);
+  const parentCategories = withoutHidden(
+    (allCategories ?? []).filter((c) => !c.parent_id),
+    unavailableIds,
+    (budgetCategories ?? []).map((bc) => bc.category_id),
+  );
   const childToParent = new Map(
     (allCategories ?? []).filter((c) => c.parent_id).map((c) => [c.id, c.parent_id as string]),
   );

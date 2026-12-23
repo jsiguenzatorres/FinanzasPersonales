@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { BadgePercent } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { portalUrlLabel } from '@/lib/portal/portal-url';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activo',
@@ -105,7 +106,7 @@ export default async function LoanPortfolioPage() {
       {(loans ?? []).length > 0 && (
         <p className="text-center text-xs text-muted-foreground">
           Comparte{' '}
-          <span className="font-mono">flowfinance.app/portal</span> con tus deudores para que consulten
+          <span className="font-mono">{portalUrlLabel()}</span> con tus deudores para que consulten
           su estado de cuenta.
         </p>
       )}

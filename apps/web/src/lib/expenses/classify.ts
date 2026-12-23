@@ -6,6 +6,8 @@ import {
 } from '@flowfinance/finn/prompts/classify-expense';
 import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
+import { withoutHidden } from '@/lib/categories/rules';
 
 export async function classifyExpenseCategory(input: {
   merchant_name?: string;
@@ -21,13 +23,14 @@ export async function classifyExpenseCategory(input: {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: categories } = await supabase
-    .from('categories')
-    .select('id, name, parent_id')
-    .is('archived_at', null)
-    .not('parent_id', 'is', null);
+  const [{ data: categoryRows }, hiddenCategoryIds] = await Promise.all([
+    supabase.from('categories').select('id, name, parent_id').is('archived_at', null).not('parent_id', 'is', null),
+    fetchHiddenCategoryIds(supabase),
+  ]);
+  // La IA solo puede elegir entre las categorías que el usuario no ocultó.
+  const categories = withoutHidden(categoryRows ?? [], hiddenCategoryIds);
 
-  if (!categories || categories.length === 0) return null;
+  if (categories.length === 0) return null;
 
   const names = categories.map((c) => c.name);
 

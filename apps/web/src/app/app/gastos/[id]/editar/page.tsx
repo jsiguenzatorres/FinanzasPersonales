@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 import { ExpenseForm } from '../../nuevo/expense-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
+import { fetchHiddenCategoryIds, includeCurrentCategory } from '@/lib/categories/hidden';
+import { withoutHidden } from '@/lib/categories/rules';
 
 export default async function EditExpensePage({
   params,
@@ -11,7 +13,7 @@ export default async function EditExpensePage({
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: expense }, { data: rawCategories }, { data: accounts }, { data: currencies }, { data: cards }, spaces] =
+  const [{ data: expense }, { data: categoryRows }, { data: accounts }, { data: currencies }, { data: cards }, spaces, hiddenCategoryIds] =
     await Promise.all([
       supabase.from('transactions').select('*').eq('id', id).is('deleted_at', null).single(),
       supabase
@@ -31,9 +33,17 @@ export default async function EditExpensePage({
         .eq('status', 'active')
         .order('created_at', { ascending: true }),
       getMySpaces(),
+      fetchHiddenCategoryIds(supabase),
     ]);
 
   if (!expense) notFound();
+
+  // La categoría actual del gasto sigue como opción aunque ya se haya ocultado o archivado.
+  const rawCategories = await includeCurrentCategory(
+    supabase,
+    withoutHidden(categoryRows ?? [], hiddenCategoryIds, [expense.category_id]),
+    expense.category_id,
+  );
 
   const parentIds = Array.from(
     new Set((rawCategories ?? []).map((c) => c.parent_id).filter((id): id is string => !!id)),
