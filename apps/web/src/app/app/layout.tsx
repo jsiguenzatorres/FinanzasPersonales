@@ -15,7 +15,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { data: profile } = await supabase.from('users').select('is_superadmin').eq('id', user.id).single();
 
   return (
-    <div className="flex min-h-screen">
+    // Columna en celular/tablet (la barra superior móvil va arriba, a todo el ancho) y fila desde lg
+    // (barra lateral + contenido). Sin flex-col, la barra móvil quedaba como una columna de 170 px a pantalla completa.
+    <div className="flex min-h-screen flex-col lg:flex-row">
       <AppNav isSuperadmin={profile?.is_superadmin ?? false} />
       <main className="min-w-0 flex-1 p-6 pb-24 lg:pb-6">{children}</main>
     </div>
