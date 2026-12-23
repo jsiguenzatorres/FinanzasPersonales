@@ -136,6 +136,35 @@ No aplica migraciones ni toca nginx: las migraciones van aparte (`supabase db pu
 VPS_TARGET=deploy@72.61.4.66 make deploy      # o un alias de ~/.ssh/config; solo sube lo commiteado (HEAD)
 ```
 
+### Recordatorios de cobro (cron en el VPS)
+Los correos de recordatorio de cobro (`/api/cron/loan-reminders`) los dispara un cron **del servidor**, no
+`apps/web/vercel.json`: el crontab del usuario `deploy` llama una vez al día al endpoint con el `CRON_SECRET`.
+
+- **Qué envía:** aviso 3 y 2 días antes del vencimiento y, desde el vencimiento, cada 5 días; solo para préstamos con
+  recordatorios activados y correo guardado (reglas en `apps/web/src/lib/reminders/eligibility.ts`). El dueño del
+  préstamo va en copia oculta. Un envío fallido cuenta como disparo: no se reintenta hasta la siguiente ventana.
+- **Correo:** Resend. `RESEND_API_KEY` y `EMAIL_FROM` van en el `.env.production` del servidor, y el remitente tiene
+  que ser de un dominio **verificado** en Resend. Son variables de ejecución: tras cambiarlas basta
+  `docker compose -f src/vps/docker-compose.shared.yml up -d --force-recreate --no-build web` (sin recompilar).
+- **Script:** `vps/scripts/call-cron.sh <ruta>` lee el `CRON_SECRET` del `.env.production`, llama a
+  `http://127.0.0.1:3005<ruta>` pasando el secreto por stdin (no queda en la lista de procesos) e imprime una línea con
+  fecha, ruta, código HTTP y resultado. No viaja con el deploy: vive en `/home/deploy/finanzas-personales/cron/`, fuera
+  de `src/` (que cada deploy reemplaza).
+- **Comprobar:** `tail /home/deploy/cron-finanzas-loan-reminders.log` debe mostrar
+  `HTTP 200 {"evaluated":N,"sent":N,"failed":N,"skipped":N}`. Sin el secreto el endpoint responde 401.
+- **Otros endpoints:** `/api/cron/cleanup-orphaned-files` (08:00 UTC en `vercel.json`) no está programado; para
+  activarlo, una línea más en el crontab con su ruta y hora.
+
+Instalar o actualizar el script (desde este repo; `git show` garantiza finales de línea LF):
+```bash
+git show HEAD:vps/scripts/call-cron.sh | ssh <alias-o-deploy@host> 'D=/home/deploy/finanzas-personales/cron; mkdir -p $D && chown deploy:deploy $D && cat > $D/call-cron.sh && chown deploy:deploy $D/call-cron.sh && chmod 750 $D/call-cron.sh'
+```
+
+Entrada del crontab del usuario `deploy` (`crontab -e`, sin tocar las demás líneas). 14:00 UTC = 8:00 a. m. en El Salvador:
+```cron
+0 14 * * * /home/deploy/finanzas-personales/cron/call-cron.sh /api/cron/loan-reminders >> /home/deploy/cron-finanzas-loan-reminders.log 2>&1
+```
+
 ---
 
 ## App instalable (PWA) en celular y tablet
