@@ -4,6 +4,9 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { incomeCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveCatalogItem } from '@/lib/catalogs/queries';
+
+const INCOME_TYPE_ERROR = 'El tipo de ingreso elegido no existe o está oculto. Elige otro de la lista.';
 
 export async function createIncomeAction(formData: FormData) {
   const isCollected = formData.get('is_collected') === 'on';
@@ -24,8 +27,17 @@ export async function createIncomeAction(formData: FormData) {
     }
   }
 
+  const supabase = await createSupabaseServerClient();
+
+  // El tipo sale del catálogo del usuario; `type` (valor interno para los reportes) se deduce de su comportamiento.
+  const typeId = formData.get('income_type_id');
+  const incomeType =
+    typeof typeId === 'string' && typeId ? await resolveCatalogItem(supabase, 'income_type', typeId) : null;
+  if (!incomeType) redirect('/app/ingresos/nueva?error=' + encodeURIComponent(INCOME_TYPE_ERROR));
+
   const raw = {
-    type: formData.get('type'),
+    type: incomeType.behavior,
+    income_type_id: incomeType.id,
     source_name: formData.get('source_name'),
     gross_amount: Number(formData.get('gross_amount')),
     net_amount: Number(formData.get('net_amount')),
@@ -49,7 +61,6 @@ export async function createIncomeAction(formData: FormData) {
     redirect('/app/ingresos/nueva?error=' + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -64,6 +75,7 @@ export async function createIncomeAction(formData: FormData) {
       user_id: user.id,
       account_id: parsed.data.account_id,
       type: parsed.data.type,
+      income_type_id: parsed.data.income_type_id,
       source_name: parsed.data.source_name,
       gross_amount: parsed.data.gross_amount,
       net_amount: parsed.data.net_amount,
@@ -131,8 +143,27 @@ export async function editIncomeAction(formData: FormData) {
   const isCollected = formData.get('is_collected') === 'on';
   const deductionsTotal = Number(formData.get('deductions_total') || 0);
 
+  const supabase = await createSupabaseServerClient();
+
+  const { data: existing } = await supabase
+    .from('income_entries')
+    .select('transaction_id, income_type_id')
+    .eq('id', incomeId)
+    .single();
+
+  // Se acepta el tipo que el ingreso ya tenía aunque se haya ocultado después.
+  const typeId = formData.get('income_type_id');
+  const incomeType =
+    typeof typeId === 'string' && typeId
+      ? await resolveCatalogItem(supabase, 'income_type', typeId, existing?.income_type_id)
+      : null;
+  if (!incomeType) {
+    redirect(`/app/ingresos/${incomeId}/editar?error=` + encodeURIComponent(INCOME_TYPE_ERROR));
+  }
+
   const raw = {
-    type: formData.get('type'),
+    type: incomeType.behavior,
+    income_type_id: incomeType.id,
     source_name: formData.get('source_name'),
     gross_amount: Number(formData.get('gross_amount')),
     net_amount: Number(formData.get('net_amount')),
@@ -155,7 +186,6 @@ export async function editIncomeAction(formData: FormData) {
     redirect(`/app/ingresos/${incomeId}/editar?error=` + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -164,17 +194,12 @@ export async function editIncomeAction(formData: FormData) {
     redirect('/login');
   }
 
-  const { data: existing } = await supabase
-    .from('income_entries')
-    .select('transaction_id')
-    .eq('id', incomeId)
-    .single();
-
   const { error: incomeError } = await supabase
     .from('income_entries')
     .update({
       account_id: parsed.data.account_id,
       type: parsed.data.type,
+      income_type_id: parsed.data.income_type_id,
       source_name: parsed.data.source_name,
       gross_amount: parsed.data.gross_amount,
       net_amount: parsed.data.net_amount,

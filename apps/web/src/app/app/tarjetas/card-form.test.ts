@@ -7,6 +7,8 @@ vi.mock('@/lib/credit-cards/actions', () => ({
   createCreditCardAction: vi.fn(),
   editCreditCardAction: vi.fn(),
 }));
+// El selector de banco importa el alta rápida (también base de datos).
+vi.mock('@/lib/catalogs/actions', () => ({ createCatalogItemQuickAction: vi.fn() }));
 
 const { CardForm } = await import('./card-form');
 
@@ -14,10 +16,17 @@ type Props = Parameters<typeof CardForm>[0];
 
 const html = (props: Props) => renderToStaticMarkup(createElement(CardForm, props));
 
+const BANCO_A = '33333333-3333-4333-8333-333333333333';
+const BANCO_B = '44444444-4444-4444-8444-444444444444';
+const banks = [
+  { id: BANCO_A, label: 'Banco Ejemplo', behavior: null, archived: false },
+  { id: BANCO_B, label: 'Cooperativa Ejemplo', behavior: null, archived: false },
+];
+
 const credito: NonNullable<Props['initial']> = {
   id: '11111111-1111-4111-8111-111111111111',
   card_type: 'credit',
-  bank_name: 'Banco Ejemplo',
+  bank_id: BANCO_A,
   card_name: 'Visa Oro',
   card_brand: 'Visa',
   card_number_mask: '1234',
@@ -46,6 +55,7 @@ const debito: NonNullable<Props['initial']> = {
 
 describe('CardForm — alta', () => {
   const salida = html({
+    banks,
     currencies: ['USD'],
     debitAccounts: [{ id: 'a', name: 'Cuenta nómina', currency: 'USD' }],
   });
@@ -70,10 +80,18 @@ describe('CardForm — alta', () => {
   it('crédito no muestra la cuenta de débito', () => {
     expect(salida).not.toContain('name="debit_account_id"');
   });
+
+  it('el banco se elige del catálogo del usuario y se puede agregar uno desde el formulario', () => {
+    expect(salida).toContain('name="bank_id"');
+    expect(salida).not.toContain('name="bank_name"');
+    expect(salida).toContain(`value="${BANCO_A}"`);
+    expect(salida).toContain('Cooperativa Ejemplo');
+    expect(salida).toContain('Agregar banco');
+  });
 });
 
 describe('CardForm — edición de crédito', () => {
-  const salida = html({ currencies: [], debitAccounts: [], initial: credito });
+  const salida = html({ banks, currencies: [], debitAccounts: [], initial: credito });
 
   it('muestra el tipo fijo, la deuda inicial y los datos de crédito con sus valores', () => {
     expect(salida).toContain('Tipo:');
@@ -87,7 +105,7 @@ describe('CardForm — edición de crédito', () => {
 });
 
 describe('CardForm — edición de débito', () => {
-  const salida = html({ currencies: [], debitAccounts: [], initial: debito });
+  const salida = html({ banks, currencies: [], debitAccounts: [], initial: debito });
 
   it('muestra la cuenta asociada y nada de límite, cortes ni saldo', () => {
     expect(salida).toContain('Cuenta asociada');
@@ -101,13 +119,16 @@ describe('CardForm — edición de débito', () => {
   });
 });
 
-describe('CardForm — banco que ya no está en la lista', () => {
-  it('se conserva como opción al editar para no perderlo', () => {
+describe('CardForm — banco oculto', () => {
+  it('se conserva como opción al editar, marcado como oculto, para no perderlo', () => {
+    const oculto = { id: BANCO_B, label: 'Cooperativa Ejemplo', behavior: null, archived: true };
     const salida = html({
+      banks: [banks[0]!, oculto],
       currencies: [],
       debitAccounts: [],
-      initial: { ...credito, bank_name: 'Banco de Otro País' },
+      initial: { ...credito, bank_id: BANCO_B },
     });
-    expect(salida).toContain('Banco de Otro País');
+    expect(salida).toContain('Cooperativa Ejemplo (oculto)');
+    expect(salida).toMatch(new RegExp(`<option value="${BANCO_B}" selected`));
   });
 });

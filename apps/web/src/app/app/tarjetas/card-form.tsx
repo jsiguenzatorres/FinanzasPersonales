@@ -12,21 +12,11 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { CreditCard as CreditCardIcon } from 'lucide-react';
-import { CARD_TYPE_LABELS, type CardType } from '@flowfinance/shared/schemas';
+import { CARD_TYPE_LABELS, type CardType, type CatalogOption } from '@flowfinance/shared/schemas';
+import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
 import { SegmentedToggle } from '@/components/segmented-toggle';
 import { createCreditCardAction, editCreditCardAction } from '@/lib/credit-cards/actions';
-
-const SV_BANKS = [
-  'BAC Credomatic',
-  'Banco Agrícola',
-  'Banco Cuscatlán',
-  'Davivienda',
-  'Banco Promerica',
-  'Banco Hipotecario',
-  'Banco Azul',
-  'Otro',
-];
 
 const CARD_BRANDS = ['Visa', 'MasterCard', 'American Express', 'Discover'];
 
@@ -43,7 +33,8 @@ export interface DebitAccountOption {
 export interface CardFormInitial {
   id: string;
   card_type: CardType;
-  bank_name: string;
+  /** Banco del catálogo del usuario (null si la tarjeta es anterior a los catálogos y no se pudo enlazar). */
+  bank_id: string | null;
   card_name: string;
   card_brand: string | null;
   card_number_mask: string | null;
@@ -60,10 +51,13 @@ export interface CardFormInitial {
 }
 
 export function CardForm({
+  banks,
   currencies,
   debitAccounts,
   initial,
 }: {
+  /** Bancos del usuario (catálogo editable). Al editar incluye el de la tarjeta aunque esté oculto. */
+  banks: CatalogOption[];
   /** Monedas disponibles (solo se usan al crear una tarjeta de crédito). */
   currencies: string[];
   /** Cuentas que se pueden asociar a una tarjeta de débito (solo al crear). */
@@ -73,10 +67,6 @@ export function CardForm({
   const isEditing = !!initial;
   const [cardType, setCardType] = useState<CardType>(initial?.card_type ?? 'credit');
   const isDebit = cardType === 'debit';
-
-  // Si el banco guardado ya no está en la lista, se conserva como opción para no perderlo al editar.
-  const banks =
-    initial && !SV_BANKS.includes(initial.bank_name) ? [initial.bank_name, ...SV_BANKS] : SV_BANKS;
 
   return (
     <div className="mx-auto max-w-md">
@@ -125,22 +115,14 @@ export function CardForm({
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="bank_name">Banco</Label>
-              <select
-                id="bank_name"
-                name="bank_name"
-                required
-                defaultValue={initial?.bank_name}
-                className={SELECT_CLASS}
-              >
-                {banks.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CatalogSelect
+              kind="bank"
+              name="bank_id"
+              label="Banco"
+              options={banks}
+              defaultValue={initial?.bank_id}
+              required
+            />
 
             <div className="space-y-1.5">
               <Label htmlFor="card_name">Nombre de la tarjeta</Label>

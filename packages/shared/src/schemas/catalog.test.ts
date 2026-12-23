@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CATALOG_LABEL_MAX_LENGTH,
+  INCOME_BEHAVIOR_LABELS,
+  catalogItemCreateSchema,
+  catalogItemRenameSchema,
+} from './catalog';
+import { incomeTypeSchema } from './income';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+
+describe('catalogItemCreateSchema', () => {
+  it('un banco solo lleva nombre, sin espacios de los bordes', () => {
+    const r = catalogItemCreateSchema.safeParse({ kind: 'bank', label: '  Cooperativa Ejemplo ' });
+    expect(r.success && r.data).toEqual({ kind: 'bank', label: 'Cooperativa Ejemplo' });
+  });
+
+  it('un tipo de ingreso necesita decir en qué valor interno se apoya', () => {
+    expect(
+      catalogItemCreateSchema.safeParse({ kind: 'income_type', label: 'Comisiones' }).success,
+    ).toBe(false);
+    expect(
+      catalogItemCreateSchema.safeParse({
+        kind: 'income_type',
+        label: 'Comisiones',
+        behavior: 'inventado',
+      }).success,
+    ).toBe(false);
+    const ok = catalogItemCreateSchema.safeParse({
+      kind: 'income_type',
+      label: 'Comisiones',
+      behavior: 'business',
+    });
+    expect(ok.success && ok.data).toEqual({
+      kind: 'income_type',
+      label: 'Comisiones',
+      behavior: 'business',
+    });
+  });
+
+  it('rechaza un nombre vacío o de más de 60 caracteres, como la base de datos', () => {
+    expect(catalogItemCreateSchema.safeParse({ kind: 'bank', label: '   ' }).success).toBe(false);
+    expect(
+      catalogItemCreateSchema.safeParse({
+        kind: 'bank',
+        label: 'x'.repeat(CATALOG_LABEL_MAX_LENGTH),
+      }).success,
+    ).toBe(true);
+    expect(
+      catalogItemCreateSchema.safeParse({
+        kind: 'bank',
+        label: 'x'.repeat(CATALOG_LABEL_MAX_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('por ahora no admite otros catálogos', () => {
+    expect(catalogItemCreateSchema.safeParse({ kind: 'relationship', label: 'Tío' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('catalogItemRenameSchema', () => {
+  it('pide el id y el nombre nuevo', () => {
+    expect(catalogItemRenameSchema.safeParse({ id: ID, label: ' Nuevo ' })).toMatchObject({
+      success: true,
+      data: { id: ID, label: 'Nuevo' },
+    });
+    expect(catalogItemRenameSchema.safeParse({ id: 'no-es-uuid', label: 'Nuevo' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('INCOME_BEHAVIOR_LABELS', () => {
+  it('tiene un nombre para cada uno de los 8 valores internos, y solo para ellos', () => {
+    expect(Object.keys(INCOME_BEHAVIOR_LABELS).sort()).toEqual(
+      [...incomeTypeSchema.options].sort(),
+    );
+  });
+});

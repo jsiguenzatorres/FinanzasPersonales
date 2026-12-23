@@ -4,13 +4,16 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { creditCardCreateSchema, creditCardUpdateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveCatalogItem } from '@/lib/catalogs/queries';
+
+const BANK_ERROR = 'El banco elegido no existe o está oculto. Elige otro de la lista.';
 
 export async function createCreditCardAction(formData: FormData) {
   const cardType = formData.get('card_type') === 'debit' ? 'debit' : 'credit';
 
   const base = {
     card_type: cardType,
-    bank_name: formData.get('bank_name'),
+    bank_id: formData.get('bank_id'),
     card_name: formData.get('card_name'),
     card_brand: formData.get('card_brand') || undefined,
     card_number_mask: formData.get('card_number_mask') || undefined,
@@ -47,9 +50,14 @@ export async function createCreditCardAction(formData: FormData) {
   }
 
   const card = parsed.data;
+  // El banco sale del catálogo del usuario; el texto del nombre se guarda también porque lo leen otras pantallas.
+  const bank = await resolveCatalogItem(supabase, 'bank', card.bank_id);
+  if (!bank) redirect('/app/tarjetas/nueva?error=' + encodeURIComponent(BANK_ERROR));
+
   const identity = {
     user_id: user.id,
-    bank_name: card.bank_name,
+    bank_id: bank.id,
+    bank_name: bank.label,
     card_name: card.card_name,
     card_brand: card.card_brand ?? null,
     card_number_mask: card.card_number_mask ?? null,
@@ -114,7 +122,7 @@ export async function editCreditCardAction(formData: FormData) {
   // El tipo lo manda la base, no el formulario: no se puede cambiar editando.
   const { data: existing } = await supabase
     .from('credit_cards')
-    .select('card_type')
+    .select('card_type, bank_id')
     .eq('id', cardId)
     .maybeSingle();
 
@@ -124,7 +132,7 @@ export async function editCreditCardAction(formData: FormData) {
 
   const base = {
     card_type: existing.card_type,
-    bank_name: formData.get('bank_name'),
+    bank_id: formData.get('bank_id'),
     card_name: formData.get('card_name'),
     card_brand: formData.get('card_brand') || undefined,
     card_number_mask: formData.get('card_number_mask') || undefined,
@@ -151,8 +159,13 @@ export async function editCreditCardAction(formData: FormData) {
   }
 
   const card = parsed.data;
+  // Se acepta el banco que la tarjeta ya tenía aunque se haya ocultado después.
+  const bank = await resolveCatalogItem(supabase, 'bank', card.bank_id, existing.bank_id);
+  if (!bank) redirect(`/app/tarjetas/${cardId}/editar?error=` + encodeURIComponent(BANK_ERROR));
+
   const identity = {
-    bank_name: card.bank_name,
+    bank_id: bank.id,
+    bank_name: bank.label,
     card_name: card.card_name,
     card_brand: card.card_brand ?? null,
     card_number_mask: card.card_number_mask ?? null,

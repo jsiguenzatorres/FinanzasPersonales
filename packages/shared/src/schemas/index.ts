@@ -5,6 +5,7 @@ export * from './account';
 export * from './category';
 export * from './expense';
 export * from './credit-card';
+export * from './catalog';
 export * from './net-worth';
 export * from './budget';
 export * from './family-loan';

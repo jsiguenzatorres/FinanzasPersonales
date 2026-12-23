@@ -15,7 +15,8 @@ export const CARD_TYPE_LABELS: Record<CardType, string> = {
   debit: 'Débito',
 };
 
-const bankName = z.string().min(1, 'Selecciona un banco').max(100);
+// El banco se elige del catálogo del usuario; el nombre en texto lo completa la acción desde el elemento elegido.
+const bankId = z.string().uuid('Selecciona un banco');
 const cardName = z.string().min(1, 'Ingresa un nombre').max(100);
 const cardBrand = z.string().max(50).optional();
 const cardMask = z
@@ -50,7 +51,7 @@ const creditOnly = {
 export const creditCardCreateSchema = z.discriminatedUnion('card_type', [
   z.object({
     card_type: z.literal('credit'),
-    bank_name: bankName,
+    bank_id: bankId,
     card_name: cardName,
     card_brand: cardBrand,
     card_number_mask: cardMask,
@@ -59,7 +60,7 @@ export const creditCardCreateSchema = z.discriminatedUnion('card_type', [
   }),
   z.object({
     card_type: z.literal('debit'),
-    bank_name: bankName,
+    bank_id: bankId,
     card_name: cardName,
     card_brand: cardBrand,
     card_number_mask: cardMask,
@@ -77,7 +78,7 @@ export type CreditCardCreateInput = z.infer<typeof creditCardCreateSchema>;
 export const creditCardUpdateSchema = z.discriminatedUnion('card_type', [
   z.object({
     card_type: z.literal('credit'),
-    bank_name: bankName,
+    bank_id: bankId,
     card_name: cardName,
     card_brand: cardBrand,
     card_number_mask: cardMask,
@@ -85,7 +86,7 @@ export const creditCardUpdateSchema = z.discriminatedUnion('card_type', [
   }),
   z.object({
     card_type: z.literal('debit'),
-    bank_name: bankName,
+    bank_id: bankId,
     card_name: cardName,
     card_brand: cardBrand,
     card_number_mask: cardMask,

@@ -30,7 +30,8 @@ export const accountCodeSchema = z
 export const accountCreateSchema = z.object({
   name: z.string().min(1, 'Ingresa un nombre').max(100),
   type: accountTypeSchema,
-  bank_name: z.string().max(100).optional(),
+  // Banco del catálogo del usuario (opcional); el nombre en texto lo completa la acción.
+  bank_id: z.string().uuid().optional(),
   account_code: accountCodeSchema,
   currency: currencyCodeSchema,
   initial_balance: moneyAmountSchema,
@@ -43,7 +44,8 @@ export type AccountCreateInput = z.infer<typeof accountCreateSchema>;
 export const accountUpdateSchema = z.object({
   name: z.string().min(1, 'Ingresa un nombre').max(100),
   type: accountTypeSchema,
-  bank_name: z.string().max(100).optional(),
+  // Banco del catálogo del usuario (opcional); el nombre en texto lo completa la acción.
+  bank_id: z.string().uuid().optional(),
   account_code: accountCodeSchema,
 });
 

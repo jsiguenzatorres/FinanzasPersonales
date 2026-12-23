@@ -3,6 +3,7 @@ import { Button, Card, CardContent } from '@flowfinance/ui';
 import { TrendingUp, Trash2, Clock } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteIncomeAction } from '@/lib/income/actions';
+import { listCatalogRows } from '@/lib/catalogs/queries';
 
 const INCOME_TYPE_LABELS: Record<string, string> = {
   salary: 'Laboral',
@@ -17,11 +18,16 @@ const INCOME_TYPE_LABELS: Record<string, string> = {
 
 export default async function IncomePage() {
   const supabase = await createSupabaseServerClient();
-  const { data: incomes } = await supabase
-    .from('income_entries')
-    .select('*')
-    .is('deleted_at', null)
-    .order('income_date', { ascending: false });
+  const [{ data: incomes }, typeRows] = await Promise.all([
+    supabase
+      .from('income_entries')
+      .select('*')
+      .is('deleted_at', null)
+      .order('income_date', { ascending: false }),
+    listCatalogRows(supabase, 'income_type'),
+  ]);
+  // Nombre que el usuario le puso al tipo; si el ingreso no tiene tipo del catálogo, el nombre del valor interno.
+  const typeLabel = new Map(typeRows.map((t) => [t.id, t.label]));
 
   return (
     <div className="space-y-6">
@@ -61,7 +67,10 @@ export default async function IncomePage() {
                 <Link href={`/app/ingresos/${income.id}`} className="min-w-0 flex-1">
                   <p className="truncate font-medium hover:underline">{income.source_name}</p>
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    {INCOME_TYPE_LABELS[income.type] ?? income.type} · {income.income_date}
+                    {(income.income_type_id ? typeLabel.get(income.income_type_id) : undefined) ??
+                      INCOME_TYPE_LABELS[income.type] ??
+                      income.type}{' '}
+                    · {income.income_date}
                     {!income.is_collected && (
                       <span className="flex items-center gap-1 rounded-full bg-ff-yellow/10 px-2 py-0.5 text-ff-yellow">
                         <Clock className="h-3 w-3" aria-hidden="true" />

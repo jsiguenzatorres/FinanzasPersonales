@@ -1,0 +1,76 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { CatalogOption } from '@flowfinance/shared/schemas';
+
+// El selector importa el alta rápida (base de datos): aquí solo se comprueba lo que dibuja.
+vi.mock('@/lib/catalogs/actions', () => ({ createCatalogItemQuickAction: vi.fn() }));
+
+const { CatalogSelect } = await import('./catalog-select');
+
+type Props = Parameters<typeof CatalogSelect>[0];
+const html = (props: Props) => renderToStaticMarkup(createElement(CatalogSelect, props));
+
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
+const options: CatalogOption[] = [
+  { id: A, label: 'Banco Ejemplo', behavior: null, archived: false },
+  { id: B, label: 'Cooperativa Ejemplo', behavior: null, archived: false },
+];
+
+describe('CatalogSelect', () => {
+  it('envía el id del elemento elegido con el nombre de campo pedido', () => {
+    const salida = html({ kind: 'bank', name: 'bank_id', label: 'Banco', options });
+    expect(salida).toContain('name="bank_id"');
+    expect(salida).toContain(`<option value="${A}"`);
+    expect(salida).toContain('Cooperativa Ejemplo');
+  });
+
+  it('deja elegido el valor por defecto', () => {
+    const salida = html({
+      kind: 'bank',
+      name: 'bank_id',
+      label: 'Banco',
+      options,
+      defaultValue: B,
+    });
+    expect(salida).toMatch(new RegExp(`<option value="${B}" selected`));
+  });
+
+  it('con «ninguno» ofrece la opción vacía primero y empieza en ella', () => {
+    const salida = html({
+      kind: 'bank',
+      name: 'bank_id',
+      label: 'Banco (opcional)',
+      options,
+      emptyLabel: 'Sin banco',
+    });
+    expect(salida).toContain('<option value="" selected="">Sin banco</option>');
+  });
+
+  it('marca como oculto un elemento archivado que el registro todavía tiene', () => {
+    const oculto = [{ ...options[0]!, archived: true }];
+    expect(
+      html({ kind: 'bank', name: 'bank_id', label: 'Banco', options: oculto, defaultValue: A }),
+    ).toContain('Banco Ejemplo (oculto)');
+  });
+
+  it('ofrece agregar uno nuevo sin salir del formulario, con el nombre del catálogo', () => {
+    expect(html({ kind: 'bank', name: 'bank_id', label: 'Banco', options })).toContain(
+      'Agregar banco',
+    );
+    expect(html({ kind: 'income_type', name: 'income_type_id', label: 'Tipo', options })).toContain(
+      'Agregar tipo de ingreso',
+    );
+  });
+
+  it('sin opciones avisa y lleva a Configuración', () => {
+    const salida = html({ kind: 'bank', name: 'bank_id', label: 'Banco', options: [] });
+    expect(salida).toContain('No tienes bancos disponibles');
+    expect(salida).toContain('href="/app/configuracion/bancos"');
+  });
+
+  it('el alta rápida no mete otro <form> dentro del formulario de la pantalla', () => {
+    expect(html({ kind: 'bank', name: 'bank_id', label: 'Banco', options })).not.toContain('<form');
+  });
+});

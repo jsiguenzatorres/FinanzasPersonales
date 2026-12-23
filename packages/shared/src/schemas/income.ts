@@ -50,6 +50,8 @@ export const incomeRecurrenceSchema = z.object({
 export const incomeCreateSchema = z
   .object({
     type: incomeTypeSchema,
+    /** Tipo elegido del catálogo del usuario; `type` es el valor interno en que se apoya. */
+    income_type_id: uuidSchema,
     source_name: z.string().min(1).max(200),
     gross_amount: moneyAmountSchema,
     net_amount: moneyAmountSchema,
