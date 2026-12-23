@@ -218,7 +218,7 @@ Ya definida en `supabase/migrations/20260630120600_accounts.sql`. Campos clave:
 | `type` | `account_type` enum | 8 tipos |
 | `status` | `account_status` enum | `active` / `closed` / `archived` |
 | `bank_name` | text | Banco / billetera (preset autocomplete) |
-| `account_number_mask` | text | Últimos 4 dígitos opcionales |
+| `account_number_mask` | text | Código de la cuenta en el banco (opcional). Nombre heredado: ya no se limita a 4 dígitos; la lista muestra solo los últimos 4 (`•••• 0000`) |
 | `currency` | char(3) | ISO 4217 (USD default, soporta BTC) |
 | `balance` | numeric(15,2) | Saldo actual — derivado de transacciones |
 | `initial_balance` | numeric(15,2) | Saldo inicial al crear cuenta |
@@ -408,7 +408,7 @@ Body:
   name: string,                                // "BAC corriente"
   type: 'checking' | 'savings' | 'cash' | ...,
   bank_name?: string,
-  account_number_mask?: string,                // últimos 4 dígitos
+  account_code?: string,                       // código de la cuenta en el banco (se guarda en account_number_mask)
   currency: string,                            // ISO 4217
   initial_balance: number,
   interest_rate?: number,                      // anual decimal, ej 0.045
@@ -572,7 +572,7 @@ create policy "accounts_owner" on public.accounts
 | `interest_rate` | 0 ≤ rate ≤ 100 (porcentaje anual) |
 | `credit_limit` | requerido si `type = 'virtual'` con tope, opcional sino |
 | `bank_name` | max 100 chars |
-| `account_number_mask` | regex `^[0-9]{0,4}$` (solo últimos 4) |
+| `account_code` (columna `account_number_mask`) | opcional; recortado; letras, números, espacios, puntos y guiones, máx. 34 (`accountCodeSchema`). Antes: solo los últimos 4 dígitos |
 | `parent_account_id` | si presente, debe ser cuenta del mismo user y misma moneda |
 | `virtual_buckets` | JSONB array, schema validado en Zod, `SUM(current) <= balance` |
 | `is_included_in_net_worth` | boolean (default true) |

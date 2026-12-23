@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { archiveAccountAction, deleteAccountAction } from '@/lib/accounts/actions';
+import { maskAccountCode } from '@/lib/accounts/account-code';
 import { AnimatedNumber } from '@/components/animated-number';
 
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
@@ -75,6 +76,7 @@ export default async function AccountsPage() {
             const meta = ACCOUNT_TYPE_META[account.type] ?? ACCOUNT_TYPE_META.checking!;
             const Icon = meta.icon;
             const isNegative = account.balance < 0;
+            const codigo = maskAccountCode(account.account_number_mask);
             return (
               <Card
                 key={account.id}
@@ -96,6 +98,7 @@ export default async function AccountsPage() {
                       <p className="truncate text-xs text-muted-foreground">
                         {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
                         {account.bank_name ? ` · ${account.bank_name}` : ''}
+                        {codigo ? ` · ${codigo}` : ''}
                       </p>
                     </div>
                   </div>

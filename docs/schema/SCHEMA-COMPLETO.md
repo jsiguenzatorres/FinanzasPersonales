@@ -697,7 +697,7 @@ create table public.accounts (
   type                account_type not null,
   status              account_status not null default 'active',
   bank_name           text,
-  account_number_mask text,                              -- últimos 4 dígitos
+  account_number_mask text,                              -- código de la cuenta en el banco (opcional; la lista muestra solo los últimos 4)
   currency            char(3) not null default 'USD' references public.currencies(code),
   balance             numeric(15,2) not null default 0,
   initial_balance     numeric(15,2) not null default 0,

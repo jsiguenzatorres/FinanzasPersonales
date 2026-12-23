@@ -9,6 +9,7 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { Wallet } from 'lucide-react';
+import { ACCOUNT_CODE_MAX_LENGTH } from '@flowfinance/shared/schemas';
 import { editAccountAction } from '@/lib/accounts/actions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { SubmitButton } from '@/components/submit-button';
@@ -30,7 +31,7 @@ export default async function EditAccountPage({
   const supabase = await createSupabaseServerClient();
   const { data: account } = await supabase
     .from('accounts')
-    .select('id, name, type, bank_name, currency, balance')
+    .select('id, name, type, bank_name, account_number_mask, currency, balance')
     .eq('id', id)
     .single();
 
@@ -75,6 +76,20 @@ export default async function EditAccountPage({
             <div className="space-y-1.5">
               <Label htmlFor="bank_name">Banco (opcional)</Label>
               <Input id="bank_name" name="bank_name" defaultValue={account.bank_name ?? ''} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="account_code">Código de cuenta (opcional)</Label>
+              <Input
+                id="account_code"
+                name="account_code"
+                maxLength={ACCOUNT_CODE_MAX_LENGTH}
+                autoComplete="off"
+                placeholder="000-000-000000-0"
+                defaultValue={account.account_number_mask ?? ''}
+              />
+              <p className="text-xs text-muted-foreground">
+                El número con el que el banco identifica la cuenta. En la lista solo se ven los últimos 4.
+              </p>
             </div>
             <SubmitButton className="w-full">Guardar cambios</SubmitButton>
           </form>
