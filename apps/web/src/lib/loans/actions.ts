@@ -11,6 +11,12 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
 import { resolveContact } from '@/lib/contacts/queries';
 import { resolveDebt } from '@/lib/debts/queries';
+import {
+  cancelPlansOfTransaction,
+  createInstallmentPlan,
+  readInstallmentForm,
+  undoPurchase,
+} from '@/lib/installments/create';
 
 const CARD_DELIVERY_METHODS = ['credit_purchase', 'credit_cash_advance'];
 
@@ -78,6 +84,20 @@ export async function createFamilyLoanAction(formData: FormData) {
     redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(message));
   }
 
+  // Cuotas sin intereses: solo una compra nueva con tarjeta de crédito («compra con tarjeta para el familiar»).
+  // El préstamo sigue siendo por el total; el plan solo describe cómo cobra el banco.
+  const installments = readInstallmentForm(formData, parsed.data.delivery_date);
+  if (!installments.ok) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(installments.error));
+  if (
+    installments.plan &&
+    (parsed.data.existing_transaction_id || parsed.data.delivery_method !== 'credit_purchase')
+  ) {
+    redirect(
+      '/app/prestamos/nuevo?error=' +
+        encodeURIComponent('Las cuotas sin intereses solo aplican a una compra nueva con tarjeta de crédito.'),
+    );
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -86,6 +106,9 @@ export async function createFamilyLoanAction(formData: FormData) {
 
   let transactionId: string;
   let linkedAmount: number | null = null;
+  // Movimiento creado por esta acción (flujo A): si algo falla después, se deshace para no dejar un cargo huérfano.
+  let createdPurchaseId: string | null = null;
+  let createdPlan = false;
 
   if (parsed.data.existing_transaction_id) {
     // Flujo B: vínculo retroactivo a un gasto ya registrado.
@@ -139,6 +162,23 @@ export async function createFamilyLoanAction(formData: FormData) {
     }
 
     transactionId = tx!.id;
+    createdPurchaseId = tx!.id;
+
+    if (installments.plan && parsed.data.origin_card_id) {
+      const created = await createInstallmentPlan(supabase, {
+        userId: user.id,
+        cardId: parsed.data.origin_card_id,
+        transactionId: tx!.id,
+        description: `Préstamo familiar — ${parsed.data.person_name}`,
+        total: parsed.data.original_amount,
+        plan: installments.plan,
+      });
+      if (!created.ok) {
+        await undoPurchase(supabase, tx!.id);
+        redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(created.error));
+      }
+      createdPlan = true;
+    }
   }
 
   const { error: loanError } = await supabase.from('family_loans').insert({
@@ -166,6 +206,10 @@ export async function createFamilyLoanAction(formData: FormData) {
   });
 
   if (loanError) {
+    if (createdPurchaseId) {
+      if (createdPlan) await cancelPlansOfTransaction(supabase, createdPurchaseId);
+      await undoPurchase(supabase, createdPurchaseId);
+    }
     redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(loanError.message));
   }
 
@@ -173,6 +217,7 @@ export async function createFamilyLoanAction(formData: FormData) {
   revalidatePath('/app/gastos');
   revalidatePath('/app/cuentas');
   revalidatePath('/app/tarjetas');
+  revalidatePath('/app/calendario');
   revalidatePath('/app/presupuesto');
   revalidatePath('/app');
   redirect('/app/prestamos');

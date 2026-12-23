@@ -15,6 +15,7 @@ import { Receipt } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
 import { SegmentedToggle } from '@/components/segmented-toggle';
 import { SpaceSelect } from '@/components/space-select';
+import { InstallmentFields } from '@/components/installment-fields';
 import { createExpenseAction, editExpenseAction } from '@/lib/expenses/actions';
 import { classifyExpenseCategory } from '@/lib/expenses/classify';
 import { scanReceiptAction } from '@/lib/expenses/ocr';
@@ -40,6 +41,16 @@ interface CardOption {
   id: string;
   label: string;
   currency: string;
+  /** Solo la tarjeta de crédito paga en cuotas. */
+  cardType: 'credit' | 'debit';
+  /** Día de corte (tarjeta de crédito); sirve para proponer el primer corte de las cuotas. */
+  cutDay: number | null;
+}
+
+/** Cuotas de una compra ya registrada: bloquean el monto, la moneda y la tarjeta. */
+export interface ExpenseInstallmentPlan {
+  count: number;
+  amount: string;
 }
 
 interface CurrencyOption {
@@ -69,6 +80,7 @@ export function ExpenseForm({
   currencies,
   spaces,
   initialValues,
+  installmentPlan,
 }: {
   categories: CategoryOption[];
   /** Grupos que se ofrecen al agregar una categoría desde este formulario. */
@@ -78,8 +90,11 @@ export function ExpenseForm({
   currencies: CurrencyOption[];
   spaces: MySpace[];
   initialValues?: ExpenseInitialValues;
+  /** La compra que se edita se paga en cuotas sin intereses. */
+  installmentPlan?: ExpenseInstallmentPlan;
 }) {
   const isEditing = !!initialValues;
+  const locked = !!installmentPlan;
 
   const [merchantName, setMerchantName] = useState(initialValues?.merchant_name ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
@@ -95,6 +110,8 @@ export function ExpenseForm({
   const [paymentMethod, setPaymentMethod] = useState<'account' | 'card'>(
     initialValues?.payment_method ?? 'account',
   );
+  const [cardId, setCardId] = useState(initialValues?.card_id ?? cards[0]?.id ?? '');
+  const selectedCard = cards.find((c) => c.id === cardId);
   const [suggestion, setSuggestion] = useState<{ name: string; confidence: number } | null>(null);
   const [isClassifying, startClassifying] = useTransition();
 
@@ -219,6 +236,7 @@ export function ExpenseForm({
                 step="0.01"
                 min="0.01"
                 required
+                readOnly={locked}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
@@ -227,11 +245,12 @@ export function ExpenseForm({
               <Label htmlFor="currency">Moneda</Label>
               <select
                 id="currency"
-                name="currency"
+                name={locked ? undefined : 'currency'}
                 required
+                disabled={locked}
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
               >
                 {currencies.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -239,6 +258,7 @@ export function ExpenseForm({
                   </option>
                 ))}
               </select>
+              {locked && <input type="hidden" name="currency" value={currency} />}
             </div>
           </div>
 
@@ -315,7 +335,7 @@ export function ExpenseForm({
               value={paymentMethod}
               onChange={setPaymentMethod}
               options={[
-                { value: 'account', label: 'Cuenta' },
+                { value: 'account', label: 'Cuenta', disabled: locked },
                 { value: 'card', label: 'Tarjeta', disabled: cards.length === 0 },
               ]}
             />
@@ -344,10 +364,12 @@ export function ExpenseForm({
                 <Label htmlFor="card_id">Tarjeta</Label>
                 <select
                   id="card_id"
-                  name="card_id"
+                  name={locked ? undefined : 'card_id'}
                   required={paymentMethod === 'card'}
-                  defaultValue={initialValues?.card_id}
-                  className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  disabled={locked}
+                  value={cardId}
+                  onChange={(e) => setCardId(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                 >
                   {cards.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -355,6 +377,7 @@ export function ExpenseForm({
                     </option>
                   ))}
                 </select>
+                {locked && <input type="hidden" name="card_id" value={cardId} />}
               </div>
             )}
             <div className="space-y-1.5">
@@ -373,6 +396,22 @@ export function ExpenseForm({
           {paymentMethod === 'account' && accounts.length === 0 && (
             <p className="text-xs text-ff-red">
               No tienes cuentas activas. Crea una primero en Cuentas.
+            </p>
+          )}
+
+          {!isEditing && paymentMethod === 'card' && selectedCard?.cardType === 'credit' && (
+            <InstallmentFields
+              amount={amount}
+              currency={currency}
+              purchaseDate={transactionDate}
+              cutDay={selectedCard.cutDay}
+            />
+          )}
+          {installmentPlan && (
+            <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              Esta compra se paga en {installmentPlan.count} cuotas de {installmentPlan.amount} sin
+              intereses. El monto, la moneda y la tarjeta no se pueden cambiar; si te equivocaste,
+              elimínala y regístrala de nuevo.
             </p>
           )}
 

@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
+import { dueNow } from '@flowfinance/shared/utils';
 import { computePersonalExpenseTotal } from '@/lib/expenses/personal-spend';
+import { addDaysIso, fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 
 export interface DashboardAlert {
   severity: 'info' | 'warning' | 'critical';
@@ -78,11 +80,12 @@ export async function computeDashboardAlerts(
   // ─── Tarjetas de crédito ──────────────────────────────────────────────
   const { data: cards } = await supabase
     .from('credit_cards')
-    .select('bank_name, card_name, utilization_pct, payment_due_day, current_balance')
+    .select('id, bank_name, card_name, utilization_pct, payment_due_day, current_balance')
     .eq('user_id', userId)
     .eq('status', 'active')
     // Solo las de crédito tienen utilización y fecha de pago; la de débito no debe nada.
     .eq('card_type', 'credit');
+  const plansByCard = groupPlansByCard(await fetchActivePlans(supabase));
 
   for (const card of cards ?? []) {
     const utilization = card.utilization_pct ?? 0;
@@ -101,7 +104,13 @@ export async function computeDashboardAlerts(
       if (daysUntilDue < 0) {
         daysUntilDue = daysInMonth - today.getDate() + card.payment_due_day;
       }
-      if (daysUntilDue <= 3) {
+      // Con compras a cuotas sin intereses, solo cuenta lo que el banco ya habrá facturado para esa fecha de pago.
+      const owedByDueDate = dueNow(
+        card.current_balance,
+        plansByCard.get(card.id) ?? [],
+        addDaysIso(todayStr, daysUntilDue),
+      );
+      if (daysUntilDue <= 3 && owedByDueDate > 0) {
         alerts.push({
           severity: daysUntilDue <= 1 ? 'critical' : 'warning',
           title: `${card.bank_name} ${card.card_name} vence en ${daysUntilDue} día${daysUntilDue === 1 ? '' : 's'}`,

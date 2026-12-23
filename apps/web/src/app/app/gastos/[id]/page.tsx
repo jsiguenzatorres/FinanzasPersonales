@@ -5,6 +5,8 @@ import { Receipt } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { listAttachments } from '@/lib/attachments/actions';
 import { AttachmentsSection } from '@/components/attachments-section';
+import { InstallmentSummary } from '@/components/installment-summary';
+import { fetchPlanForTransaction, todayIso } from '@/lib/installments/queries';
 
 export default async function ExpenseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,7 +21,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
 
   if (!expense) notFound();
 
-  const [{ data: category }, attachments, { data: linkedLoan }] = await Promise.all([
+  const [{ data: category }, attachments, { data: linkedLoan }, plan] = await Promise.all([
     expense.category_id
       ? supabase.from('categories').select('name').eq('id', expense.category_id).single()
       : Promise.resolve({ data: null as { name: string } | null }),
@@ -29,7 +31,15 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
       .select('id, person_name, linked_amount')
       .eq('transaction_id', id)
       .maybeSingle(),
+    fetchPlanForTransaction(supabase, id),
   ]);
+  const { data: planCard } = plan
+    ? await supabase
+        .from('credit_cards')
+        .select('bank_name, card_name')
+        .eq('id', plan.card_id)
+        .maybeSingle()
+    : { data: null };
 
   const amountFmt = new Intl.NumberFormat('es-SV', {
     style: 'currency',
@@ -63,6 +73,15 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
             <p className="text-sm">{expense.description}</p>
           )}
           {expense.notes && <p className="text-sm text-muted-foreground">{expense.notes}</p>}
+
+          {plan && (
+            <InstallmentSummary
+              plan={plan}
+              cardLabel={planCard ? `${planCard.bank_name} ${planCard.card_name}` : ''}
+              currency={expense.currency}
+              today={todayIso()}
+            />
+          )}
 
           {linkedLoan ? (
             <p className="rounded-md border border-ff-yellow/30 bg-ff-yellow/10 px-3 py-2 text-xs text-ff-yellow">

@@ -9,6 +9,8 @@ import { writeOffFamilyLoanAction, deleteFamilyLoanAction } from '@/lib/loans/ac
 import { ConfettiBurst } from '@/components/confetti-burst';
 import { listCatalogRows } from '@/lib/catalogs/queries';
 import { debtOptionLabel } from '@/lib/debts/rules';
+import { InstallmentSummary } from '@/components/installment-summary';
+import { fetchPlanForTransaction, todayIso } from '@/lib/installments/queries';
 
 const DELIVERY_METHOD_LABELS: Record<string, string> = {
   cash: 'Efectivo',
@@ -40,7 +42,7 @@ export default async function FamilyLoanDetailPage({
   const { data: loan } = await supabase.from('family_loans').select('*').eq('id', id).single();
   if (!loan) notFound();
 
-  const [{ data: payments }, attachments, modeRows, { data: fundingDebt }] = await Promise.all([
+  const [{ data: payments }, attachments, modeRows, { data: fundingDebt }, plan] = await Promise.all([
     supabase
       .from('family_loan_payments')
       .select('*')
@@ -56,7 +58,16 @@ export default async function FamilyLoanDetailPage({
           .is('deleted_at', null)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    // Si el préstamo se entregó con tarjeta a cuotas sin intereses, el plan cuelga de la misma compra.
+    loan.transaction_id ? fetchPlanForTransaction(supabase, loan.transaction_id) : Promise.resolve(null),
   ]);
+  const { data: planCard } = plan
+    ? await supabase
+        .from('credit_cards')
+        .select('bank_name, card_name')
+        .eq('id', plan.card_id)
+        .maybeSingle()
+    : { data: null };
   // Nombre que el usuario le puso a la modalidad; si el préstamo no tiene una del catálogo, el del valor interno.
   const deliveryName =
     modeRows.find((m) => m.id === loan.delivery_mode_id)?.label ??
@@ -94,6 +105,14 @@ export default async function FamilyLoanDetailPage({
             <p>Estado: {STATUS_LABELS[loan.status] ?? loan.status}</p>
             {loan.category && <p>Categoría: {loan.category}</p>}
           </div>
+          {plan && (
+            <InstallmentSummary
+              plan={plan}
+              cardLabel={planCard ? `${planCard.bank_name} ${planCard.card_name}` : ''}
+              currency={loan.currency}
+              today={todayIso()}
+            />
+          )}
           {fundingDebt && (
             <p className="text-sm text-muted-foreground">
               Financiado con:{' '}

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
-import { nextOccurrenceOfDayOfMonth } from '@flowfinance/shared/utils';
+import { dueNow, nextOccurrenceOfDayOfMonth } from '@flowfinance/shared/utils';
+import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 
 export type CalendarEventType =
   | 'income'
@@ -48,6 +49,7 @@ export async function getUpcomingCalendarEvents(
     { data: activeLoanPortfolio },
     { data: familyLoans },
     { data: goals },
+    installmentPlans,
   ] = await Promise.all([
     supabase
       .from('income_entries')
@@ -105,7 +107,10 @@ export async function getUpcomingCalendarEvents(
       .is('deleted_at', null)
       .not('target_date', 'is', null)
       .lte('target_date', windowEndStr),
+    // Compras a cuotas sin intereses: el banco solo cobra las cuotas ya facturadas.
+    fetchActivePlans(supabase),
   ]);
+  const plansByCard = groupPlansByCard(installmentPlans);
 
   const events: CalendarEvent[] = [];
 
@@ -136,11 +141,14 @@ export async function getUpcomingCalendarEvents(
     if (card.payment_due_day === null) continue;
     const dueDate = nextOccurrenceOfDayOfMonth(card.payment_due_day, today);
     if (dueDate > windowEndStr || card.current_balance <= 0) continue;
+    // Lo que se paga ese día: el saldo menos las cuotas que para entonces el banco aún no habrá facturado.
+    const amountDue = dueNow(card.current_balance, plansByCard.get(card.id) ?? [], dueDate);
+    if (amountDue <= 0) continue;
     events.push({
       date: dueDate,
       type: 'card_payment',
       title: `Pago de ${card.bank_name} ${card.card_name}`,
-      amount: card.current_balance,
+      amount: amountDue,
       currency: card.currency,
       href: '/app/tarjetas',
     });

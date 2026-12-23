@@ -3,6 +3,9 @@ import { Button, Card, CardContent } from '@flowfinance/ui';
 import { CreditCard as CreditCardIcon } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { archiveCreditCardAction, deleteCreditCardAction } from '@/lib/credit-cards/actions';
+import { cancelInstallmentPlanAction } from '@/lib/installments/actions';
+import { fetchActivePlans, groupPlansByCard, todayIso } from '@/lib/installments/queries';
+import { dueNow, pendingToBill, planProgress } from '@flowfinance/shared/utils';
 import { AnimatedNumber } from '@/components/animated-number';
 import { CARD_TYPE_LABELS } from '@flowfinance/shared/schemas';
 
@@ -33,6 +36,28 @@ export default async function CreditCardsPage() {
       : { data: [] as { id: string; name: string; balance: number; currency: string }[] };
   const debitAccountById = new Map((debitAccounts ?? []).map((a) => [a.id, a]));
 
+  // Compras a cuotas sin intereses: el saldo incluye lo que el banco aún no factura.
+  const today = todayIso();
+  const creditCards = (cards ?? []).filter((c) => c.card_type !== 'debit');
+  const plans = await fetchActivePlans(
+    supabase,
+    creditCards.map((c) => c.id),
+  );
+  const plansByCard = groupPlansByCard(plans);
+  const cardById = new Map((cards ?? []).map((c) => [c.id, c]));
+  const money = (n: number, currency: string) =>
+    new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(n);
+  const longDate = (iso: string) =>
+    new Date(`${iso}T00:00:00Z`).toLocaleDateString('es-SV', {
+      timeZone: 'UTC',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  const openPlans = plans
+    .map((plan) => ({ plan, progress: planProgress(plan, today) }))
+    .filter(({ progress }) => !progress.completed);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -62,6 +87,9 @@ export default async function CreditCardsPage() {
               ? debitAccountById.get(card.debit_account_id)
               : undefined;
             const utilization = card.utilization_pct ?? 0;
+            const cardPlans = plansByCard.get(card.id) ?? [];
+            const pending = isDebit ? 0 : pendingToBill(cardPlans, today);
+            const due = dueNow(card.current_balance, cardPlans, today);
             return (
               <Card
                 key={card.id}
@@ -132,6 +160,18 @@ export default async function CreditCardsPage() {
                       <p className="text-xs text-muted-foreground">
                         Corte día {card.cut_day} · Pago día {card.payment_due_day}
                       </p>
+                      {pending > 0 && (
+                        <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+                          Exigible ahora{' '}
+                          <span className="font-mono text-foreground">
+                            {money(due, card.currency)}
+                          </span>{' '}
+                          · por facturar en cuotas{' '}
+                          <span className="font-mono text-foreground">
+                            {money(pending, card.currency)}
+                          </span>
+                        </p>
+                      )}
                     </>
                   )}
 
@@ -162,6 +202,56 @@ export default async function CreditCardsPage() {
             );
           })}
         </div>
+      )}
+
+      {openPlans.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="font-display text-lg">Compras a cuotas sin intereses</h2>
+            <p className="text-xs text-muted-foreground">
+              El banco reserva el total en tu cupo, pero solo cobra cada cuota en su corte. Lo que
+              falta por facturar no cuenta en lo que debes pagar ahora.
+            </p>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {openPlans.map(({ plan, progress }, i) => {
+              const card = cardById.get(plan.card_id);
+              const currency = card?.currency ?? 'USD';
+              return (
+                <div
+                  key={plan.id}
+                  className={`flex flex-wrap items-center gap-3 px-4 py-3 ${i > 0 ? 'border-t border-border' : ''}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{plan.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {card ? `${card.bank_name} ${card.card_name} · ` : ''}
+                      {plan.installments_count} cuotas de {money(plan.installment_amount, currency)}{' '}
+                      · {progress.billed} de {plan.installments_count} facturadas
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Próxima cuota:{' '}
+                      {progress.next_billing_date ? longDate(progress.next_billing_date) : '—'}
+                      {progress.next_amount !== null
+                        ? ` (${money(progress.next_amount, currency)})`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-mono text-sm">{money(progress.pending_amount, currency)}</p>
+                    <p className="text-xs text-muted-foreground">por facturar</p>
+                  </div>
+                  <form action={cancelInstallmentPlanAction}>
+                    <input type="hidden" name="plan_id" value={plan.id} />
+                    <Button type="submit" variant="ghost" size="sm" className="text-ff-red">
+                      Cancelar cuotas
+                    </Button>
+                  </form>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

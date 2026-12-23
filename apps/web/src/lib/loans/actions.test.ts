@@ -55,7 +55,7 @@ const txSingle = vi.fn();
 const existingTx = vi.fn();
 const loanInsert = vi.fn((payload: Record<string, unknown>) => {
   void payload;
-  return Promise.resolve({ error: null });
+  return Promise.resolve({ error: null as { message: string } | null });
 });
 const currentLoan = vi.fn();
 const updateEq = vi.fn();
@@ -64,17 +64,46 @@ const updateMock = vi.fn((payload: Record<string, unknown>) => {
   return { eq: updateEq };
 });
 
+// Cambios en la compra (deshacerla) y en los planes de cuotas (alta y cancelación): el filtro se puede esperar.
+const txUpdate = vi.fn();
+const planInsert = vi.fn();
+const planUpdate = vi.fn();
+const updateChain: {
+  eq: () => typeof updateChain;
+  then: (resolve: (v: unknown) => unknown) => Promise<unknown>;
+} = {
+  eq: () => updateChain,
+  then: (resolve) => Promise.resolve({ error: null }).then(resolve),
+};
+
 const mockSupabase = {
   auth: { getUser: vi.fn() },
-  from: vi.fn((table: string) =>
-    table === 'transactions'
-      ? { insert: txInsert, select: () => ({ eq: () => ({ eq: () => ({ single: existingTx }) }) }) }
-      : {
-          insert: loanInsert,
-          update: updateMock,
-          select: () => ({ eq: () => ({ maybeSingle: currentLoan }) }),
+  from: vi.fn((table: string) => {
+    if (table === 'transactions') {
+      return {
+        insert: txInsert,
+        update: (payload: unknown) => {
+          txUpdate(payload);
+          return updateChain;
         },
-  ),
+        select: () => ({ eq: () => ({ eq: () => ({ single: existingTx }) }) }),
+      };
+    }
+    if (table === 'cc_installment_plans') {
+      return {
+        insert: planInsert,
+        update: (payload: unknown) => {
+          planUpdate(payload);
+          return updateChain;
+        },
+      };
+    }
+    return {
+      insert: loanInsert,
+      update: updateMock,
+      select: () => ({ eq: () => ({ maybeSingle: currentLoan }) }),
+    };
+  }),
 };
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
@@ -152,6 +181,7 @@ beforeEach(() => {
   existingTx.mockResolvedValue({ data: { id: TX_ID, amount: 100, user_id: USER_ID } });
   currentLoan.mockResolvedValue({ data: { category_id: CAT_ALIMENTOS, funded_by_debt_id: null } });
   updateEq.mockResolvedValue({ error: null });
+  planInsert.mockResolvedValue({ error: null });
 });
 
 describe('préstamo nuevo: modalidad de entrega y categoría del catálogo', () => {
@@ -475,5 +505,126 @@ describe('préstamo existente: crédito con el que se financió', () => {
     );
     expect(url).toContain(`/app/prestamos/${LOAN_ID}/editar?error=`);
     expect(updateMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('préstamo con compra con tarjeta a cuotas sin intereses', () => {
+  const aCuotas = (extra: Record<string, string> = {}) =>
+    prestamo({
+      original_amount: '90',
+      delivery_mode_id: MODE_TARJETA,
+      origin_account_id: '',
+      origin_card_id: CARD_ID,
+      installments_enabled: 'on',
+      installments_count: '3',
+      first_billing_date: '2026-12-25',
+      ...extra,
+    });
+
+  it('el préstamo sigue por el total y el plan queda enlazado a la misma compra', async () => {
+    const url = await redirectOf(() => createFamilyLoanAction(aCuotas()));
+
+    expect(url).toBe('/app/prestamos');
+    expect(txInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'cc_charge', amount: 90, card_id: CARD_ID }),
+    );
+    expect(planInsert).toHaveBeenCalledWith({
+      user_id: USER_ID,
+      card_id: CARD_ID,
+      transaction_id: TX_ID,
+      description: 'Préstamo familiar — Persona Ejemplo',
+      total_amount: 90,
+      installments_count: 3,
+      installment_amount: 30,
+      interest_rate_annual: 0,
+      first_billing_date: '2026-12-25',
+      status: 'active',
+    });
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ original_amount: 90, balance: 90, transaction_id: TX_ID }),
+    );
+  });
+
+  it('sin marcar la casilla no se guarda ningún plan', async () => {
+    await redirectOf(() => createFamilyLoanAction(aCuotas({ installments_enabled: '' })));
+    expect(planInsert).not.toHaveBeenCalled();
+    expect(loanInsert).toHaveBeenCalled();
+  });
+
+  it('un préstamo en efectivo no admite cuotas', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({
+          installments_enabled: 'on',
+          installments_count: '3',
+          first_billing_date: '2026-12-25',
+        }),
+      ),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(txInsert).not.toHaveBeenCalled();
+    expect(planInsert).not.toHaveBeenCalled();
+    expect(loanInsert).not.toHaveBeenCalled();
+  });
+
+  it('el retiro de efectivo con tarjeta no se paga en cuotas sin intereses', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(aCuotas({ delivery_mode_id: MODE_RETIRO })),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(txInsert).not.toHaveBeenCalled();
+    expect(planInsert).not.toHaveBeenCalled();
+  });
+
+  it('vincular un gasto que ya existe no crea cuotas', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({
+          existing_transaction_id: TX_ID,
+          linked_amount: '40',
+          delivery_mode_id: '',
+          delivery_method: 'transfer',
+          origin_account_id: '',
+          installments_enabled: 'on',
+          installments_count: '3',
+          first_billing_date: '2026-12-25',
+        }),
+      ),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(planInsert).not.toHaveBeenCalled();
+  });
+
+  it('el primer corte no puede ser anterior a la entrega', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(aCuotas({ first_billing_date: '2026-12-19' })),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(txInsert).not.toHaveBeenCalled();
+  });
+
+  it('si no se puede guardar el plan, se deshace la compra y no se registra el préstamo', async () => {
+    planInsert.mockResolvedValue({ error: { message: 'detalle interno' } });
+    const url = await redirectOf(() => createFamilyLoanAction(aCuotas()));
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(decodeURIComponent(url)).toContain('No se pudo guardar el plan de cuotas');
+    expect(decodeURIComponent(url)).not.toContain('detalle interno');
+    expect(txUpdate).toHaveBeenCalledWith({ deleted_at: expect.any(String) });
+    expect(loanInsert).not.toHaveBeenCalled();
+  });
+
+  it('si falla el registro del préstamo, se cancela el plan y se deshace la compra', async () => {
+    loanInsert.mockResolvedValueOnce({ error: { message: 'falla del préstamo' } });
+    const url = await redirectOf(() => createFamilyLoanAction(aCuotas()));
+    expect(decodeURIComponent(url)).toContain('falla del préstamo');
+    expect(planUpdate).toHaveBeenCalledWith({ status: 'cancelled' });
+    expect(txUpdate).toHaveBeenCalledWith({ deleted_at: expect.any(String) });
+  });
+
+  it('también sin cuotas, un préstamo que no se pudo registrar no deja el cargo suelto', async () => {
+    loanInsert.mockResolvedValueOnce({ error: { message: 'falla del préstamo' } });
+    await redirectOf(() => createFamilyLoanAction(prestamo()));
+    expect(txUpdate).toHaveBeenCalledWith({ deleted_at: expect.any(String) });
+    expect(planUpdate).not.toHaveBeenCalled();
   });
 });

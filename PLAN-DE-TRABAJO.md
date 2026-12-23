@@ -211,7 +211,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - **Implementación** (**Sonnet**): selector Débito/Crédito en «Nueva» y «Editar tarjeta» que muestra u oculta los campos;
     adaptar las pantallas de la lista de hallazgos; pruebas unitarias y pgTAP (restricciones y saldo de débito y de crédito).
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; ninguna tarjeta existente cambia de saldo.
-- **Pendiente (anotado 2026-12-23, a pedido del usuario): compras a cuotas sin intereses (tasa 0).** Ejemplo: un ventilador de $90
+- ✅ **Hecho (2026-12-23, rama `feat/cuotas-sin-intereses`; anotado a pedido del usuario): compras a cuotas sin intereses (tasa 0).** Ejemplo: un ventilador de $90
   comprado con tarjeta y pagado en 3 cuotas de $30 sin interés. El banco **reserva los $90 del límite** pero **solo cobra cada cuota
   en su corte**, y las cuotas se comportan como un pago recurrente del mismo valor durante el plazo. Aplica a compras propias y a
   los préstamos familiares entregados con tarjeta («Compra con tarjeta para el familiar»).
@@ -243,8 +243,29 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       detalle muestra «Financiado en 3 cuotas de $30 con [tarjeta]; faltan N». Lo que el familiar te debe y lo que tú le debes al
       banco son calendarios distintos.
     - Cancelar o devolver la compra cancela el plan (el reembolso ya baja el saldo).
-  - **Implementación** (**Sonnet**): formularios de gasto y de préstamo, plan y cálculo de lo facturado, y adaptar lista de
-    tarjetas (pendiente por facturar), pago, calendario, alertas y contexto de Neto; pruebas unitarias y pgTAP.
+  - ✅ **Implementación** (**Sonnet**): formularios de gasto y de préstamo, plan y cálculo de lo facturado, y adaptar lista de
+    tarjetas (pendiente por facturar), pago, calendario, alertas y contexto de Neto; pruebas unitarias y pgTAP. **Sin migración
+    nueva** (la tabla ya estaba aplicada). Cómo quedó:
+    - **Cálculo** en `packages/shared/src/utils/installments.ts` (funciones puras, en centavos): `splitInstallments` (la última
+      cuota absorbe el redondeo), `billingDate` (cada cuota un mes después con el día de la primera; en meses cortos, el último
+      día, sin arrastrar el ajuste), `proposedFirstBillingDate`, `planProgress`, `pendingToBill` y `dueNow`. Se factura una cuota
+      el día de su corte (ese mismo día ya cuenta). Entre 2 y 60 cuotas en la app (la base acepta hasta 120).
+    - **Registro:** casilla «Pagar en cuotas sin intereses» (número de cuotas con atajos 3/6/12/24, primer corte propuesto según el
+      día de corte y editable, y un resumen en vivo) en el gasto con tarjeta de crédito y en el préstamo familiar «compra con
+      tarjeta». El cargo se registra por el total y el plan se guarda enseguida; si el plan falla, la compra se deshace. Si falla
+      el registro del préstamo, también se deshace el cargo (antes quedaba suelto). El retiro de efectivo con tarjeta, la tarjeta
+      de débito, pagar con cuenta y vincular un gasto que ya existe no admiten cuotas.
+    - **Exigible ahora** = saldo − lo que falta por facturar. Lo usan el pago de la tarjeta («Para no generar intereses» y pago
+      mínimo, que ahora es el % de lo exigible, con piso de $10 y tope en lo que se debe), el evento de pago del calendario (se
+      calcula a la fecha de pago y se omite si es 0), la alerta de vencimiento y el contexto de Neto (`due_now` y
+      `pending_installments`). El disponible, la utilización y el patrimonio siguen con el saldo total.
+    - **Pantallas:** Tarjetas muestra «exigible ahora / por facturar en cuotas» y la sección «Compras a cuotas sin intereses»
+      (avance, próxima cuota, `Cancelar cuotas`); el gasto y el préstamo muestran «Financiado en N cuotas de $X…; faltan M». Una
+      compra con cuotas activas no deja cambiar su monto, moneda ni tarjeta (hay que eliminarla y registrarla de nuevo). Eliminar
+      la compra cancela el plan; eliminar el préstamo no (la compra sigue).
+    - **Pendiente:** editar el número de cuotas o el primer corte de un plan ya creado (hoy: cancelar y volver a registrar),
+      marcar `completed` en la base (hoy se deduce de las fechas), cuotas con interés, y usar los estados de cuenta
+      (`cc_statements`) cuando existan.
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
 ### MOD-13 — Préstamos familiares: mejoras pedidas (anotado 2026-12-23)
@@ -343,7 +364,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   estaba aplicada). ✅ También la **categoría de destino** y la **modalidad de entrega** de los préstamos (rama
   `feat/catalogos-prestamos`). ✅ También el **directorio de contactos** y los **parentescos** (rama `feat/contactos`).
   ✅ También el **vínculo préstamo–crédito** y la **referencia del crédito** (rama `feat/vinculo-prestamo-credito`, sin migración nueva).
-  Pendientes (la base ya está lista y aplicada el 2026-12-23): cuotas sin intereses (ver «Paquete de migración» más abajo), y el resto de
+  ✅ También las **cuotas sin intereses** (rama `feat/cuotas-sin-intereses`, sin migración nueva).
+  Pendientes (la base ya está lista y aplicada el 2026-12-23): el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.
 - **Pedido original (anotado 2026-12-23).** Los tipos de ingreso («Ingreso laboral», «Freelance», …) no deben ser
@@ -448,7 +470,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   9. **Parentescos sembrados (13):** esposo/a, hijo/a, padre, madre, hermano/a, abuelo/a, tío/a, primo/a, amigo/a, compañero/a de
      trabajo, propietario/a, vecino/a, otro. Bancos sembrados: los 7 de la lista actual más «Otro».
 - **Por confirmar con el usuario:** (a) que el gasto de una compra a cuotas se reconozca **una sola vez, por el total, el día de la
-  compra**; (b) que el primer corte de las cuotas se proponga según el día de corte de la tarjeta y sea editable; (c) la lista de
+  compra** (así quedó implementado; presupuesto y reportes no cambian); (b) que el primer corte de las cuotas se proponga según el
+  día de corte de la tarjeta y sea editable (así quedó; si la compra cae justo en el día de corte, se propone ese mismo día); (c) la lista de
   parentescos y de bancos sembrados; (d) cuándo hacer «contraer» de tipos de ingreso.
 - **Cómo se validó** (sin Docker, en un Postgres local desechable con simulación de lo que trae Supabase): las 59 migraciones se
   aplican de cero; 109 comprobaciones nuevas pasan (RLS entre usuarios, restricciones, triggers, saldos, cuotas, contactos) y la
