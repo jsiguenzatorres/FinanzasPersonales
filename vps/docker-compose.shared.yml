@@ -1,0 +1,43 @@
+# ===========================================================================
+# FlowFinance — compose para un VPS COMPARTIDO (varios sitios detrás del nginx del host)
+#
+# Solo el contenedor web, publicado en 127.0.0.1:${WEB_PORT:-3005}. El nginx y el
+# certbot del host publican el dominio. No lleva nginx ni certbot propios:
+# a diferencia de vps/docker-compose.yml, no ocupa los puertos 80/443.
+#
+# Distribución en el servidor (APP_DIR = /home/deploy/finanzas-personales):
+#   APP_DIR/.env.production            variables de ejecución (secretos), chmod 600
+#   APP_DIR/src/                       código (lo sube vps/scripts/ship.sh)
+#   APP_DIR/src/apps/web/.env.production   NEXT_PUBLIC_* para el build (no está en git)
+#
+# Uso (lo hace vps/scripts/deploy.sh):
+#   docker compose -f APP_DIR/src/vps/docker-compose.shared.yml build
+#   docker compose -f APP_DIR/src/vps/docker-compose.shared.yml up -d
+# ===========================================================================
+name: finanzaspersonales
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: vps/Dockerfile
+    image: finanzaspersonales-web:latest
+    container_name: finanzaspersonales-web
+    restart: unless-stopped
+    env_file:
+      - ../../.env.production
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3005}:3000"
+    mem_limit: 1g
+    healthcheck:
+      # 127.0.0.1 y no localhost: en Alpine localhost resuelve a ::1 y Next escucha solo en IPv4.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

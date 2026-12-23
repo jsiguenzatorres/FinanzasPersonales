@@ -36,11 +36,13 @@ flowfinance/
 │   └── config.toml
 ├── vps/                        Docker + Nginx + scripts deploy
 │   ├── Dockerfile
-│   ├── docker-compose.yml
+│   ├── docker-compose.yml          Servidor dedicado (nginx + certbot propios)
+│   ├── docker-compose.shared.yml   VPS compartido (solo la web, detrás del nginx del host)
 │   ├── nginx/
 │   └── scripts/
-│       ├── bootstrap-vps.sh    Setup inicial del VPS (correr una vez)
-│       └── deploy.sh           Llamado por GitHub Actions
+│       ├── bootstrap-vps.sh    Setup de un servidor DEDICADO nuevo (no usar en un VPS compartido)
+│       ├── ship.sh             Sube el commit al VPS por SSH y lo despliega (Actions / make deploy)
+│       └── deploy.sh           Corre en el VPS: construye, recrea el contenedor y espera health
 ├── docs/
 │   ├── schema/                 SCHEMA-COMPLETO.md (v1.1 aprobado)
 │   └── modules/                Specs por módulo (MOD-00 listo)
@@ -94,31 +96,45 @@ pnpm dev              # arranca apps/web en http://localhost:3000
 | `pnpm db:reset` | Reinicia Supabase local + reaplica todo |
 | `pnpm db:types` | Genera tipos TS desde el schema actual |
 | `pnpm docker:build` | Build de imagen Docker para deploy |
-| `pnpm deploy:prod` | Deploy a VPS (lo invoca GitHub Actions, no manualmente normal) |
+| `pnpm deploy:prod` | Deploy a mano al VPS (`VPS_TARGET=usuario@host`; normalmente lo hace GitHub Actions) |
 
 ---
 
-## Deploy a producción (Hostinger VPS)
+## Deploy a producción (Hostinger VPS compartido)
 
-### Setup inicial del VPS (una sola vez)
-```bash
-# En el VPS Ubuntu 24.04, como root:
-curl -fsSL https://raw.githubusercontent.com/<owner>/flowfinance/main/vps/scripts/bootstrap-vps.sh \
-  | bash -s -- flowfinance.app admin@flowfinance.app
-```
+Producción: https://finanzaspersonales.ianovatechsystems.com — contenedor `finanzaspersonales-web`
+en `127.0.0.1:3005`, detrás del nginx del host (que ya sirve otros sitios), en `/home/deploy/finanzas-personales`.
 
-Esto instala Docker, Nginx via Docker, firewall, fail2ban, certificado Let's Encrypt y crea usuario `flowfinance` sin root.
+### Setup inicial (una sola vez; ya hecho en producción)
+1. Carpeta `/home/deploy/finanzas-personales`, con dueño `deploy` (miembro del grupo `docker`).
+2. `.env.production` en esa carpeta (variables de ejecución, `chmod 600`) y `src/apps/web/.env.production`
+   solo con las `NEXT_PUBLIC_*` (Next las incrusta al construir; no están en git). Si cambian, hay que redesplegar.
+3. Sitio nginx con `proxy_pass http://127.0.0.1:3005`; `nginx -t` antes de recargar; `certbot --nginx -d <dominio>`.
+4. Primer deploy: `VPS_TARGET=deploy@<ip> bash vps/scripts/ship.sh`.
+
+> En un VPS compartido **no** usar `vps/docker-compose.yml` ni `bootstrap-vps.sh`: traen su propio nginx
+> en los puertos 80/443 y el script desactiva el acceso de root y por contraseña y activa un firewall.
+> Son para un servidor dedicado nuevo.
 
 ### Deploy continuo
-Cada merge a `main` dispara `.github/workflows/deploy.yml`:
-1. Build de imagen Docker → push a GHCR
-2. SSH al VPS → `bash vps/scripts/deploy.sh`
-3. Pull imagen + aplica migraciones + recrea contenedor + reload Nginx
-4. Sentry release notification
+Cada push a `main` (que no toque solo `docs/` o `.md`) dispara `.github/workflows/deploy.yml`:
+1. `vps/scripts/ship.sh` sube `git archive HEAD` por SSH (sin deploy key ni token de GitHub en el VPS).
+2. `vps/scripts/deploy.sh` corre en el VPS: conserva las variables de build, construye la imagen,
+   recrea el contenedor y espera a que esté `healthy`. Si el build falla, el contenedor en marcha no se toca.
+3. Notificación de release a Sentry (si hay token).
+
+No aplica migraciones ni toca nginx: las migraciones van aparte (`supabase db push`).
 
 ### Secrets en GitHub Actions
-- `VPS_HOST`, `VPS_USER`, `VPS_PORT`, `VPS_SSH_KEY`
-- `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`
+- `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (llave privada dedicada para Actions; su `.pub` va en
+  `authorized_keys` del usuario `deploy`) y, si no es el 22, `VPS_PORT`.
+- Opcionales: `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`.
+- Sin `VPS_HOST`/`VPS_USER`/`VPS_SSH_KEY` el workflow se omite con un aviso en lugar de fallar.
+
+### Deploy a mano
+```bash
+VPS_TARGET=deploy@72.61.4.66 make deploy      # o un alias de ~/.ssh/config; solo sube lo commiteado (HEAD)
+```
 
 ---
 
