@@ -25,9 +25,14 @@ describe('CATALOG_UI', () => {
   });
 
   it('isManagedKind reconoce solo los catálogos que ya se administran', () => {
-    for (const kind of ['bank', 'income_type', 'loan_category', 'loan_delivery_mode'])
+    for (const kind of [
+      'bank',
+      'income_type',
+      'loan_category',
+      'loan_delivery_mode',
+      'relationship',
+    ])
       expect(isManagedKind(kind)).toBe(true);
-    expect(isManagedKind('relationship')).toBe(false);
     expect(isManagedKind('otro')).toBe(false);
   });
 });

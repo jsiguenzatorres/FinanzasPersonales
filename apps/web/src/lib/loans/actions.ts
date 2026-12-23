@@ -9,10 +9,13 @@ import {
 } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
+import { resolveContact } from '@/lib/contacts/queries';
 
 const CARD_DELIVERY_METHODS = ['credit_purchase', 'credit_cash_advance'];
 
 const MODE_ERROR = 'La modalidad de entrega elegida no existe o está oculta. Elige otra de la lista.';
+const CONTACT_ERROR =
+  'El contacto elegido no existe, está oculto o no es un deudor. Elige otro o escribe los datos a mano.';
 const CATEGORY_ERROR = 'La categoría de destino elegida no existe o está oculta. Elige otra de la lista.';
 
 function textOf(value: FormDataEntryValue | null): string | null {
@@ -35,10 +38,15 @@ export async function createFamilyLoanAction(formData: FormData) {
   const category = categoryId ? await resolveCatalogItem(supabase, 'loan_category', categoryId) : null;
   if (categoryId && !category) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(CATEGORY_ERROR));
 
+  // Si eligió un deudor del directorio, nombre, relación y correo salen del contacto (no de lo que llegue escrito).
+  const contactId = textOf(formData.get('contact_id'));
+  const contact = contactId ? await resolveContact(supabase, contactId, 'debtor') : null;
+  if (contactId && !contact) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(CONTACT_ERROR));
+
   const raw = {
-    person_name: formData.get('person_name'),
-    relationship: formData.get('relationship') || undefined,
-    person_email: formData.get('person_email') || undefined,
+    person_name: contact ? contact.name.slice(0, 100) : formData.get('person_name'),
+    relationship: contact ? (contact.relationship ?? undefined) : formData.get('relationship') || undefined,
+    person_email: contact ? (contact.email ?? undefined) : formData.get('person_email') || undefined,
     original_amount: Number(formData.get('original_amount')),
     currency: formData.get('currency'),
     delivery_date: formData.get('delivery_date'),
@@ -127,6 +135,7 @@ export async function createFamilyLoanAction(formData: FormData) {
   const { error: loanError } = await supabase.from('family_loans').insert({
     user_id: user.id,
     person_name: parsed.data.person_name,
+    contact_id: contact?.id ?? null,
     relationship: parsed.data.relationship ?? null,
     person_email: parsed.data.person_email || null,
     original_amount: parsed.data.original_amount,

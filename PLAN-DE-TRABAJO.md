@@ -306,7 +306,16 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     sesión). Por eso cambiar el correo de un contacto **no se propaga solo** a préstamos ya existentes: pregunta y muestra cuáles
     préstamos afectaría, y el correo sigue pasando por la normalización actual. El contacto guarda datos de terceros: solo el
     dueño los ve, se borran con su cuenta y no se usan para escribirles sin que el préstamo tenga activados los recordatorios.
-  - **Pantallas:** «Contactos» en Configuración (listar, buscar, agregar, editar, favorito, archivar; no se elimina si tiene
+  - ✅ **Hecho (2026-12-23, rama `feat/contactos`):** pantallas **Configuración → Contactos** (`/app/configuracion/contactos`: agregar,
+    buscar sin acentos por nombre, alias, correo o celular, editar, favorito y ocultar; **no hay borrado**, solo ocultar) y
+    **Parentescos** (`/app/configuracion/parentescos`, catálogo editable); selector con «Agregar contacto» dentro de **nuevo préstamo
+    familiar, nuevo préstamo con interés (cartera) y nueva deuda**: el servidor lee nombre, parentesco, correo y celular **del contacto**
+    (no de lo que llegue escrito), guarda `contact_id` y deja los textos de siempre; el botón «Crear contactos desde mis préstamos y
+    deudas» usa `create_contacts_from_existing()` (sin duplicar; quien debe y además es acreedor queda como «ambos»). Cambiar el correo de un
+    contacto **no** toca los préstamos: la pantalla del contacto lista los que quedaron con otro correo y los actualiza solo si se marca
+    la casilla de confirmación. Sin migración nueva. **Pendiente:** elegir o cambiar el contacto al *editar* un préstamo o una deuda ya
+    registrados (hoy el vínculo se crea al registrarlos o con «Crear contactos desde…»).
+  - **Pantallas (diseño original):** «Contactos» en Configuración (listar, buscar, agregar, editar, favorito, archivar; no se elimina si tiene
     préstamos o deudas); en los formularios de préstamo familiar, cartera y deuda, un selector de contactos con **«Agregar
     contacto…» sin salir del formulario**, que rellena nombre, parentesco y correo; botón «Crear contactos desde mis préstamos y
     deudas» (sin duplicar por nombre y correo) para no volver a escribir lo ya registrado.
@@ -327,8 +336,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   reportes por tipo siguen cuadrando. El clasificador de Neto (`buildClassifyIncomePrompt`) acepta los tipos del usuario
   (`user_types`) y `resolveUserIncomeType` devuelve el elegido; aún no hay pantalla que lo llame. Sin migración nueva (la base ya
   estaba aplicada). ✅ También la **categoría de destino** y la **modalidad de entrega** de los préstamos (rama
-  `feat/catalogos-prestamos`). Pendientes (la base ya está lista y aplicada el 2026-12-23): contactos, cuotas sin intereses y
-  vínculo préstamo–crédito (ver «Paquete de migración» más abajo), y el resto de
+  `feat/catalogos-prestamos`). ✅ También el **directorio de contactos** y los **parentescos** (rama `feat/contactos`).
+  Pendientes (la base ya está lista y aplicada el 2026-12-23): cuotas sin intereses y vínculo préstamo–crédito (ver «Paquete de migración» más abajo), y el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.
 - **Pedido original (anotado 2026-12-23).** Los tipos de ingreso («Ingreso laboral», «Freelance», …) no deben ser

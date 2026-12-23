@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import {
+  contactLabel,
+  contactServes,
+  emailDiffers,
+  matchesQuery,
+  selectableContacts,
+  sortContacts,
+} from './rules';
+
+const c = (id: string, full_name: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  full_name,
+  alias: null as string | null,
+  email: null as string | null,
+  phone: null as string | null,
+  kind: 'debtor' as 'debtor' | 'creditor' | 'both',
+  is_favorite: false,
+  archived_at: null as string | null,
+  ...extra,
+});
+
+describe('contactServes', () => {
+  it('un deudor sirve para quien me debe, un acreedor para a quien le debo, y «ambos» para los dos', () => {
+    expect(contactServes('debtor', 'debtor')).toBe(true);
+    expect(contactServes('debtor', 'creditor')).toBe(false);
+    expect(contactServes('creditor', 'creditor')).toBe(true);
+    expect(contactServes('creditor', 'debtor')).toBe(false);
+    expect(contactServes('both', 'debtor')).toBe(true);
+    expect(contactServes('both', 'creditor')).toBe(true);
+  });
+});
+
+describe('matchesQuery', () => {
+  const ana = c('1', 'Ángela Pérez', {
+    alias: 'Tía Ange',
+    email: 'angela@ejemplo.com',
+    phone: '7000-0000',
+  });
+
+  it('sin texto coincide todo', () => {
+    expect(matchesQuery(ana, '')).toBe(true);
+    expect(matchesQuery(ana, '   ')).toBe(true);
+  });
+
+  it('busca sin mayúsculas ni acentos en nombre, alias, correo y celular', () => {
+    expect(matchesQuery(ana, 'angela')).toBe(true);
+    expect(matchesQuery(ana, 'PEREZ')).toBe(true);
+    expect(matchesQuery(ana, 'tia ange')).toBe(true);
+    expect(matchesQuery(ana, '@ejemplo.com')).toBe(true);
+    expect(matchesQuery(ana, '7000')).toBe(true);
+    expect(matchesQuery(ana, 'carlos')).toBe(false);
+  });
+});
+
+describe('sortContacts', () => {
+  it('pone los favoritos primero y luego ordena por nombre sin acentos', () => {
+    const lista = [
+      c('1', 'Zoe'),
+      c('2', 'Álvaro'),
+      c('3', 'Beto', { is_favorite: true }),
+      c('4', 'alma'),
+    ];
+    expect(sortContacts(lista).map((x) => x.id)).toEqual(['3', '4', '2', '1']);
+  });
+
+  it('no modifica la lista que recibe', () => {
+    const lista = [c('1', 'Zoe'), c('2', 'Ana')];
+    sortContacts(lista);
+    expect(lista.map((x) => x.id)).toEqual(['1', '2']);
+  });
+});
+
+describe('selectableContacts', () => {
+  const lista = [
+    c('1', 'Deudor', { kind: 'debtor' }),
+    c('2', 'Acreedor', { kind: 'creditor' }),
+    c('3', 'Ambos', { kind: 'both' }),
+    c('4', 'Oculto', { kind: 'debtor', archived_at: '2026-12-01T00:00:00Z' }),
+  ];
+
+  it('ofrece solo los activos que sirven para el rol', () => {
+    expect(selectableContacts(lista, 'debtor').map((x) => x.id)).toEqual(['3', '1']);
+    expect(selectableContacts(lista, 'creditor').map((x) => x.id)).toEqual(['2', '3']);
+  });
+
+  it('conserva el que el registro ya tenía aunque se haya ocultado', () => {
+    expect(selectableContacts(lista, 'debtor', '4').map((x) => x.id)).toEqual(['3', '1', '4']);
+  });
+});
+
+describe('contactLabel', () => {
+  it('agrega el alias entre paréntesis', () => {
+    expect(contactLabel({ name: 'Persona Ejemplo', alias: null })).toBe('Persona Ejemplo');
+    expect(contactLabel({ name: 'Persona Ejemplo', alias: 'Pepe' })).toBe('Persona Ejemplo (Pepe)');
+  });
+});
+
+describe('emailDiffers', () => {
+  it('compara sin mayúsculas ni espacios y trata null como vacío', () => {
+    expect(emailDiffers('a@ejemplo.com', ' A@Ejemplo.com ')).toBe(false);
+    expect(emailDiffers('a@ejemplo.com', 'b@ejemplo.com')).toBe(true);
+    expect(emailDiffers('a@ejemplo.com', null)).toBe(true);
+    expect(emailDiffers(null, '')).toBe(false);
+    expect(emailDiffers(null, 'b@ejemplo.com')).toBe(true);
+  });
+});

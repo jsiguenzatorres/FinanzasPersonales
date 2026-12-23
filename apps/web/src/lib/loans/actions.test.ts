@@ -20,6 +20,19 @@ vi.mock('@/lib/catalogs/queries', () => ({
   resolveCatalogItem: (...args: unknown[]) => resolveItem(...args),
 }));
 
+// El directorio de contactos: cada prueba dice cuál existe.
+type Contact = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  relationship: string | null;
+} | null;
+const resolveContactMock = vi.fn<(...args: unknown[]) => Promise<Contact>>();
+vi.mock('@/lib/contacts/queries', () => ({
+  resolveContact: (...args: unknown[]) => resolveContactMock(...args),
+}));
+
 const txInsert = vi.fn((payload: Record<string, unknown>) => {
   void payload;
   return { select: () => ({ single: txSingle }) };
@@ -65,6 +78,7 @@ const MODE_TARJETA = '88888888-8888-4888-8888-888888888888';
 const MODE_RETIRO = '99999999-9999-4999-8999-999999999999';
 const CAT_ALIMENTOS = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const CAT_OTRA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const CONTACT_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 const ITEMS: Record<string, NonNullable<Item>> = {
   [MODE_EFECTIVO]: { id: MODE_EFECTIVO, label: 'Efectivo en mano', behavior: 'cash' },
@@ -108,6 +122,7 @@ beforeEach(() => {
   mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
   // Solo existen los elementos de ITEMS, y los ocultos no se aceptan (la consulta real hace lo mismo).
   resolveItem.mockImplementation(async (_supabase, _kind, id) => ITEMS[id as string] ?? null);
+  resolveContactMock.mockResolvedValue(null);
   txSingle.mockResolvedValue({ data: { id: TX_ID }, error: null });
   existingTx.mockResolvedValue({ data: { id: TX_ID, amount: 100, user_id: USER_ID } });
   currentLoan.mockResolvedValue({ data: { category_id: CAT_ALIMENTOS } });
@@ -215,6 +230,81 @@ describe('préstamo nuevo: modalidad de entrega y categoría del catálogo', () 
       linked_amount: 40,
     });
     expect(payload).not.toHaveProperty('delivery_mode_id');
+  });
+});
+
+describe('préstamo nuevo: deudor del directorio de contactos', () => {
+  const contacto = {
+    id: CONTACT_ID,
+    name: 'Persona Ejemplo',
+    email: 'persona@ejemplo.com',
+    phone: null,
+    relationship: 'Hermano/a',
+  };
+
+  it('toma nombre, relación y correo del contacto, no de lo que llegue escrito, y lo vincula', async () => {
+    resolveContactMock.mockResolvedValue(contacto);
+    await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({
+          contact_id: CONTACT_ID,
+          person_name: 'Escrito a mano',
+          relationship: 'Otro',
+          person_email: 'otro@ejemplo.com',
+        }),
+      ),
+    );
+    expect(resolveContactMock).toHaveBeenCalledWith(mockSupabase, CONTACT_ID, 'debtor');
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contact_id: CONTACT_ID,
+        person_name: 'Persona Ejemplo',
+        relationship: 'Hermano/a',
+        person_email: 'persona@ejemplo.com',
+      }),
+    );
+    expect(txInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ merchant_name: 'Persona Ejemplo' }),
+    );
+  });
+
+  it('un contacto sin correo deja el préstamo sin correo', async () => {
+    resolveContactMock.mockResolvedValue({ ...contacto, email: null });
+    await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({ contact_id: CONTACT_ID, person_email: 'otro@ejemplo.com' }),
+      ),
+    );
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ contact_id: CONTACT_ID, person_email: null }),
+    );
+  });
+
+  it('un contacto que no existe, está oculto o no es deudor se rechaza sin registrar nada', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(prestamo({ contact_id: CONTACT_ID })),
+    );
+    expect(url).toContain('/app/prestamos/nuevo?error=');
+    expect(decodeURIComponent(url)).toContain('contacto elegido');
+    expect(txInsert).not.toHaveBeenCalled();
+    expect(loanInsert).not.toHaveBeenCalled();
+  });
+
+  it('sin contacto escribe los datos a mano y no vincula', async () => {
+    await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({ relationship: 'Prima', person_email: 'prima@ejemplo.com' }),
+      ),
+    );
+    expect(resolveContactMock).not.toHaveBeenCalled();
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contact_id: null,
+        person_name: 'Persona Ejemplo',
+        relationship: 'Prima',
+        person_email: 'prima@ejemplo.com',
+      }),
+    );
   });
 });
 

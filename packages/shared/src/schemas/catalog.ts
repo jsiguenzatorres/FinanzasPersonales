@@ -8,7 +8,9 @@ import { uuidSchema } from './common';
  *  · bank: bancos de cuentas y tarjetas.
  *  · income_type: tipos de ingreso. Cada uno se apoya en uno de los 8 valores internos (`behavior`),
  *    para que los reportes sigan cuadrando aunque el usuario cree tipos propios.
- *  · loan_category, loan_delivery_mode, relationship: préstamos familiares y contactos (se activan después).
+ *  · loan_category, loan_delivery_mode: categoría de destino y modalidad de entrega de los préstamos familiares
+ *    (la modalidad se apoya en uno de los 7 valores internos).
+ *  · relationship: parentesco de los contactos (esposo/a, hermano/a, amigo/a…).
  */
 export const CATALOG_KINDS = [
   'bank',
@@ -67,6 +69,7 @@ export const catalogItemCreateSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('bank'), label: catalogLabelSchema }),
     z.object({ kind: z.literal('loan_category'), label: catalogLabelSchema }),
+    z.object({ kind: z.literal('relationship'), label: catalogLabelSchema }),
     z.object({
       kind: z.literal('income_type'),
       label: catalogLabelSchema,
@@ -78,7 +81,9 @@ export const catalogItemCreateSchema = z
       behavior: deliveryMethodSchema,
     }),
   ])
-  .describe('Por ahora bancos, tipos de ingreso, y categoría y modalidad de entrega de préstamos');
+  .describe(
+    'Bancos, tipos de ingreso, categoría y modalidad de entrega de préstamos, y parentescos',
+  );
 
 export type CatalogItemCreateInput = z.infer<typeof catalogItemCreateSchema>;
 

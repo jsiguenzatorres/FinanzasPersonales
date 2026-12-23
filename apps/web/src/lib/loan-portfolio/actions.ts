@@ -8,13 +8,24 @@ import {
 } from '@flowfinance/shared/schemas';
 import { computeAmortization } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { contactErrorMessage, formText } from '@/lib/contacts/form';
+import { resolveContact } from '@/lib/contacts/queries';
 import type { Json } from '@flowfinance/shared/types';
 
 export async function createLoanPortfolioAction(formData: FormData) {
+  const supabase = await createSupabaseServerClient();
+
+  // Si eligió un deudor del directorio, nombre, teléfono y correo salen del contacto (no de lo que llegue escrito).
+  const contactId = formText(formData.get('contact_id'));
+  const contact = contactId ? await resolveContact(supabase, contactId, 'debtor') : null;
+  if (contactId && !contact) {
+    redirect('/app/mi-cartera/nuevo?error=' + encodeURIComponent(contactErrorMessage('debtor')));
+  }
+
   const raw = {
-    borrower_name: formData.get('borrower_name'),
-    borrower_phone: formData.get('borrower_phone') || undefined,
-    borrower_email: formData.get('borrower_email') || undefined,
+    borrower_name: contact ? contact.name.slice(0, 150) : formData.get('borrower_name'),
+    borrower_phone: contact ? (contact.phone ?? undefined) : formData.get('borrower_phone') || undefined,
+    borrower_email: contact ? (contact.email ?? undefined) : formData.get('borrower_email') || undefined,
     principal: Number(formData.get('principal')),
     currency: formData.get('currency'),
     interest_rate_monthly: Number(formData.get('interest_rate_monthly')),
@@ -35,7 +46,6 @@ export async function createLoanPortfolioAction(formData: FormData) {
     redirect('/app/mi-cartera/nuevo?error=' + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -55,6 +65,7 @@ export async function createLoanPortfolioAction(formData: FormData) {
     user_id: user.id,
     account_id: parsed.data.account_id ?? null,
     borrower_name: parsed.data.borrower_name,
+    contact_id: contact?.id ?? null,
     borrower_phone: parsed.data.borrower_phone ?? null,
     borrower_email: parsed.data.borrower_email || null,
     principal: parsed.data.principal,

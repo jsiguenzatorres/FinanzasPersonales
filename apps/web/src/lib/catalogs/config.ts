@@ -5,13 +5,13 @@ import {
 } from '@flowfinance/shared/schemas';
 
 /**
- * Los catálogos que ya se pueden administrar desde Configuración y desde los formularios. Para activar otro
- * (parentesco de un contacto) se agrega aquí, se crea su pantalla de Configuración y se usa `CatalogSelect` en su
- * formulario; el alta valida el elemento con `catalogItemCreateSchema` (en `@flowfinance/shared`).
+ * Los catálogos que se pueden administrar desde Configuración y desde los formularios. Para activar uno nuevo se
+ * agrega aquí, se crea su pantalla de Configuración y se usa `CatalogSelect` en su formulario; el alta valida el
+ * elemento con `catalogItemCreateSchema` (en `@flowfinance/shared`).
  */
 export type ManagedKind = Extract<
   CatalogKind,
-  'bank' | 'income_type' | 'loan_category' | 'loan_delivery_mode'
+  'bank' | 'income_type' | 'loan_category' | 'loan_delivery_mode' | 'relationship'
 >;
 
 export interface CatalogUi {
@@ -96,6 +96,21 @@ export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
       question: 'Funciona como',
       hint: 'Define si el préstamo sale de una cuenta o de una tarjeta, y el aviso de costo del retiro con tarjeta.',
     },
+  },
+  relationship: {
+    path: '/app/configuracion/parentescos',
+    title: 'Parentescos',
+    description: 'La relación con tus contactos: esposo/a, hermano/a, amigo/a y los que agregues.',
+    singular: 'parentesco',
+    nameLabel: 'Nombre del parentesco',
+    placeholder: 'Cuñado',
+    addHint: 'Aparece de inmediato al agregar un contacto.',
+    revalidate: [
+      '/app/configuracion/contactos',
+      '/app/prestamos',
+      '/app/mi-cartera',
+      '/app/deudas',
+    ],
   },
 };
 

@@ -1,7 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@flowfinance/ui';
 import { BadgePercent } from 'lucide-react';
+import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
+import { ContactSelect } from '@/components/contact-select';
 import { SubmitButton } from '@/components/submit-button';
 import { createLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
 
@@ -10,8 +13,20 @@ interface AccountOption {
   name: string;
 }
 
-export function LoanPortfolioForm({ accounts }: { accounts: AccountOption[] }) {
+export function LoanPortfolioForm({
+  accounts,
+  contacts,
+  relationships,
+}: {
+  accounts: AccountOption[];
+  /** Deudores guardados en el directorio de contactos (Configuración → Contactos). */
+  contacts: ContactOption[];
+  /** Parentescos del usuario, para agregar un contacto sin salir del formulario. */
+  relationships: CatalogOption[];
+}) {
   const today = new Date().toISOString().slice(0, 10);
+  // Deudor elegido del directorio: sus datos se muestran y el servidor los lee del contacto; sin él se escriben a mano.
+  const [contact, setContact] = useState<ContactOption | null>(null);
 
   return (
     <Card className="animate-fade-in-up">
@@ -25,21 +40,54 @@ export function LoanPortfolioForm({ accounts }: { accounts: AccountOption[] }) {
       <CardContent className="space-y-4">
 
         <form action={createLoanPortfolioAction} className="space-y-4">
+          <ContactSelect
+            role="debtor"
+            contacts={contacts}
+            relationships={relationships}
+            onChange={setContact}
+          />
+
           <div className="space-y-1.5">
             <Label htmlFor="borrower_name">Nombre del deudor</Label>
-            <Input id="borrower_name" name="borrower_name" required placeholder="Juan Pérez" />
+            <Input
+              key={contact?.id ?? 'manual-name'}
+              id="borrower_name"
+              name="borrower_name"
+              required
+              readOnly={!!contact}
+              defaultValue={contact?.name ?? ''}
+              placeholder="Juan Pérez"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="borrower_phone">Teléfono (opcional)</Label>
-              <Input id="borrower_phone" name="borrower_phone" />
+              <Input
+                key={contact?.id ?? 'manual-phone'}
+                id="borrower_phone"
+                name="borrower_phone"
+                readOnly={!!contact}
+                defaultValue={contact?.phone ?? ''}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="borrower_email">Correo (opcional)</Label>
-              <Input id="borrower_email" name="borrower_email" type="email" />
+              <Input
+                key={contact?.id ?? 'manual-email'}
+                id="borrower_email"
+                name="borrower_email"
+                type="email"
+                readOnly={!!contact}
+                defaultValue={contact?.email ?? ''}
+              />
             </div>
           </div>
+          {contact && (
+            <p className="-mt-2 text-xs text-muted-foreground">
+              Datos del contacto. Para cambiarlos, edítalo en Configuración → Contactos.
+            </p>
+          )}
 
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input type="checkbox" name="reminders_enabled" defaultChecked className="h-4 w-4 rounded border-border" />

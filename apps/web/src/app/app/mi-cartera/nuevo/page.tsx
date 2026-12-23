@@ -1,18 +1,24 @@
 import { LoanPortfolioForm } from './loan-portfolio-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { fetchContactOptions } from '@/lib/contacts/queries';
 
 export default async function NewLoanPortfolioPage() {
   const supabase = await createSupabaseServerClient();
 
-  const { data: accounts } = await supabase
-    .from('accounts')
-    .select('id, name')
-    .eq('is_archived', false)
-    .order('name');
+  const [{ data: accounts }, contacts, relationships] = await Promise.all([
+    supabase.from('accounts').select('id, name').eq('is_archived', false).order('name'),
+    fetchContactOptions(supabase, 'debtor'),
+    fetchCatalogOptions(supabase, 'relationship'),
+  ]);
 
   return (
     <div className="mx-auto max-w-lg">
-      <LoanPortfolioForm accounts={accounts ?? []} />
+      <LoanPortfolioForm
+        accounts={accounts ?? []}
+        contacts={contacts}
+        relationships={relationships}
+      />
     </div>
   );
 }

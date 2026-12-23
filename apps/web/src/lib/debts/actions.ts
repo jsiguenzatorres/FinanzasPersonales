@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { debtCreateSchema, debtUpdateSchema, debtPaymentCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { contactErrorMessage, formText } from '@/lib/contacts/form';
+import { resolveContact } from '@/lib/contacts/queries';
 
 function parseDebtForm(formData: FormData) {
   return {
@@ -26,14 +28,25 @@ function parseDebtForm(formData: FormData) {
 }
 
 export async function createDebtAction(formData: FormData) {
-  const parsed = debtCreateSchema.safeParse(parseDebtForm(formData));
+  const supabase = await createSupabaseServerClient();
+
+  // Si eligió un acreedor del directorio, el nombre sale del contacto (no de lo que llegue escrito).
+  const contactId = formText(formData.get('contact_id'));
+  const contact = contactId ? await resolveContact(supabase, contactId, 'creditor') : null;
+  if (contactId && !contact) {
+    redirect('/app/deudas/nueva?error=' + encodeURIComponent(contactErrorMessage('creditor')));
+  }
+
+  const parsed = debtCreateSchema.safeParse({
+    ...parseDebtForm(formData),
+    ...(contact ? { creditor: contact.name } : {}),
+  });
 
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? 'Datos inválidos.';
     redirect('/app/deudas/nueva?error=' + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -44,6 +57,7 @@ export async function createDebtAction(formData: FormData) {
     user_id: user.id,
     name: parsed.data.name,
     creditor: parsed.data.creditor,
+    contact_id: contact?.id ?? null,
     type: parsed.data.type,
     original_amount: parsed.data.original_amount,
     current_balance: parsed.data.current_balance,
