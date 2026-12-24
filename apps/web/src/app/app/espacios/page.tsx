@@ -1,23 +1,20 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { Users, Mail } from 'lucide-react';
+import { SPACE_KIND_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogLabelsByIds, typeLabel } from '@/lib/catalogs/labels';
 import { acceptInviteAction, declineInviteAction } from '@/lib/collab/actions';
 import { SubmitButton } from '@/components/submit-button';
-
-const KIND_LABELS: Record<string, string> = {
-  couple: 'Pareja',
-  family: 'Familia',
-  roommates: 'Compañeros de cuarto',
-  business: 'Negocio',
-  other: 'Otro',
-};
 
 export default async function SpacesPage() {
   const supabase = await createSupabaseServerClient();
 
   const [{ data: spaces }, { data: pendingInvites }] = await Promise.all([
-    supabase.from('collab_spaces').select('id, name, kind').order('created_at', { ascending: false }),
+    supabase
+      .from('collab_spaces')
+      .select('id, name, kind, kind_id')
+      .order('created_at', { ascending: false }),
     supabase
       .from('collab_members')
       .select('id, space_id')
@@ -28,9 +25,17 @@ export default async function SpacesPage() {
   const inviteSpaceIds = [...new Set((pendingInvites ?? []).map((i) => i.space_id))];
   const { data: inviteSpaces } =
     inviteSpaceIds.length > 0
-      ? await supabase.from('collab_spaces').select('id, name, kind').in('id', inviteSpaceIds)
+      ? await supabase.from('collab_spaces').select('id, name, kind, kind_id').in('id', inviteSpaceIds)
       : { data: [] };
   const inviteSpaceMap = new Map((inviteSpaces ?? []).map((s) => [s.id, s]));
+
+  // El tipo de cada espacio es del catálogo de su dueño: los miembros y los invitados lo leen por id.
+  const kindLabels = await fetchCatalogLabelsByIds(supabase, [
+    ...(spaces ?? []).map((s) => s.kind_id),
+    ...(inviteSpaces ?? []).map((s) => s.kind_id),
+  ]);
+  const kindOf = (s: { kind: string; kind_id: string | null }) =>
+    typeLabel(kindLabels, s.kind_id, s.kind, SPACE_KIND_BEHAVIOR_LABELS);
 
   return (
     <div className="space-y-6">
@@ -56,7 +61,7 @@ export default async function SpacesPage() {
                     </div>
                     <div>
                       <p className="font-medium">{space.name}</p>
-                      <p className="text-xs text-muted-foreground">{KIND_LABELS[space.kind] ?? space.kind}</p>
+                      <p className="text-xs text-muted-foreground">{kindOf(space)}</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 gap-2">
@@ -103,7 +108,7 @@ export default async function SpacesPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{space.name}</p>
-                <p className="text-xs text-muted-foreground">{KIND_LABELS[space.kind] ?? space.kind}</p>
+                <p className="text-xs text-muted-foreground">{kindOf(space)}</p>
               </div>
             </Link>
           ))}

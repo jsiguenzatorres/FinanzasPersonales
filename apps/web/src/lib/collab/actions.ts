@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { createSpaceSchema, inviteMemberSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveCatalogItem } from '@/lib/catalogs/queries';
 
 function translateCollabError(message: string): string {
   if (message.includes('collab_members_space_id_invited_email_key')) {
@@ -12,9 +13,18 @@ function translateCollabError(message: string): string {
 }
 
 export async function createSpaceAction(formData: FormData) {
+  const supabase = await createSupabaseServerClient();
+
+  // El tipo sale del catálogo del usuario; `kind` (valor interno) se deduce de su comportamiento.
+  const kindId = formData.get('kind_id');
+  const spaceKind =
+    typeof kindId === 'string' && kindId ? await resolveCatalogItem(supabase, 'space_kind', kindId) : null;
+  if (!spaceKind) redirect('/app/espacios/nuevo?error=' + encodeURIComponent('Elige el tipo de espacio.'));
+
   const parsed = createSpaceSchema.safeParse({
     name: formData.get('name'),
-    kind: formData.get('kind'),
+    kind: spaceKind.behavior,
+    kind_id: spaceKind.id,
   });
 
   if (!parsed.success) {
@@ -22,7 +32,6 @@ export async function createSpaceAction(formData: FormData) {
     redirect('/app/espacios/nuevo?error=' + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -30,7 +39,12 @@ export async function createSpaceAction(formData: FormData) {
 
   const { data: space, error } = await supabase
     .from('collab_spaces')
-    .insert({ owner_id: user.id, name: parsed.data.name, kind: parsed.data.kind })
+    .insert({
+      owner_id: user.id,
+      name: parsed.data.name,
+      kind: parsed.data.kind,
+      kind_id: spaceKind.id,
+    })
     .select('id')
     .single();
 

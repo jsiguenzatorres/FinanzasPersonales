@@ -315,6 +315,7 @@ describe('catálogos de meta, activo y deuda', () => {
     ['asset_type', 'Equipo de trabajo', 'other'],
     ['liability_type', 'Préstamo a una cooperativa', 'personal_loan'],
     ['trip_expense_category', 'Propinas', 'other'],
+    ['space_kind', 'Grupo de viaje', 'other'],
   ])(
     'un tipo propio de %s se guarda con el valor interno elegido',
     async (kind, label, behavior) => {
@@ -325,7 +326,7 @@ describe('catálogos de meta, activo y deuda', () => {
     },
   );
 
-  it.each(['goal_type', 'asset_type', 'liability_type', 'trip_expense_category'])(
+  it.each(['goal_type', 'asset_type', 'liability_type', 'trip_expense_category', 'space_kind'])(
     'un tipo de %s sin valor interno, o con uno que no le corresponde, se rechaza sin tocar la base',
     async (kind) => {
       expect((await createCatalogItemQuickAction({ kind, label: 'Propio' })).ok).toBe(false);
@@ -352,5 +353,14 @@ describe('catálogos de meta, activo y deuda', () => {
       ),
     );
     expect(url).toMatch(/^\/app\/configuracion\/categorias-de-viaje\?message=/);
+  });
+
+  it('desde Configuración, agregar un tipo de espacio vuelve a su pantalla', async () => {
+    const url = await redirectOf(() =>
+      createCatalogItemAction(
+        formData({ kind: 'space_kind', label: 'Grupo de viaje', behavior: 'other' }),
+      ),
+    );
+    expect(url).toMatch(/^\/app\/configuracion\/tipos-de-espacio\?message=/);
   });
 });

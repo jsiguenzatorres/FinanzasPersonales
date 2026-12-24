@@ -1,17 +1,25 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@flowfinance/ui';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+} from '@flowfinance/ui';
 import { Users } from 'lucide-react';
-import { createSpaceAction } from '@/lib/collab/actions';
+import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { createSpaceAction } from '@/lib/collab/actions';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-const KIND_OPTIONS = [
-  { value: 'couple', label: 'Pareja' },
-  { value: 'family', label: 'Familia' },
-  { value: 'roommates', label: 'Compañeros de cuarto' },
-  { value: 'business', label: 'Negocio' },
-  { value: 'other', label: 'Otro' },
-];
+export default async function NewSpacePage() {
+  const supabase = await createSupabaseServerClient();
+  const kinds = await fetchCatalogOptions(supabase, 'space_kind');
+  // «Familia» sigue siendo lo que se propone, como antes; si ya no está, el primero de la lista.
+  const defaultKind = (kinds.find((k) => k.behavior === 'family') ?? kinds[0])?.id;
 
-export default function NewSpacePage() {
   return (
     <div className="mx-auto max-w-md">
       <Card className="animate-fade-in-up">
@@ -20,7 +28,9 @@ export default function NewSpacePage() {
             <Users className="h-5 w-5 text-ff-purple" aria-hidden="true" />
           </div>
           <CardTitle>Crear espacio compartido</CardTitle>
-          <CardDescription>Invita a tu pareja, familia o compañeros a ver sus finanzas juntos</CardDescription>
+          <CardDescription>
+            Invita a tu pareja, familia o compañeros a ver sus finanzas juntos
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form action={createSpaceAction} className="space-y-4">
@@ -28,22 +38,14 @@ export default function NewSpacePage() {
               <Label htmlFor="name">Nombre del espacio</Label>
               <Input id="name" name="name" required placeholder="Familia Pérez" />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="kind">Tipo</Label>
-              <select
-                id="kind"
-                name="kind"
-                required
-                defaultValue="family"
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {KIND_OPTIONS.map((k) => (
-                  <option key={k.value} value={k.value}>
-                    {k.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CatalogSelect
+              kind="space_kind"
+              name="kind_id"
+              label="Tipo"
+              options={kinds}
+              defaultValue={defaultKind}
+              required
+            />
             <SubmitButton className="w-full">Crear espacio</SubmitButton>
           </form>
         </CardContent>

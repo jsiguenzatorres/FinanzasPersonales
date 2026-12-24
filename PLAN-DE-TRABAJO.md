@@ -396,13 +396,19 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   paso «expandir» de los tipos de ingreso: el enum se queda y un trigger lo mantiene coherente con el tipo elegido (`goal_type_id`,
   `asset_type_id`, `liability_type_id`). Un tipo propio se apoya en un valor interno («Se parece a…»); ninguna lógica ni reporte
   depende de esos valores, solo son etiquetas. Al editar una meta todavía no se puede cambiar su tipo (igual que antes).
-  ✅ Preparados (rama `feat/catalogo-categorias-viaje`; **trae la migración `20261224120000`, que se aplica a la base remota
-  solo con aprobación**; la app nueva depende de su columna, así que no se despliega antes): **categorías de gasto de viaje**
-  (`trip_expense_category`, columna `trip_expenses.category_id`; mismo paso «expandir» y mismo trigger `sync_enum_catalog`; 8 por
-  usuario, y una propia se apoya en una interna). **No** se pasaron a catálogo los **tipos de espacio compartido** (`collab_kind`):
-  son un dato del espacio que ven todos sus miembros y el catálogo es de cada usuario, así que haría falta un catálogo del espacio,
-  con diseño propio (**Opus/Fable**). Tampoco las **preferencias de viaje**: alimentan el prompt del itinerario de Neto
-  (`packages/finn`) y cada valor lleva su frase; hacerlas editables exige decidir cómo se redactan (**Sonnet** una vez decidido).
+  ✅ Hechos (PR 23; **la migración `20261224120000` se aplicó a la base remota el 2026-12-24**, con aprobación y copia previa):
+  **categorías de gasto de viaje** (`trip_expense_category`, columna `trip_expenses.category_id`; mismo paso «expandir» y mismo
+  trigger `sync_enum_catalog`; 8 por usuario, y una propia se apoya en una interna).
+  ✅ Preparados (rama `feat/catalogo-tipos-de-espacio`; **trae la migración `20261224130000`, que se aplica a la base remota solo
+  con aprobación**; la app nueva depende de su columna, así que no se despliega antes): **tipos de espacio compartido**
+  (`space_kind`, columna `collab_spaces.kind_id`; 5 por usuario). A diferencia de los demás, el espacio lo ven todos sus miembros y el
+  catálogo es de cada usuario. Diseño: el tipo es del catálogo del **dueño** del espacio; una política de solo lectura
+  (`can_read_space_kind`, SECURITY DEFINER) deja a los miembros activos y a los invitados leer **únicamente** el tipo de los espacios a
+  los que pertenecen (renombrarlo se ve en todos, sin exponer el resto del catálogo), y una guarda nueva
+  (`enforce_collab_kind_owner`) impide que un miembro use ese tipo en un espacio propio. Cambia además `sync_enum_catalog` para
+  leer el dueño de `owner_id` cuando la tabla no tiene `user_id`. **Queda fuera** las **preferencias de viaje**: alimentan el prompt
+  del itinerario de Neto (`packages/finn`) y cada valor lleva su frase; hacerlas editables exige decidir cómo se redactan
+  (**Sonnet** una vez decidido).
   Pendientes (la base ya está lista y aplicada el 2026-12-23): el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.
@@ -425,9 +431,9 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     sus cuentas y tarjetas) o se conserva el texto. Mismo mecanismo que los tipos de ingreso; se decide una sola vez en el diseño.
   - **Préstamos familiares** (pedido 2026-12-23): categoría de destino (12 textos copiados en dos pantallas) y modalidad de entrega
     (7 valores con lógica), más los deudores y acreedores, hoy escritos de cero en cada préstamo o deuda (texto libre). Detalle en MOD-13.
-  - **Otras listas fijas en formularios, candidatas a catálogo:** tipos de espacio compartido y las
-    preferencias de viaje (ver Estado: necesitan diseño propio). (Ya hechos: tipos de meta, de activo y de deuda/pasivo,
-    categorías de gasto de viaje y de préstamo.) Tipos de inversión y de
+  - **Otras listas fijas en formularios, candidatas a catálogo:** las
+    preferencias de viaje (ver Estado: necesitan decidir cómo se redactan). (Ya hechos: tipos de meta, de activo y de deuda/pasivo,
+    tipos de espacio compartido, categorías de gasto de viaje y de préstamo.) Tipos de inversión y de
     cuenta: revisar caso por caso, porque algunos activan lógica (p. ej. cripto trae precios, tarjeta e inversión tienen su propio flujo).
   - **No deben ser configurables** (mueven cálculos): frecuencias de recurrencia, modos de presupuesto, estados, roles, estrategias
     de deuda y plan de suscripción.

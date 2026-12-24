@@ -4,6 +4,7 @@ import {
   GOAL_BEHAVIOR_LABELS,
   INCOME_BEHAVIOR_LABELS,
   LIABILITY_BEHAVIOR_LABELS,
+  SPACE_KIND_BEHAVIOR_LABELS,
   TRIP_EXPENSE_BEHAVIOR_LABELS,
   type CatalogKind,
 } from '@flowfinance/shared/schemas';
@@ -24,6 +25,7 @@ export type ManagedKind = Extract<
   | 'asset_type'
   | 'liability_type'
   | 'trip_expense_category'
+  | 'space_kind'
 >;
 
 export interface CatalogUi {
@@ -189,6 +191,24 @@ export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
       defaultValue: 'other',
       question: 'Se parece a',
       hint: 'Es la categoría interna a la que más se parece. El gasto del viaje se suma igual.',
+    },
+  },
+  space_kind: {
+    path: '/app/configuracion/tipos-de-espacio',
+    title: 'Tipos de espacio compartido',
+    description:
+      'Para qué es el espacio: pareja, familia, compañeros de cuarto y los que agregues.',
+    singular: 'tipo de espacio',
+    nameLabel: 'Nombre del tipo de espacio',
+    placeholder: 'Grupo de viaje',
+    addHint:
+      'Aparece de inmediato al crear un espacio. Los miembros de tus espacios ven el nombre del tipo, nada más de esta lista.',
+    revalidate: ['/app/espacios', '/app/espacios/nuevo'],
+    behavior: {
+      labels: SPACE_KIND_BEHAVIOR_LABELS,
+      defaultValue: 'other',
+      question: 'Se parece a',
+      hint: 'Es el tipo interno al que más se parece. No cambia lo que pueden hacer los miembros.',
     },
   },
 };

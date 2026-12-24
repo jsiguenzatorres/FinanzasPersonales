@@ -4,6 +4,7 @@ import { deliveryMethodSchema } from './family-loan';
 import { goalTypeSchema } from './goal';
 import { assetTypeSchema, liabilityTypeSchema } from './net-worth';
 import { tripExpenseCategorySchema } from './trip';
+import { collabKinds } from './collab';
 import { uuidSchema } from './common';
 
 /**
@@ -17,6 +18,8 @@ import { uuidSchema } from './common';
  *  · goal_type, asset_type, liability_type: tipos de meta, de activo manual y de deuda o pasivo manual (las deudas y los
  *    pasivos comparten el mismo). Cada uno se apoya en un valor interno del enum de la base (`behavior`).
  *  · trip_expense_category: categorías de los gastos de un viaje (transporte, hospedaje…), también con valor interno.
+ *  · space_kind: tipo de espacio compartido (pareja, familia…), con valor interno. Es del catálogo del dueño del espacio
+ *    y lo leen los miembros de ese espacio.
  */
 export const CATALOG_KINDS = [
   'bank',
@@ -28,6 +31,7 @@ export const CATALOG_KINDS = [
   'asset_type',
   'liability_type',
   'trip_expense_category',
+  'space_kind',
 ] as const;
 
 export const catalogKindSchema = z.enum(CATALOG_KINDS);
@@ -111,6 +115,15 @@ export const TRIP_EXPENSE_BEHAVIOR_LABELS: Record<
   other: 'Otro',
 };
 
+/** Tipos de espacio compartido internos y cómo se llaman: sobre cuál se apoya un tipo propio. */
+export const SPACE_KIND_BEHAVIOR_LABELS: Record<(typeof collabKinds)[number], string> = {
+  couple: 'Pareja',
+  family: 'Familia',
+  roommates: 'Compañeros de cuarto',
+  business: 'Negocio',
+  other: 'Otro',
+};
+
 /**
  * Modalidades de entrega internas y cómo se llaman: sobre cuál se apoya una modalidad propia. De ese valor
  * depende la lógica del préstamo (compra o retiro con tarjeta piden la tarjeta; el retiro avisa de su costo).
@@ -156,13 +169,18 @@ export const catalogItemCreateSchema = z
       behavior: tripExpenseCategorySchema,
     }),
     z.object({
+      kind: z.literal('space_kind'),
+      label: catalogLabelSchema,
+      behavior: z.enum(collabKinds),
+    }),
+    z.object({
       kind: z.literal('liability_type'),
       label: catalogLabelSchema,
       behavior: liabilityTypeSchema.exclude(['credit_card']),
     }),
   ])
   .describe(
-    'Bancos, tipos de ingreso, de meta, de activo y de deuda, categorías de gasto de viaje, categoría y modalidad de entrega de préstamos, y parentescos',
+    'Bancos, tipos de ingreso, de meta, de activo y de deuda, categorías de gasto de viaje, tipos de espacio compartido, categoría y modalidad de entrega de préstamos, y parentescos',
   );
 
 export type CatalogItemCreateInput = z.infer<typeof catalogItemCreateSchema>;

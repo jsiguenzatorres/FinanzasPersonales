@@ -53,7 +53,7 @@ select is((select count(*) from public.catalog_items
             where user_id = 'a0a00000-0000-4000-8000-000000000001' and kind = 'trip_expense_category'),
           8::bigint, 'Un usuario nuevo recibe las 8 categorías de gasto de viaje (las del enum)');
 select is((select count(*) from public.catalog_items where user_id = 'a0a00000-0000-4000-8000-000000000001'),
-          74::bigint, '… y su catálogo completo suma 74 elementos');
+          79::bigint, '… y su catálogo completo suma 79 elementos');
 select is((select label from public.catalog_items
             where user_id = 'a0a00000-0000-4000-8000-000000000001' and kind = 'trip_expense_category' and code = 'fees'),
           'Trámites', 'Las categorías sembradas llevan el nombre en español');

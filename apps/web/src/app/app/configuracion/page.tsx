@@ -13,6 +13,7 @@ import {
   Tags,
   Target,
   Users,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -86,6 +87,12 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Categorías de gasto de viaje',
     description: 'En qué gastas durante un viaje: transporte, hospedaje, comida. Agrega las tuyas y renombra las que ya hay.',
     icon: Plane,
+  },
+  {
+    href: '/app/configuracion/tipos-de-espacio',
+    title: 'Tipos de espacio compartido',
+    description: 'Para qué es un espacio: pareja, familia, compañeros de cuarto. Agrega los tuyos y renombra los que ya hay.',
+    icon: UsersRound,
   },
 ];
 
