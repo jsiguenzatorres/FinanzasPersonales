@@ -340,8 +340,9 @@ FlowScore (transversal) usa esto como uno de los componentes.
 
 ### 5.7 Compras a cuotas con intereses — DISEÑO (2026-12-24, sin implementar)
 
-> **Estado:** diseño aprobado para revisar; no hay código ni migración. Los supuestos S1–S4 se confirman con una compra real
-> (ver «Cómo validar los supuestos»). Cada paso de implementación nuevo que toque la base remota necesita aprobación y respaldo.
+> **Estado (2026-12-24):** diseño + **paso 1 hecho** (la matemática pura, en `packages/shared/src/utils/installments.ts`, sin
+> migración y sin efecto en pantalla). Pasos 2 a 5 pendientes. Los supuestos S1–S4 se confirman con una compra real (ver «Cómo
+> validar los supuestos»). Cada paso que toque la base remota necesita aprobación y respaldo.
 
 **Qué es.** Una compra con tarjeta de crédito que el banco financia con una tasa mayor a 0: reserva el **capital** completo en el
 cupo y cada mes factura una **cuota nivelada** (capital + interés sobre el saldo de capital). A diferencia de las cuotas sin
@@ -385,8 +386,10 @@ cuota 2: capital $91.26 + interés $22.21; cuota 12: capital $111.27 + interés 
 **Cálculo (funciones puras en `packages/shared/src/utils/installments.ts`).**
 - `installmentSchedule(capital, tasa, cuotas)`: tabla de cuotas (cuota, capital, interés, saldo); con tasa 0 equivale al reparto actual.
   Se contrasta contra `computeAmortization` (interés compuesto) en las pruebas.
-- `planProgress` incorpora la tabla: `pending_amount` pasa a ser el **capital** por facturar (lo que el banco reserva en el cupo
-  pero aún no cobra); `next_amount` es la cuota k completa; nuevos `interest_billed` e `interest_total`. Sin tasa, todo da lo de hoy.
+- `planProgress` usa la tabla cuando el plan tiene tasa (`interest_rate_annual > 0`): `pending_amount` es el **capital** por
+  facturar (lo que el banco reserva en el cupo pero aún no cobra) y `next_amount` la cuota completa; sin tasa, todo da lo de
+  hoy. `planInterest(plan, hoy)` da el interés ya facturado, el pendiente y el total, y `effectiveAnnualRate(tasa)` la tasa efectiva
+  anual (24 % nominal = 26.82 %). `installmentSchedule(capital, tasa, cuotas, cuotaDelBanco?)` acepta la cuota real del banco.
 - `pendingToBill` y `dueNow` mantienen su fórmula: exigible = saldo − capital por facturar. Al facturarse la cuota k, el interés
   registrado sube el saldo y la parte de capital deja de estar «por facturar», así que el exigible sube exactamente en la cuota k.
 - Quién dispara el registro: el mismo punto de lectura que ya deja al día los planes terminados (`fetchActivePlans`), antes de
@@ -411,7 +414,7 @@ cuota 2: capital $91.26 + interés $22.21; cuota 12: capital $111.27 + interés 
 - *Neto (contexto):* tasa e intereses totales/pagados por plan para que pueda aconsejar «si adelantas $X ahorras $Y».
 
 **Pasos y modelo sugerido (regla: diseñar con el fuerte, ejecutar con el barato).**
-1. **Matemática y reglas puras, sin migración** — *Sonnet*: `installmentSchedule`, `planProgress` ampliado, pruebas con el ejemplo de arriba (y con tasa 0 = comportamiento actual).
+1. ✅ **Hecho (2026-12-24, PR 30). Matemática y reglas puras, sin migración** — *Sonnet*: `installmentSchedule`, `planProgress` ampliado, `planInterest`, `effectiveAnnualRate`. Pruebas: el ejemplo de arriba; **contraste con `computeAmortization`** (280 combinaciones de capital, tasa y cuotas dan los mismos centavos en cada cuota); con tasa 0 es idéntico a `splitInstallments`; el capital siempre suma exacto; y el invariante «exigible = cuotas ya facturadas» cuando el interés facturado está en el saldo. Dos precisiones: la tasa mensual se calcula con el mismo orden de operaciones que los préstamos (si no, 1200 al 12.5 % en 18 cuotas da $122.23 en vez de $122.24: un empate de redondeo); y con un capital tan chico que no alcanza para tantas cuotas, las últimas salen en 0 (el alta ya rechaza cuotas menores a $0.01).
 2. **Migración + función de registro + pruebas pgTAP** — *Opus/Fable* revisa el diseño de dinero e idempotencia; *Sonnet* escribe la migración y las pruebas. Aprobación y respaldo antes de aplicar a la base remota; mezclar el código solo después.
 3. **Alta, vista previa y lectura** — *Sonnet*: formulario con intereses, creación del plan, registro al leer, pantallas de Tarjetas y detalle.
 4. **Editar, cancelar y reglas de borde** — *Sonnet*, con revisión de *Opus* de los casos que mueven dinero (cancelar con intereses registrados, anular la compra).

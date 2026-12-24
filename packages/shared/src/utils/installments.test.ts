@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { computeAmortization } from './amortization';
 import {
   billingDate,
   dueNow,
+  effectiveAnnualRate,
+  installmentSchedule,
   type InstallmentPlanLike,
   pendingToBill,
+  planInterest,
   planProgress,
   planStatusAt,
   proposedFirstBillingDate,
@@ -270,5 +274,292 @@ describe('installmentPlanInputSchema', () => {
     expect(
       installmentPlanInputSchema.safeParse({ ...ok, first_billing_date: '15/01/2027' }).success,
     ).toBe(false);
+  });
+});
+
+// ─── Cuotas CON intereses (diseño: docs/modules/mod-15-tarjetas.md §5.7) ─────────────────────────────────────────
+
+const sum2 = (values: number[]): number =>
+  Math.round(values.reduce((a, b) => a + b * 100, 0)) / 100;
+
+describe('installmentSchedule', () => {
+  // El ejemplo de referencia del diseño: $1,200 al 24 % anual en 12 cuotas.
+  const ejemplo = installmentSchedule(1200, 24, 12);
+
+  it('el ejemplo de referencia: cuota $113.47, la última $113.50 e intereses por $161.67', () => {
+    expect(ejemplo.installment_amount).toBe(113.47);
+    expect(ejemplo.last_amount).toBe(113.5);
+    expect(ejemplo.total_interest).toBe(161.67);
+    expect(ejemplo.total_payable).toBe(1361.67);
+    expect(ejemplo.rows).toHaveLength(12);
+  });
+
+  it('reparte cada cuota en capital e interés sobre el saldo (cuotas 1, 2 y 12)', () => {
+    expect(ejemplo.rows[0]).toEqual({
+      number: 1,
+      payment: 113.47,
+      capital: 89.47,
+      interest: 24,
+      balance_after: 1110.53,
+    });
+    expect(ejemplo.rows[1]).toMatchObject({ capital: 91.26, interest: 22.21 });
+    expect(ejemplo.rows[11]).toEqual({
+      number: 12,
+      payment: 113.5,
+      capital: 111.27,
+      interest: 2.23,
+      balance_after: 0,
+    });
+  });
+
+  it('el capital de todas las cuotas suma exacto el capital y las cuotas suman lo que se pagará', () => {
+    expect(sum2(ejemplo.rows.map((r) => r.capital))).toBe(1200);
+    expect(sum2(ejemplo.rows.map((r) => r.payment))).toBe(ejemplo.total_payable);
+    expect(sum2(ejemplo.rows.map((r) => r.interest))).toBe(ejemplo.total_interest);
+  });
+
+  it('da los mismos números que los préstamos con interés compuesto (computeAmortization)', () => {
+    const capitales = [100, 250.55, 1200, 9999.99, 15000];
+    const tasas = [1, 6, 12.5, 18, 24, 36, 59.99];
+    const cuotas = [2, 3, 6, 12, 18, 24, 36, 60];
+    let comparadas = 0;
+    for (const capital of capitales) {
+      for (const tasa of tasas) {
+        for (const n of cuotas) {
+          const mia = installmentSchedule(capital, tasa, n);
+          const prestamo = computeAmortization({
+            principal: capital,
+            interest_rate_monthly: tasa / 12,
+            term_months: n,
+            interest_type: 'compound',
+            start_date: '2027-01-01',
+            payment_day: 1,
+          });
+          const etiqueta = `${capital} al ${tasa}% en ${n}`;
+          expect(mia.installment_amount, etiqueta).toBe(prestamo.monthly_payment);
+          expect(mia.total_interest, etiqueta).toBe(prestamo.total_interest);
+          expect(mia.total_payable, etiqueta).toBe(prestamo.total_to_collect);
+          mia.rows.forEach((fila, i) => {
+            const otra = prestamo.schedule[i]!;
+            expect(
+              [fila.payment, fila.capital, fila.interest, fila.balance_after],
+              `${etiqueta} · cuota ${i + 1}`,
+            ).toEqual([
+              otra.payment,
+              otra.principal_portion,
+              otra.interest_portion,
+              otra.balance_after,
+            ]);
+          });
+          comparadas++;
+        }
+      }
+    }
+    expect(comparadas).toBe(280);
+  });
+
+  it('sin tasa es el reparto sin intereses de siempre (splitInstallments)', () => {
+    for (const total of [90, 100, 250.55, 987.65, 1234.57]) {
+      for (const n of [2, 3, 6, 7, 12, 60]) {
+        const reparto = splitInstallments(total, n);
+        const s = installmentSchedule(total, 0, n);
+        expect(s.installment_amount, `${total} en ${n}`).toBe(reparto.installment_amount);
+        expect(s.last_amount, `${total} en ${n}`).toBe(reparto.last_amount);
+        expect(s.total_interest).toBe(0);
+        expect(s.total_payable).toBe(total);
+        expect(s.rows.every((r) => r.interest === 0)).toBe(true);
+      }
+    }
+  });
+
+  it('con un capital tan chico que no alcanza para tantas cuotas, las últimas salen en 0 (quien llama lo rechaza)', () => {
+    const s = installmentSchedule(0.1, 0, 12);
+    expect(s.last_amount).toBe(0);
+    expect(sum2(s.rows.map((r) => r.capital))).toBe(0.1);
+  });
+
+  it('el saldo nunca es negativo, baja en cada cuota y termina en 0', () => {
+    for (const [capital, tasa, n] of [
+      [500, 30, 6],
+      [3333.33, 18, 36],
+      [75, 60, 24],
+      [10000, 0.5, 60],
+    ] as const) {
+      const { rows } = installmentSchedule(capital, tasa, n);
+      let anterior: number = capital;
+      for (const fila of rows) {
+        expect(fila.balance_after).toBeGreaterThanOrEqual(0);
+        expect(fila.balance_after).toBeLessThan(anterior);
+        anterior = fila.balance_after;
+      }
+      expect(rows.at(-1)!.balance_after).toBe(0);
+      expect(sum2(rows.map((r) => r.capital))).toBe(capital);
+    }
+  });
+
+  it('con la cuota que cobra el banco en lugar de la calculada, el capital sigue cuadrando y la última se ajusta', () => {
+    const s = installmentSchedule(1200, 24, 12, 115);
+    expect(s.installment_amount).toBe(115);
+    expect(s.rows[0]).toMatchObject({ payment: 115, interest: 24, capital: 91 });
+    expect(sum2(s.rows.map((r) => r.capital))).toBe(1200);
+    expect(s.last_amount).toBeLessThan(115); // paga menos de intereses porque amortizó más rápido
+    expect(s.total_interest).toBeLessThan(ejemplo.total_interest);
+  });
+
+  it('una cuota que no cubre el interés no amortiza, nunca da capital negativo y la última salda lo que queda', () => {
+    const s = installmentSchedule(1000, 60, 3, 10); // el interés mensual es $50
+    expect(s.rows[0]).toMatchObject({ capital: 0, interest: 50, payment: 50 });
+    expect(s.rows.every((r) => r.capital >= 0)).toBe(true);
+    expect(sum2(s.rows.map((r) => r.capital))).toBe(1000);
+    expect(s.rows[2]!.balance_after).toBe(0);
+  });
+
+  it('rechaza datos imposibles', () => {
+    expect(() => installmentSchedule(0, 24, 12)).toThrow(RangeError);
+    expect(() => installmentSchedule(-5, 24, 12)).toThrow(RangeError);
+    expect(() => installmentSchedule(Infinity, 24, 12)).toThrow(RangeError);
+    expect(() => installmentSchedule(1200, -1, 12)).toThrow(RangeError);
+    expect(() => installmentSchedule(1200, Number.NaN, 12)).toThrow(RangeError);
+    expect(() => installmentSchedule(1200, 24, 1)).toThrow(RangeError);
+    expect(() => installmentSchedule(1200, 24, 6.5)).toThrow(RangeError);
+    expect(() => installmentSchedule(1200, 24, 12, 0)).toThrow(RangeError);
+  });
+});
+
+describe('effectiveAnnualRate', () => {
+  it('convierte la tasa nominal anual con capitalización mensual', () => {
+    expect(effectiveAnnualRate(24)).toBe(26.82);
+    expect(effectiveAnnualRate(36)).toBe(42.58);
+    expect(effectiveAnnualRate(12)).toBe(12.68);
+  });
+
+  it('sin tasa es 0 y no acepta tasas negativas', () => {
+    expect(effectiveAnnualRate(0)).toBe(0);
+    expect(() => effectiveAnnualRate(-1)).toThrow(RangeError);
+  });
+});
+
+describe('planProgress de un plan con intereses', () => {
+  // $1,200 al 24 % en 12 cuotas; primer corte el 15 de enero de 2027.
+  const conInteres = (over: Partial<InstallmentPlanLike> = {}): InstallmentPlanLike =>
+    plan({
+      total_amount: 1200,
+      installments_count: 12,
+      installment_amount: 113.47,
+      interest_rate_annual: 24,
+      first_billing_date: '2027-01-15',
+      ...over,
+    });
+
+  it('antes del primer corte todo el capital sigue apartado en el cupo y la primera cuota es completa', () => {
+    expect(planProgress(conInteres(), '2027-01-14')).toEqual({
+      billed: 0,
+      remaining: 12,
+      pending_amount: 1200,
+      next_billing_date: '2027-01-15',
+      next_amount: 113.47,
+      completed: false,
+    });
+  });
+
+  it('al facturarse una cuota, lo apartado baja solo por su CAPITAL (no por la cuota completa)', () => {
+    const p = planProgress(conInteres(), '2027-01-15');
+    expect(p.billed).toBe(1);
+    expect(p.pending_amount).toBe(1110.53);
+    expect(p.next_billing_date).toBe('2027-02-15');
+    expect(p.next_amount).toBe(113.47);
+    expect(planProgress(conInteres(), '2027-03-20').pending_amount).toBe(926.19);
+  });
+
+  it('la última cuota es la que absorbe el redondeo y al facturarla no queda nada apartado', () => {
+    const casiFin = planProgress(conInteres(), '2027-11-15');
+    expect(casiFin.billed).toBe(11);
+    expect(casiFin.next_amount).toBe(113.5);
+    expect(casiFin.next_billing_date).toBe('2027-12-15');
+
+    expect(planProgress(conInteres(), '2027-12-15')).toEqual({
+      billed: 12,
+      remaining: 0,
+      pending_amount: 0,
+      next_billing_date: null,
+      next_amount: null,
+      completed: true,
+    });
+  });
+
+  it('el plan queda completado el día del último corte, igual que sin intereses', () => {
+    expect(planStatusAt(conInteres(), '2027-12-14')).toBe('active');
+    expect(planStatusAt(conInteres(), '2027-12-15')).toBe('completed');
+  });
+
+  it('lo exigible ahora es exactamente lo que el banco ya facturó, si el interés facturado está en el saldo', () => {
+    const plan2 = conInteres();
+    // Compra: el saldo sube por el capital. Nada se factura todavía.
+    expect(dueNow(1200, [plan2], '2027-01-14')).toBe(0);
+    // Dos cortes después, el interés de las dos cuotas ya está registrado en el saldo: 1200 + 24 + 22.21.
+    expect(pendingToBill([plan2], '2027-02-16')).toBe(1019.27);
+    expect(dueNow(1246.21, [plan2], '2027-02-16')).toBe(226.94); // 2 × 113.47
+    // Con otra compra normal de $50 en el saldo, solo se suma esa compra.
+    expect(dueNow(1296.21, [plan2], '2027-02-16')).toBe(276.94);
+  });
+
+  it('un plan con intereses cancelado ya no aparta nada', () => {
+    expect(pendingToBill([conInteres({ status: 'cancelled' })], '2027-01-14')).toBe(0);
+  });
+
+  it('un plan con tasa 0 o sin tasa se comporta como siempre', () => {
+    const base = plan();
+    expect(planProgress({ ...base, interest_rate_annual: 0 }, '2027-02-20')).toEqual(
+      planProgress(base, '2027-02-20'),
+    );
+  });
+});
+
+describe('planInterest', () => {
+  const conInteres: InstallmentPlanLike = {
+    total_amount: 1200,
+    installments_count: 12,
+    installment_amount: 113.47,
+    interest_rate_annual: 24,
+    first_billing_date: '2027-01-15',
+    status: 'active',
+  };
+
+  it('antes del primer corte todo el interés está por facturar', () => {
+    expect(planInterest(conInteres, '2027-01-14')).toEqual({
+      billed: 0,
+      pending: 161.67,
+      total: 161.67,
+    });
+  });
+
+  it('el interés facturado es el de las cuotas ya facturadas', () => {
+    expect(planInterest(conInteres, '2027-01-15')).toEqual({
+      billed: 24,
+      pending: 137.67,
+      total: 161.67,
+    });
+    expect(planInterest(conInteres, '2027-02-15')).toEqual({
+      billed: 46.21,
+      pending: 115.46,
+      total: 161.67,
+    });
+  });
+
+  it('al terminar se facturó todo', () => {
+    expect(planInterest(conInteres, '2027-12-15')).toEqual({
+      billed: 161.67,
+      pending: 0,
+      total: 161.67,
+    });
+    expect(planInterest(conInteres, '2030-01-01')).toEqual({
+      billed: 161.67,
+      pending: 0,
+      total: 161.67,
+    });
+  });
+
+  it('sin intereses todo es 0', () => {
+    expect(planInterest(plan(), '2027-02-20')).toEqual({ billed: 0, pending: 0, total: 0 });
   });
 });
