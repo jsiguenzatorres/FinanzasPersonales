@@ -21,6 +21,8 @@ export const goalCreateSchema = z.object({
   name: z.string().min(1, 'Ingresa un nombre para la meta').max(100),
   description: z.string().max(500).optional(),
   type: goalTypeSchema,
+  /** Tipo del catálogo del usuario; `type` (valor interno) sale de su comportamiento. */
+  goal_type_id: uuidSchema.optional(),
   target_amount: moneyAmountSchema.refine((v) => v > 0, { message: 'El monto debe ser mayor a 0' }),
   currency: currencyCodeSchema,
   account_id: uuidSchema.optional(),

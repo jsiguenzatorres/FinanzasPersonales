@@ -308,3 +308,39 @@ describe('catálogos de préstamos', () => {
     expect(updateMock).toHaveBeenCalledWith({ label: 'Alimentos y despensa' });
   });
 });
+
+describe('catálogos de meta, activo y deuda', () => {
+  it.each([
+    ['goal_type', 'Comprar una moto', 'purchase'],
+    ['asset_type', 'Equipo de trabajo', 'other'],
+    ['liability_type', 'Préstamo a una cooperativa', 'personal_loan'],
+  ])(
+    'un tipo propio de %s se guarda con el valor interno elegido',
+    async (kind, label, behavior) => {
+      singleMock.mockResolvedValue({ data: { id: ID_B, label, behavior }, error: null });
+      const result = await createCatalogItemQuickAction({ kind, label, behavior });
+      expect(result).toEqual({ ok: true, item: { id: ID_B, label, behavior, archived: false } });
+      expect(insertMock).toHaveBeenCalledWith(expect.objectContaining({ kind, label, behavior }));
+    },
+  );
+
+  it.each(['goal_type', 'asset_type', 'liability_type'])(
+    'un tipo de %s sin valor interno, o con uno que no le corresponde, se rechaza sin tocar la base',
+    async (kind) => {
+      expect((await createCatalogItemQuickAction({ kind, label: 'Propio' })).ok).toBe(false);
+      expect(
+        (await createCatalogItemQuickAction({ kind, label: 'Propio', behavior: 'salary' })).ok,
+      ).toBe(false);
+      expect(insertMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('desde Configuración, agregar un tipo de meta vuelve a su pantalla', async () => {
+    const url = await redirectOf(() =>
+      createCatalogItemAction(
+        formData({ kind: 'goal_type', label: 'Comprar una moto', behavior: 'purchase' }),
+      ),
+    );
+    expect(url).toMatch(/^\/app\/configuracion\/tipos-de-meta\?message=/);
+  });
+});

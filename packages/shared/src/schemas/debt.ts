@@ -12,6 +12,8 @@ export const debtCreateSchema = z.object({
   name: z.string().min(1, 'Ingresa un nombre').max(150),
   creditor: z.string().min(1, 'Ingresa el acreedor').max(150),
   type: debtTypeSchema,
+  /** Tipo del catálogo del usuario; `type` (valor interno) sale de su comportamiento. */
+  liability_type_id: uuidSchema.optional(),
   original_amount: moneyAmountSchema.refine((v) => v > 0, { message: 'El monto debe ser mayor a 0' }),
   current_balance: moneyAmountSchema.refine((v) => v > 0, { message: 'El saldo debe ser mayor a 0' }),
   currency: currencyCodeSchema,

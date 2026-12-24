@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSET_BEHAVIOR_LABELS,
   CATALOG_LABEL_MAX_LENGTH,
   DELIVERY_BEHAVIOR_LABELS,
+  GOAL_BEHAVIOR_LABELS,
   INCOME_BEHAVIOR_LABELS,
+  LIABILITY_BEHAVIOR_LABELS,
   catalogItemCreateSchema,
   catalogItemRenameSchema,
 } from './catalog';
 import { deliveryMethodSchema } from './family-loan';
 import { incomeTypeSchema } from './income';
+import { goalTypeSchema } from './goal';
+import { assetTypeSchema, liabilityTypeSchema } from './net-worth';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -119,6 +124,65 @@ describe('catálogos de préstamos', () => {
   it('DELIVERY_BEHAVIOR_LABELS tiene un nombre para cada forma interna, y solo para ellas', () => {
     expect(Object.keys(DELIVERY_BEHAVIOR_LABELS).sort()).toEqual(
       [...deliveryMethodSchema.options].sort(),
+    );
+  });
+});
+
+describe('catálogos de meta, activo y deuda', () => {
+  it('cada uno necesita decir en qué valor interno se apoya', () => {
+    for (const kind of ['goal_type', 'asset_type', 'liability_type']) {
+      expect(catalogItemCreateSchema.safeParse({ kind, label: 'Propio' }).success).toBe(false);
+      expect(
+        catalogItemCreateSchema.safeParse({ kind, label: 'Propio', behavior: 'inventado' }).success,
+      ).toBe(false);
+    }
+    const meta = catalogItemCreateSchema.safeParse({
+      kind: 'goal_type',
+      label: ' Comprar una moto ',
+      behavior: 'purchase',
+    });
+    expect(meta.success && meta.data).toEqual({
+      kind: 'goal_type',
+      label: 'Comprar una moto',
+      behavior: 'purchase',
+    });
+  });
+
+  it('un tipo de activo no se apoya en efectivo ni en inversión (nacen de las cuentas y las inversiones)', () => {
+    for (const behavior of ['cash', 'investment'])
+      expect(
+        catalogItemCreateSchema.safeParse({ kind: 'asset_type', label: 'X', behavior }).success,
+      ).toBe(false);
+    expect(
+      catalogItemCreateSchema.safeParse({ kind: 'asset_type', label: 'X', behavior: 'vehicle' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('un tipo de deuda no se apoya en la tarjeta de crédito (tiene su propio flujo)', () => {
+    expect(
+      catalogItemCreateSchema.safeParse({
+        kind: 'liability_type',
+        label: 'X',
+        behavior: 'credit_card',
+      }).success,
+    ).toBe(false);
+    expect(
+      catalogItemCreateSchema.safeParse({
+        kind: 'liability_type',
+        label: 'X',
+        behavior: 'mortgage',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('los nombres de los valores internos cubren los que se ofrecen y solo ellos', () => {
+    expect(Object.keys(GOAL_BEHAVIOR_LABELS).sort()).toEqual([...goalTypeSchema.options].sort());
+    expect(Object.keys(ASSET_BEHAVIOR_LABELS).sort()).toEqual(
+      assetTypeSchema.options.filter((v) => v !== 'cash' && v !== 'investment').sort(),
+    );
+    expect(Object.keys(LIABILITY_BEHAVIOR_LABELS).sort()).toEqual(
+      liabilityTypeSchema.options.filter((v) => v !== 'credit_card').sort(),
     );
   });
 });

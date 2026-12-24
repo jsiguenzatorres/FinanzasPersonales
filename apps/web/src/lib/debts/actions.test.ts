@@ -25,6 +25,13 @@ vi.mock('@/lib/contacts/queries', () => ({
   resolveContact: (...args: unknown[]) => resolveContactMock(...args),
 }));
 
+// El tipo de deuda del catálogo del usuario: cada prueba dice cuál es (o que no existe).
+type CatalogItem = { id: string; label: string; behavior: string | null } | null;
+const resolveCatalogItemMock = vi.fn<(...args: unknown[]) => Promise<CatalogItem>>();
+vi.mock('@/lib/catalogs/queries', () => ({
+  resolveCatalogItem: (...args: unknown[]) => resolveCatalogItemMock(...args),
+}));
+
 // El crédito al que se vincula un préstamo: cada prueba dice si existe y está activo.
 const resolveDebtMock = vi.fn<(...args: unknown[]) => Promise<{ id: string } | null>>();
 vi.mock('@/lib/debts/queries', () => ({
@@ -70,13 +77,14 @@ const {
 const USER_ID = '22222222-2222-4222-8222-222222222222';
 const CONTACT_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const DEBT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const TYPE_ID = 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1';
 
 function deuda(extra: Record<string, string> = {}): FormData {
   const fd = new FormData();
   const fields: Record<string, string> = {
     name: 'Préstamo de ejemplo',
     creditor: 'Escrito a mano',
-    type: 'personal_loan',
+    liability_type_id: TYPE_ID,
     original_amount: '1000',
     current_balance: '800',
     currency: 'USD',
@@ -102,7 +110,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
   resolveContactMock.mockResolvedValue(null);
-  currentDebt.mockResolvedValue({ data: { contact_id: null } });
+  currentDebt.mockResolvedValue({ data: { contact_id: null, liability_type_id: null } });
+  resolveCatalogItemMock.mockResolvedValue({
+    id: TYPE_ID,
+    label: 'Préstamo personal',
+    behavior: 'personal_loan',
+  });
   updateEq.mockResolvedValue({ error: null });
   resolveDebtMock.mockResolvedValue(null);
   singleMock.mockResolvedValue({
@@ -409,5 +422,69 @@ describe('vincular préstamos a un crédito desde la deuda', () => {
       unlinkLoanFromDebtAction(form({ debt_id: DEBT_ID, loan_id: LOAN_ID })),
     );
     expect(decodeURIComponent(url)).toContain('falla de la base');
+  });
+});
+
+describe('tipo de deuda del catálogo', () => {
+  const hipoteca = { id: TYPE_ID, label: 'Mi hipoteca', behavior: 'mortgage' };
+
+  it('al crear, el valor interno sale del comportamiento del tipo elegido y se guarda su id', async () => {
+    resolveCatalogItemMock.mockResolvedValue(hipoteca);
+    await redirectOf(() => createDebtAction(deuda({ liability_type_id: TYPE_ID })));
+    expect(resolveCatalogItemMock).toHaveBeenCalledWith(
+      mockSupabase,
+      'liability_type',
+      TYPE_ID,
+      undefined,
+    );
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'mortgage', liability_type_id: TYPE_ID }),
+    );
+  });
+
+  it('un valor interno escrito a mano en el formulario no cuenta: manda el tipo del catálogo', async () => {
+    resolveCatalogItemMock.mockResolvedValue(hipoteca);
+    await redirectOf(() => createDebtAction(deuda({ type: 'student_loan' })));
+    expect(insertMock).toHaveBeenCalledWith(expect.objectContaining({ type: 'mortgage' }));
+  });
+
+  it('un tipo que no existe, es de otro o es de otra lista vuelve al formulario sin guardar', async () => {
+    resolveCatalogItemMock.mockResolvedValue(null);
+    const url = await redirectOf(() => createDebtAction(deuda()));
+    expect(url).toContain('/app/deudas/nueva?error=');
+    expect(decodeURIComponent(url)).toContain('tipo de deuda');
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it('sin elegir tipo no se guarda y ni siquiera consulta el catálogo', async () => {
+    const fd = deuda();
+    fd.delete('liability_type_id');
+    const url = await redirectOf(() => createDebtAction(fd));
+    expect(url).toContain('/app/deudas/nueva?error=');
+    expect(resolveCatalogItemMock).not.toHaveBeenCalled();
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it('al editar acepta el tipo que la deuda ya tenía aunque se haya ocultado, y guarda tipo e id', async () => {
+    currentDebt.mockResolvedValue({ data: { contact_id: null, liability_type_id: TYPE_ID } });
+    resolveCatalogItemMock.mockResolvedValue(hipoteca);
+    const url = await redirectOf(() => editDebtAction(deuda({ debt_id: DEBT_ID })));
+    expect(url).toBe(`/app/deudas/${DEBT_ID}`);
+    expect(resolveCatalogItemMock).toHaveBeenCalledWith(
+      mockSupabase,
+      'liability_type',
+      TYPE_ID,
+      TYPE_ID,
+    );
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'mortgage', liability_type_id: TYPE_ID }),
+    );
+  });
+
+  it('al editar, un tipo que no se puede usar vuelve al formulario de edición sin guardar', async () => {
+    resolveCatalogItemMock.mockResolvedValue(null);
+    const url = await redirectOf(() => editDebtAction(deuda({ debt_id: DEBT_ID })));
+    expect(url).toContain(`/app/deudas/${DEBT_ID}/editar?error=`);
+    expect(updateMock).not.toHaveBeenCalled();
   });
 });

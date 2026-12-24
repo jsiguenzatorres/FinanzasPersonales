@@ -2,21 +2,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { Target } from 'lucide-react';
+import { GOAL_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 import { deleteGoalAction } from '@/lib/goals/actions';
 import { ContributionForm } from './contribution-form';
 import { ConfettiBurst } from '@/components/confetti-burst';
-
-const TYPE_LABELS: Record<string, string> = {
-  emergency_fund: 'Fondo de emergencia',
-  savings: 'Ahorro',
-  debt_payoff: 'Pago de deuda',
-  purchase: 'Compra grande',
-  travel: 'Viaje',
-  education: 'Educación',
-  retirement: 'Retiro',
-  other: 'Otra',
-};
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activa',
@@ -43,6 +34,7 @@ export default async function GoalDetailPage({
 
   const { data: goal } = await supabase.from('goals').select('*').eq('id', id).single();
   if (!goal) notFound();
+  const goalTypeLabels = await fetchCatalogLabels(supabase, 'goal_type');
 
   const { data: contributions } = await supabase
     .from('goal_contributions')
@@ -75,7 +67,8 @@ export default async function GoalDetailPage({
             </div>
             <div>
               <p className="text-sm text-muted-foreground">
-                {TYPE_LABELS[goal.type] ?? goal.type} · {STATUS_LABELS[goal.status] ?? goal.status}
+                {typeLabel(goalTypeLabels, goal.goal_type_id, goal.type, GOAL_BEHAVIOR_LABELS)} ·{' '}
+                {STATUS_LABELS[goal.status] ?? goal.status}
               </p>
               <p className="font-mono text-2xl text-ff-green">{fmt(goal.current_amount)}</p>
               <p className="text-xs text-muted-foreground">de {fmt(goal.target_amount)}</p>

@@ -15,9 +15,10 @@ export default async function EditDebtPage({
   const { data: debt } = await supabase.from('debts').select('*').eq('id', id).single();
   if (!debt) notFound();
 
-  const [contacts, relationships] = await Promise.all([
+  const [contacts, relationships, debtTypes] = await Promise.all([
     fetchContactOptions(supabase, 'creditor', debt.contact_id),
     fetchCatalogOptions(supabase, 'relationship'),
+    fetchCatalogOptions(supabase, 'liability_type', debt.liability_type_id),
   ]);
 
   return (
@@ -25,12 +26,13 @@ export default async function EditDebtPage({
       <DebtForm
         contacts={contacts}
         relationships={relationships}
+        debtTypes={debtTypes}
         initialValues={{
           contact_id: debt.contact_id ?? '',
           id: debt.id,
           name: debt.name,
           creditor: debt.creditor,
-          type: debt.type,
+          liability_type_id: debt.liability_type_id ?? '',
           original_amount: String(debt.original_amount),
           current_balance: String(debt.current_balance),
           currency: debt.currency,

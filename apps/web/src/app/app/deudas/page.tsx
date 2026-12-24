@@ -1,15 +1,9 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { TrendingDown, Flame, CheckCircle2 } from 'lucide-react';
+import { LIABILITY_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-
-const TYPE_LABELS: Record<string, string> = {
-  personal_loan: 'Préstamo personal',
-  mortgage: 'Hipoteca',
-  auto_loan: 'Préstamo de auto',
-  student_loan: 'Préstamo estudiantil',
-  other: 'Otra',
-};
+import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activa',
@@ -32,6 +26,7 @@ export default async function DebtsPage({
     .is('deleted_at', null)
     .order('status', { ascending: true })
     .order('payoff_priority', { ascending: true, nullsFirst: false });
+  const debtTypeLabels = await fetchCatalogLabels(supabase, 'liability_type');
 
   const active = (debts ?? []).filter((d) => d.status === 'active');
   const totalOwed = active.reduce((sum, d) => sum + d.current_balance, 0);
@@ -128,7 +123,7 @@ export default async function DebtsPage({
                   <p className="text-xs text-muted-foreground">
                     {debt.creditor}
                     {debt.credit_reference ? ` (ref. ${debt.credit_reference})` : ''} ·{' '}
-                    {TYPE_LABELS[debt.type] ?? debt.type} · {debt.interest_rate_annual}% anual
+                    {typeLabel(debtTypeLabels, debt.liability_type_id, debt.type, LIABILITY_BEHAVIOR_LABELS)} · {debt.interest_rate_annual}% anual
                   </p>
                 </div>
                 <div className="shrink-0 text-right">

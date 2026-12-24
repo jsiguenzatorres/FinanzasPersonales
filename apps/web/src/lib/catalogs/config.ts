@@ -1,6 +1,9 @@
 import {
+  ASSET_BEHAVIOR_LABELS,
   DELIVERY_BEHAVIOR_LABELS,
+  GOAL_BEHAVIOR_LABELS,
   INCOME_BEHAVIOR_LABELS,
+  LIABILITY_BEHAVIOR_LABELS,
   type CatalogKind,
 } from '@flowfinance/shared/schemas';
 
@@ -11,7 +14,14 @@ import {
  */
 export type ManagedKind = Extract<
   CatalogKind,
-  'bank' | 'income_type' | 'loan_category' | 'loan_delivery_mode' | 'relationship'
+  | 'bank'
+  | 'income_type'
+  | 'loan_category'
+  | 'loan_delivery_mode'
+  | 'relationship'
+  | 'goal_type'
+  | 'asset_type'
+  | 'liability_type'
 >;
 
 export interface CatalogUi {
@@ -111,6 +121,56 @@ export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
       '/app/mi-cartera',
       '/app/deudas',
     ],
+  },
+  goal_type: {
+    path: '/app/configuracion/tipos-de-meta',
+    title: 'Tipos de meta',
+    description: 'Para qué ahorras: fondo de emergencia, viaje, retiro y los que agregues.',
+    singular: 'tipo de meta',
+    nameLabel: 'Nombre del tipo de meta',
+    placeholder: 'Comprar una moto',
+    addHint: 'Aparece de inmediato al crear o editar una meta.',
+    revalidate: ['/app/metas', '/app/metas/nueva'],
+    behavior: {
+      labels: GOAL_BEHAVIOR_LABELS,
+      defaultValue: 'other',
+      question: 'Se parece a',
+      hint: 'Es el tipo interno al que más se parece. No cambia cómo se calcula tu meta.',
+    },
+  },
+  asset_type: {
+    path: '/app/configuracion/tipos-de-activo',
+    title: 'Tipos de activo',
+    description:
+      'Lo que tienes y suma a tu patrimonio: bienes raíces, vehículo y los que agregues.',
+    singular: 'tipo de activo',
+    nameLabel: 'Nombre del tipo de activo',
+    placeholder: 'Equipo de trabajo',
+    addHint: 'Aparece de inmediato al agregar un activo.',
+    revalidate: ['/app/patrimonio', '/app/patrimonio/activos'],
+    behavior: {
+      labels: ASSET_BEHAVIOR_LABELS,
+      defaultValue: 'other',
+      question: 'Se parece a',
+      hint: 'Es el tipo interno al que más se parece. Tu patrimonio se suma igual.',
+    },
+  },
+  liability_type: {
+    path: '/app/configuracion/tipos-de-deuda',
+    title: 'Tipos de deuda',
+    description:
+      'Cómo clasificas lo que debes (deudas y pasivos): préstamo, hipoteca y los que agregues.',
+    singular: 'tipo de deuda',
+    nameLabel: 'Nombre del tipo de deuda',
+    placeholder: 'Préstamo a una cooperativa',
+    addHint: 'Aparece de inmediato en tus deudas y pasivos.',
+    revalidate: ['/app/deudas', '/app/patrimonio', '/app/patrimonio/pasivos'],
+    behavior: {
+      labels: LIABILITY_BEHAVIOR_LABELS,
+      defaultValue: 'other',
+      question: 'Se parece a',
+      hint: 'Es el tipo interno al que más se parece. Tus saldos se suman igual.',
+    },
   },
 };
 

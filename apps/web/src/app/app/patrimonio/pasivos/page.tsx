@@ -8,28 +8,26 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { TrendingDown } from 'lucide-react';
+import { LIABILITY_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
+import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 import { createManualLiabilityAction, deleteManualLiabilityAction } from '@/lib/net-worth/actions';
-
-const LIABILITY_TYPES = [
-  { value: 'personal_loan', label: 'Préstamo personal' },
-  { value: 'mortgage', label: 'Hipoteca' },
-  { value: 'auto_loan', label: 'Crédito de auto' },
-  { value: 'student_loan', label: 'Crédito educativo' },
-  { value: 'other', label: 'Otro' },
-];
 
 export default async function ManualLiabilitiesPage() {
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: liabilities }, { data: currencies }] = await Promise.all([
+  const [{ data: liabilities }, { data: currencies }, liabilityTypes, liabilityTypeLabels] = await Promise.all([
     supabase
       .from('manual_liabilities')
       .select('*')
       .eq('is_active', true)
       .order('created_at', { ascending: false }),
     supabase.from('currencies').select('code').eq('is_active', true).order('code'),
+    fetchCatalogOptions(supabase, 'liability_type'),
+    fetchCatalogLabels(supabase, 'liability_type'),
   ]);
 
   return (
@@ -49,21 +47,13 @@ export default async function ManualLiabilitiesPage() {
               <Label htmlFor="name">Nombre</Label>
               <Input id="name" name="name" required placeholder="Préstamo BBVA auto" />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="type">Tipo</Label>
-              <select
-                id="type"
-                name="type"
-                required
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {LIABILITY_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CatalogSelect
+              kind="liability_type"
+              name="liability_type_id"
+              label="Tipo"
+              options={liabilityTypes}
+              required
+            />
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="amount">Monto</Label>
@@ -103,7 +93,7 @@ export default async function ManualLiabilitiesPage() {
               <div>
                 <p className="font-medium">{l.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {LIABILITY_TYPES.find((t) => t.value === l.type)?.label ?? l.type}
+                  {typeLabel(liabilityTypeLabels, l.liability_type_id, l.type, LIABILITY_BEHAVIOR_LABELS)}
                 </p>
               </div>
               <div className="flex items-center gap-3">

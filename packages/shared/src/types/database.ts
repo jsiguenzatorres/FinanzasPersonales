@@ -1383,6 +1383,7 @@ export type Database = {
           end_date: string | null
           id: string
           interest_rate_annual: number
+          liability_type_id: string | null
           monthly_payment: number | null
           name: string
           next_payment_amount: number | null
@@ -1411,6 +1412,7 @@ export type Database = {
           end_date?: string | null
           id?: string
           interest_rate_annual: number
+          liability_type_id?: string | null
           monthly_payment?: number | null
           name: string
           next_payment_amount?: number | null
@@ -1438,6 +1440,7 @@ export type Database = {
           end_date?: string | null
           id?: string
           interest_rate_annual?: number
+          liability_type_id?: string | null
           monthly_payment?: number | null
           name?: string
           next_payment_amount?: number | null
@@ -1454,6 +1457,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "debts_liability_type_id_fkey"
+            columns: ["liability_type_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "debts_contact_id_fkey"
             columns: ["contact_id"]
@@ -2166,6 +2176,7 @@ export type Database = {
           current_amount: number
           deleted_at: string | null
           description: string | null
+          goal_type_id: string | null
           icon: string | null
           id: string
           monthly_contribution: number | null
@@ -2195,6 +2206,7 @@ export type Database = {
           current_amount?: number
           deleted_at?: string | null
           description?: string | null
+          goal_type_id?: string | null
           icon?: string | null
           id?: string
           monthly_contribution?: number | null
@@ -2223,6 +2235,7 @@ export type Database = {
           current_amount?: number
           deleted_at?: string | null
           description?: string | null
+          goal_type_id?: string | null
           icon?: string | null
           id?: string
           monthly_contribution?: number | null
@@ -2238,6 +2251,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "goals_goal_type_id_fkey"
+            columns: ["goal_type_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "goals_account_id_fkey"
             columns: ["account_id"]
@@ -2819,6 +2839,7 @@ export type Database = {
         Row: {
           acquired_date: string | null
           appreciation_rate_yr: number | null
+          asset_type_id: string | null
           created_at: string
           currency: string
           id: string
@@ -2834,6 +2855,7 @@ export type Database = {
         Insert: {
           acquired_date?: string | null
           appreciation_rate_yr?: number | null
+          asset_type_id?: string | null
           created_at?: string
           currency?: string
           id?: string
@@ -2848,6 +2870,7 @@ export type Database = {
         Update: {
           acquired_date?: string | null
           appreciation_rate_yr?: number | null
+          asset_type_id?: string | null
           created_at?: string
           currency?: string
           id?: string
@@ -2860,6 +2883,13 @@ export type Database = {
           value?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "manual_assets_asset_type_id_fkey"
+            columns: ["asset_type_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "manual_assets_currency_fkey"
             columns: ["currency"]
@@ -2883,6 +2913,7 @@ export type Database = {
           currency: string
           id: string
           is_active: boolean
+          liability_type_id: string | null
           name: string
           notes: string | null
           type: Database["public"]["Enums"]["liability_type"]
@@ -2896,6 +2927,7 @@ export type Database = {
           currency?: string
           id?: string
           is_active?: boolean
+          liability_type_id?: string | null
           name: string
           notes?: string | null
           type: Database["public"]["Enums"]["liability_type"]
@@ -2908,6 +2940,7 @@ export type Database = {
           currency?: string
           id?: string
           is_active?: boolean
+          liability_type_id?: string | null
           name?: string
           notes?: string | null
           type?: Database["public"]["Enums"]["liability_type"]
@@ -2915,6 +2948,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "manual_liabilities_liability_type_id_fkey"
+            columns: ["liability_type_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "manual_liabilities_currency_fkey"
             columns: ["currency"]

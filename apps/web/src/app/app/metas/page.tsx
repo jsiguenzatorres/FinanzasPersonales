@@ -10,18 +10,9 @@ import {
   Landmark,
   Target,
 } from 'lucide-react';
+import { GOAL_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-
-const TYPE_LABELS: Record<string, string> = {
-  emergency_fund: 'Fondo de emergencia',
-  savings: 'Ahorro',
-  debt_payoff: 'Pago de deuda',
-  purchase: 'Compra grande',
-  travel: 'Viaje',
-  education: 'Educación',
-  retirement: 'Retiro',
-  other: 'Otra',
-};
+import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activa',
@@ -49,6 +40,7 @@ export default async function GoalsPage() {
     .is('deleted_at', null)
     .order('status', { ascending: true })
     .order('priority', { ascending: true });
+  const goalTypeLabels = await fetchCatalogLabels(supabase, 'goal_type');
 
   return (
     <div className="space-y-6">
@@ -98,7 +90,7 @@ export default async function GoalsPage() {
                       <div className="min-w-0">
                         <p className="truncate font-medium">{goal.name}</p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {TYPE_LABELS[goal.type] ?? goal.type} · {STATUS_LABELS[goal.status] ?? goal.status}
+                          {typeLabel(goalTypeLabels, goal.goal_type_id, goal.type, GOAL_BEHAVIOR_LABELS)} · {STATUS_LABELS[goal.status] ?? goal.status}
                         </p>
                       </div>
                     </div>

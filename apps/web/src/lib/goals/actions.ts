@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { goalCreateSchema, goalUpdateSchema, goalContributionCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveCatalogItem } from '@/lib/catalogs/queries';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 
@@ -31,11 +32,22 @@ async function activeAutoContributionSum(
   return (data ?? []).reduce((sum, g) => sum + (g.auto_contribution_pct ?? 0), 0);
 }
 
+const GOAL_TYPE_ERROR = 'Elige el tipo de meta.';
+
 export async function createGoalAction(formData: FormData) {
+  const supabase = await createSupabaseServerClient();
+
+  // El tipo sale del catálogo del usuario; `type` (valor interno) se deduce de su comportamiento.
+  const typeId = formData.get('goal_type_id');
+  const goalType =
+    typeof typeId === 'string' && typeId ? await resolveCatalogItem(supabase, 'goal_type', typeId) : null;
+  if (!goalType) redirect('/app/metas/nueva?error=' + encodeURIComponent(GOAL_TYPE_ERROR));
+
   const raw = {
     name: formData.get('name'),
     description: formData.get('description') || undefined,
-    type: formData.get('type'),
+    type: goalType.behavior,
+    goal_type_id: goalType.id,
     target_amount: Number(formData.get('target_amount')),
     currency: formData.get('currency'),
     account_id: formData.get('account_id') || undefined,
@@ -57,7 +69,6 @@ export async function createGoalAction(formData: FormData) {
     redirect('/app/metas/nueva?error=' + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -81,6 +92,7 @@ export async function createGoalAction(formData: FormData) {
     name: parsed.data.name,
     description: parsed.data.description ?? null,
     type: parsed.data.type,
+    goal_type_id: parsed.data.goal_type_id ?? null,
     target_amount: parsed.data.target_amount,
     currency: parsed.data.currency,
     account_id: parsed.data.account_id ?? null,
