@@ -59,6 +59,11 @@ export function InstallmentSummary({
           </Link>
         </p>
       )}
+      <p>
+        <Link href={`/app/tarjetas/planes/${plan.id}/editar`} className="underline">
+          Editar cuotas
+        </Link>
+      </p>
     </div>
   );
 }

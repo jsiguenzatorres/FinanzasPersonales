@@ -56,4 +56,16 @@ describe('InstallmentSummary', () => {
   it('sin tarjeta conocida no inventa un nombre', () => {
     expect(html(plan(), '2027-01-10', '')).not.toContain(' con ');
   });
+
+  it('ofrece editar las cuotas de un plan activo, con el id del plan', () => {
+    const salida = html(plan(), '2027-01-10');
+    expect(salida).toContain(
+      'href="/app/tarjetas/planes/11111111-1111-4111-8111-111111111111/editar"',
+    );
+    expect(salida).toContain('Editar cuotas');
+  });
+
+  it('un plan cancelado no se puede editar', () => {
+    expect(html(plan({ status: 'cancelled' }), '2027-01-10')).not.toContain('Editar cuotas');
+  });
 });

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { installmentPlanInputSchema, type InstallmentPlanInput } from '@flowfinance/shared/schemas';
 import { splitInstallments } from '@flowfinance/shared/utils';
+import { isRealIsoDate } from './edit';
 
 type Client = SupabaseClient<Database>;
 
@@ -34,6 +35,9 @@ export function readInstallmentForm(
       error: parsed.error.issues[0]?.message ?? 'Revisa los datos de las cuotas.',
     };
   }
+  if (!isRealIsoDate(parsed.data.first_billing_date)) {
+    return { ok: false, error: 'Indica una fecha válida para el primer corte.' };
+  }
   if (parsed.data.first_billing_date < purchaseDate) {
     return { ok: false, error: 'El primer corte de las cuotas no puede ser anterior a la compra.' };
   }
@@ -56,8 +60,11 @@ export async function createInstallmentPlan(
     plan: InstallmentPlanInput;
   },
 ): Promise<InstallmentCreateResult> {
-  const { installment_amount } = splitInstallments(args.total, args.plan.installments_count);
-  if (!(installment_amount >= 0.01)) {
+  const { installment_amount, last_amount } = splitInstallments(
+    args.total,
+    args.plan.installments_count,
+  );
+  if (!(installment_amount >= 0.01 && last_amount >= 0.01)) {
     return { ok: false, error: 'El monto es muy pequeño para repartirlo en tantas cuotas.' };
   }
 

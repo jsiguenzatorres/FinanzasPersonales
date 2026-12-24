@@ -252,6 +252,9 @@ export default async function CreditCardsPage() {
                     <p className="font-mono text-sm">{money(progress.pending_amount, currency)}</p>
                     <p className="text-xs text-muted-foreground">por facturar</p>
                   </div>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/app/tarjetas/planes/${plan.id}/editar`}>Editar cuotas</Link>
+                  </Button>
                   <form action={cancelInstallmentPlanAction}>
                     <input type="hidden" name="plan_id" value={plan.id} />
                     <Button type="submit" variant="ghost" size="sm" className="text-ff-red">
