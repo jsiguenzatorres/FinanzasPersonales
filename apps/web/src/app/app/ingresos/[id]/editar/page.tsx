@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { IncomeForm } from '../../nueva/income-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { withAccountLabels } from '@/lib/accounts/account-code';
 
 export default async function EditIncomePage({
   params,
@@ -16,7 +17,7 @@ export default async function EditIncomePage({
     supabase.from('currencies').select('code, name').eq('is_active', true).order('code'),
     supabase
       .from('accounts')
-      .select('id, name, currency')
+      .select('id, name, currency, account_number_mask')
       .eq('is_archived', false)
       .order('created_at', { ascending: true }),
   ]);
@@ -30,7 +31,7 @@ export default async function EditIncomePage({
       <IncomeForm
         incomeTypes={incomeTypes}
         currencies={currencies ?? []}
-        accounts={accounts ?? []}
+        accounts={withAccountLabels(accounts)}
         goals={[]}
         initialValues={{
           id: income.id,

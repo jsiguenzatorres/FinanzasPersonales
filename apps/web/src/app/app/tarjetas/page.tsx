@@ -8,6 +8,7 @@ import { fetchActivePlans, groupPlansByCard, todayIso } from '@/lib/installments
 import { dueNow, pendingToBill, planProgress } from '@flowfinance/shared/utils';
 import { AnimatedNumber } from '@/components/animated-number';
 import { CARD_TYPE_LABELS } from '@flowfinance/shared/schemas';
+import { accountSelectLabel } from '@/lib/accounts/account-code';
 
 function utilizationColor(pct: number): string {
   if (pct < 30) return 'text-ff-green';
@@ -31,10 +32,20 @@ export default async function CreditCardsPage() {
     debitAccountIds.length > 0
       ? await supabase
           .from('accounts')
-          .select('id, name, balance, currency')
+          .select('id, name, balance, currency, account_number_mask')
           .in('id', debitAccountIds)
-      : { data: [] as { id: string; name: string; balance: number; currency: string }[] };
-  const debitAccountById = new Map((debitAccounts ?? []).map((a) => [a.id, a]));
+      : {
+          data: [] as {
+            id: string;
+            name: string;
+            balance: number;
+            currency: string;
+            account_number_mask: string | null;
+          }[],
+        };
+  const debitAccountById = new Map(
+    (debitAccounts ?? []).map((a) => [a.id, { ...a, name: accountSelectLabel(a) }]),
+  );
 
   // Compras a cuotas sin intereses: el saldo incluye lo que el banco aún no factura.
   const today = todayIso();

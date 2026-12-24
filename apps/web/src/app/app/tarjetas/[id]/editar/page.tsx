@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { CardForm } from '../../card-form';
+import { accountSelectLabel } from '@/lib/accounts/account-code';
 
 export default async function EditCreditCardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,10 +15,10 @@ export default async function EditCreditCardPage({ params }: { params: Promise<{
   if (card.card_type === 'debit' && card.debit_account_id) {
     const { data: account } = await supabase
       .from('accounts')
-      .select('name')
+      .select('name, account_number_mask')
       .eq('id', card.debit_account_id)
       .maybeSingle();
-    debitAccountName = account?.name ?? null;
+    debitAccountName = account ? accountSelectLabel(account) : null;
   }
 
   const banks = await fetchCatalogOptions(supabase, 'bank', card.bank_id);

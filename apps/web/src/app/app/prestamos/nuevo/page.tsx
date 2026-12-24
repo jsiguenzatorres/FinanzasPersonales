@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { fetchContactOptions } from '@/lib/contacts/queries';
 import { fetchDebtOptions } from '@/lib/debts/queries';
+import { withAccountLabels } from '@/lib/accounts/account-code';
 
 export default async function NewFamilyLoanPage({
   searchParams,
@@ -30,7 +31,7 @@ export default async function NewFamilyLoanPage({
     fetchDebtOptions(supabase),
     supabase
       .from('accounts')
-      .select('id, name, currency')
+      .select('id, name, currency, account_number_mask')
       .eq('is_archived', false)
       .order('created_at', { ascending: true }),
     supabase.from('currencies').select('code').eq('is_active', true).order('code'),
@@ -66,7 +67,7 @@ export default async function NewFamilyLoanPage({
         deliveryModes={deliveryModes}
         categories={categories}
         debts={debts}
-        accounts={accounts ?? []}
+        accounts={withAccountLabels(accounts)}
         cards={cardOptions}
         currencies={currencies ?? []}
         existingTransaction={existingTxResult.data ?? undefined}

@@ -12,6 +12,7 @@ import { Banknote } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
 import { createFamilyLoanPaymentAction } from '@/lib/loans/actions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { withAccountLabels } from '@/lib/accounts/account-code';
 
 export default async function NewLoanPaymentPage({
   params,
@@ -25,7 +26,7 @@ export default async function NewLoanPaymentPage({
     supabase.from('family_loans').select('id, person_name, balance, currency').eq('id', id).single(),
     supabase
       .from('accounts')
-      .select('id, name, currency')
+      .select('id, name, currency, account_number_mask')
       .eq('is_archived', false)
       .order('created_at', { ascending: true }),
   ]);
@@ -33,6 +34,8 @@ export default async function NewLoanPaymentPage({
   if (!loan) notFound();
 
   const fmt = (n: number) => new Intl.NumberFormat('es-SV', { style: 'currency', currency: loan.currency }).format(n);
+
+  const accountOptions = withAccountLabels(accounts);
 
   return (
     <div className="mx-auto max-w-md">
@@ -69,13 +72,13 @@ export default async function NewLoanPaymentPage({
                 required
                 className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {(accounts ?? []).map((a) => (
+                {accountOptions.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} ({a.currency})
                   </option>
                 ))}
               </select>
-              {(!accounts || accounts.length === 0) && (
+              {accountOptions.length === 0 && (
                 <p className="text-xs text-ff-red">No tienes cuentas activas registradas.</p>
               )}
             </div>
@@ -97,7 +100,7 @@ export default async function NewLoanPaymentPage({
               <Label htmlFor="notes">Notas (opcional)</Label>
               <Input id="notes" name="notes" placeholder="Notas adicionales" />
             </div>
-            <SubmitButton className="w-full" disabled={!accounts || accounts.length === 0}>
+            <SubmitButton className="w-full" disabled={accountOptions.length === 0}>
               Registrar abono
             </SubmitButton>
           </form>

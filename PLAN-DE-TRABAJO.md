@@ -156,8 +156,11 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - Decisión: el spec original limitaba el campo a 4 dígitos; se amplió al código completo porque el usuario ya lo guardaba entero
     en el nombre (misma exposición, ahora aparte y enmascarado en la lista). Volver a solo 4 dígitos, o cifrarlo, es un cambio en
     `accountCodeSchema` (y, para cifrar, en las acciones y la lectura).
-  - Pendiente aparte (**Sonnet**): los selectores de cuenta (gastos, ingresos, metas, préstamos) siguen mostrando solo el nombre;
-    añadir ahí los últimos 4 ayudaría a distinguir cuentas del mismo banco.
+  - ✅ **Hecho (2026-12-24, rama `feat/ultimos-digitos-cuenta`):** los selectores de cuenta muestran los últimos 4 del código
+    (`Nómina · •••• 8901`, igual que la lista de cuentas): gasto, ingreso, meta, préstamo familiar, préstamo con interés, abono de
+    préstamo, pago de tarjeta y cuenta de débito de una tarjeta nueva; también el nombre de la cuenta de débito en la lista y en la
+    edición de tarjetas. La etiqueta se arma **en el servidor** (`withAccountLabels`): al navegador no llega el código completo.
+    Sin migración nueva.
 
 ### MOD-04 — Gastos
 - Registro manual rápido (≤ 3 taps)
@@ -378,8 +381,9 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   `feat/catalogos-prestamos`). ✅ También el **directorio de contactos** y los **parentescos** (rama `feat/contactos`).
   ✅ También el **vínculo préstamo–crédito** y la **referencia del crédito** (rama `feat/vinculo-prestamo-credito`, sin migración nueva).
   ✅ También las **cuotas sin intereses** (rama `feat/cuotas-sin-intereses`, sin migración nueva) y **elegir o cambiar el contacto al
-  editar** préstamos, cartera y deudas (rama `feat/contacto-en-edicion`, sin migración nueva), y **vincular o quitar préstamos desde la
-  deuda** (rama `feat/credito-desde-deuda`, sin migración nueva).
+  editar** préstamos, cartera y deudas (rama `feat/contacto-en-edicion`, sin migración nueva), **vincular o quitar préstamos desde la
+  deuda** (rama `feat/credito-desde-deuda`, sin migración nueva) y los **últimos 4 del código en los selectores de cuenta** (rama
+  `feat/ultimos-digitos-cuenta`).
   Pendientes (la base ya está lista y aplicada el 2026-12-23): el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.
