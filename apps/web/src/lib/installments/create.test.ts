@@ -59,4 +59,11 @@ describe('readInstallmentForm', () => {
     );
     expect(readInstallmentForm(on({ first_billing_date: '' }), '2027-01-10').ok).toBe(false);
   });
+
+  it('rechaza una fecha con formato correcto pero que no existe', () => {
+    for (const date of ['2027-13-45', '2027-02-30', '2027-00-10']) {
+      const result = readInstallmentForm(on({ first_billing_date: date }), '2027-01-10');
+      expect(result).toEqual({ ok: false, error: 'Indica una fecha válida para el primer corte.' });
+    }
+  });
 });

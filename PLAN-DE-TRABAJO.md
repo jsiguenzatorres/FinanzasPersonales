@@ -266,8 +266,14 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       (avance, próxima cuota, `Cancelar cuotas`); el gasto y el préstamo muestran «Financiado en N cuotas de $X…; faltan M». Una
       compra con cuotas activas no deja cambiar su monto, moneda ni tarjeta (hay que eliminarla y registrarla de nuevo). Eliminar
       la compra cancela el plan; eliminar el préstamo no (la compra sigue).
-    - **Pendiente:** editar el número de cuotas o el primer corte de un plan ya creado (hoy: cancelar y volver a registrar),
-      marcar `completed` en la base (hoy se deduce de las fechas), cuotas con interés, y usar los estados de cuenta
+    - ✅ **Hecho (2026-12-24, rama `feat/editar-plan-cuotas`, sin migración nueva): editar el número de cuotas y el primer corte
+      de un plan activo.** «Editar cuotas» en la lista de Tarjetas y en el resumen del gasto y del préstamo abre
+      `/app/tarjetas/planes/[id]/editar`. El total de la compra no cambia: el monto de cada cuota se recalcula (la última absorbe
+      el redondeo) y la vista previa dice cuántas cuotas quedarían facturadas a hoy y cómo cambia lo que falta por facturar (las
+      facturadas no se guardan: salen de las fechas). El primer corte no puede ser anterior a la compra; las fechas que no existen
+      (2027-13-45) y los montos que no alcanzan para tantas cuotas (la última saldría en 0 o negativa) se rechazan, también al
+      crear. Solo planes activos; no mueve el saldo ni el cupo de la tarjeta.
+    - **Pendiente:** marcar `completed` en la base (hoy se deduce de las fechas), cuotas con interés, y usar los estados de cuenta
       (`cc_statements`) cuando existan.
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
@@ -382,8 +388,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   ✅ También el **vínculo préstamo–crédito** y la **referencia del crédito** (rama `feat/vinculo-prestamo-credito`, sin migración nueva).
   ✅ También las **cuotas sin intereses** (rama `feat/cuotas-sin-intereses`, sin migración nueva) y **elegir o cambiar el contacto al
   editar** préstamos, cartera y deudas (rama `feat/contacto-en-edicion`, sin migración nueva), **vincular o quitar préstamos desde la
-  deuda** (rama `feat/credito-desde-deuda`, sin migración nueva) y los **últimos 4 del código en los selectores de cuenta** (rama
-  `feat/ultimos-digitos-cuenta`).
+  deuda** (rama `feat/credito-desde-deuda`, sin migración nueva), los **últimos 4 del código en los selectores de cuenta** (rama
+  `feat/ultimos-digitos-cuenta`) y **editar las cuotas de un plan ya creado** (rama `feat/editar-plan-cuotas`).
   Pendientes (la base ya está lista y aplicada el 2026-12-23): el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.

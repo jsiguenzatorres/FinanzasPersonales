@@ -26,6 +26,19 @@ export async function fetchActivePlans(
   return data ?? [];
 }
 
+/** Un plan por su id (cualquier estado; RLS limita a los propios), o null si no existe. */
+export async function fetchPlanById(
+  supabase: Client,
+  planId: string,
+): Promise<InstallmentPlan | null> {
+  const { data } = await supabase
+    .from('cc_installment_plans')
+    .select(COLUMNS)
+    .eq('id', planId)
+    .maybeSingle();
+  return data ?? null;
+}
+
 /** El plan de una compra (cualquier estado), o null si no se pagó en cuotas. */
 export async function fetchPlanForTransaction(
   supabase: Client,
