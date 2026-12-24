@@ -390,12 +390,19 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   editar** préstamos, cartera y deudas (rama `feat/contacto-en-edicion`, sin migración nueva), **vincular o quitar préstamos desde la
   deuda** (rama `feat/credito-desde-deuda`, sin migración nueva), los **últimos 4 del código en los selectores de cuenta** (rama
   `feat/ultimos-digitos-cuenta`) y **editar las cuotas de un plan ya creado** (rama `feat/editar-plan-cuotas`).
-  ✅ Preparados (rama `feat/catalogos-metas-patrimonio-deudas`; **trae la migración `20261224110000`, que se aplica a la base remota
-  solo con aprobación**; la app nueva depende de sus columnas, así que no se despliega antes): **tipos de meta**, **tipos de activo**
+  ✅ Hechos (PR 22; **la migración `20261224110000` se aplicó a la base remota el 2026-12-24**, con aprobación y copia previa):
+  **tipos de meta**, **tipos de activo**
   y **tipos de deuda/pasivo** (las deudas y los pasivos manuales comparten un solo catálogo, porque usan el mismo enum). Es el mismo
   paso «expandir» de los tipos de ingreso: el enum se queda y un trigger lo mantiene coherente con el tipo elegido (`goal_type_id`,
   `asset_type_id`, `liability_type_id`). Un tipo propio se apoya en un valor interno («Se parece a…»); ninguna lógica ni reporte
   depende de esos valores, solo son etiquetas. Al editar una meta todavía no se puede cambiar su tipo (igual que antes).
+  ✅ Preparados (rama `feat/catalogo-categorias-viaje`; **trae la migración `20261224120000`, que se aplica a la base remota
+  solo con aprobación**; la app nueva depende de su columna, así que no se despliega antes): **categorías de gasto de viaje**
+  (`trip_expense_category`, columna `trip_expenses.category_id`; mismo paso «expandir» y mismo trigger `sync_enum_catalog`; 8 por
+  usuario, y una propia se apoya en una interna). **No** se pasaron a catálogo los **tipos de espacio compartido** (`collab_kind`):
+  son un dato del espacio que ven todos sus miembros y el catálogo es de cada usuario, así que haría falta un catálogo del espacio,
+  con diseño propio (**Opus/Fable**). Tampoco las **preferencias de viaje**: alimentan el prompt del itinerario de Neto
+  (`packages/finn`) y cada valor lleva su frase; hacerlas editables exige decidir cómo se redactan (**Sonnet** una vez decidido).
   Pendientes (la base ya está lista y aplicada el 2026-12-23): el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.
@@ -418,8 +425,9 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     sus cuentas y tarjetas) o se conserva el texto. Mismo mecanismo que los tipos de ingreso; se decide una sola vez en el diseño.
   - **Préstamos familiares** (pedido 2026-12-23): categoría de destino (12 textos copiados en dos pantallas) y modalidad de entrega
     (7 valores con lógica), más los deudores y acreedores, hoy escritos de cero en cada préstamo o deuda (texto libre). Detalle en MOD-13.
-  - **Otras listas fijas en formularios, candidatas a catálogo:** categorías de gasto de viaje, tipos de espacio compartido y las
-    preferencias de viaje. (Ya hechos: tipos de meta, de activo y de deuda/pasivo, categorías de préstamo.) Tipos de inversión y de
+  - **Otras listas fijas en formularios, candidatas a catálogo:** tipos de espacio compartido y las
+    preferencias de viaje (ver Estado: necesitan diseño propio). (Ya hechos: tipos de meta, de activo y de deuda/pasivo,
+    categorías de gasto de viaje y de préstamo.) Tipos de inversión y de
     cuenta: revisar caso por caso, porque algunos activan lógica (p. ej. cripto trae precios, tarjeta e inversión tienen su propio flujo).
   - **No deben ser configurables** (mueven cálculos): frecuencias de recurrencia, modos de presupuesto, estados, roles, estrategias
     de deuda y plan de suscripción.

@@ -314,6 +314,7 @@ describe('catálogos de meta, activo y deuda', () => {
     ['goal_type', 'Comprar una moto', 'purchase'],
     ['asset_type', 'Equipo de trabajo', 'other'],
     ['liability_type', 'Préstamo a una cooperativa', 'personal_loan'],
+    ['trip_expense_category', 'Propinas', 'other'],
   ])(
     'un tipo propio de %s se guarda con el valor interno elegido',
     async (kind, label, behavior) => {
@@ -324,7 +325,7 @@ describe('catálogos de meta, activo y deuda', () => {
     },
   );
 
-  it.each(['goal_type', 'asset_type', 'liability_type'])(
+  it.each(['goal_type', 'asset_type', 'liability_type', 'trip_expense_category'])(
     'un tipo de %s sin valor interno, o con uno que no le corresponde, se rechaza sin tocar la base',
     async (kind) => {
       expect((await createCatalogItemQuickAction({ kind, label: 'Propio' })).ok).toBe(false);
@@ -342,5 +343,14 @@ describe('catálogos de meta, activo y deuda', () => {
       ),
     );
     expect(url).toMatch(/^\/app\/configuracion\/tipos-de-meta\?message=/);
+  });
+
+  it('desde Configuración, agregar una categoría de viaje vuelve a su pantalla', async () => {
+    const url = await redirectOf(() =>
+      createCatalogItemAction(
+        formData({ kind: 'trip_expense_category', label: 'Propinas', behavior: 'other' }),
+      ),
+    );
+    expect(url).toMatch(/^\/app\/configuracion\/categorias-de-viaje\?message=/);
   });
 });

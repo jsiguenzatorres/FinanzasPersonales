@@ -7,6 +7,7 @@ import {
   HandCoins,
   Heart,
   Landmark,
+  Plane,
   Receipt,
   Send,
   Tags,
@@ -79,6 +80,12 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Tipos de deuda',
     description: 'Cómo clasificas lo que debes, en deudas y pasivos: préstamo, hipoteca. Agrega los tuyos.',
     icon: Receipt,
+  },
+  {
+    href: '/app/configuracion/categorias-de-viaje',
+    title: 'Categorías de gasto de viaje',
+    description: 'En qué gastas durante un viaje: transporte, hospedaje, comida. Agrega las tuyas y renombra las que ya hay.',
+    icon: Plane,
   },
 ];
 

@@ -4,6 +4,7 @@ import {
   GOAL_BEHAVIOR_LABELS,
   INCOME_BEHAVIOR_LABELS,
   LIABILITY_BEHAVIOR_LABELS,
+  TRIP_EXPENSE_BEHAVIOR_LABELS,
   type CatalogKind,
 } from '@flowfinance/shared/schemas';
 
@@ -22,6 +23,7 @@ export type ManagedKind = Extract<
   | 'goal_type'
   | 'asset_type'
   | 'liability_type'
+  | 'trip_expense_category'
 >;
 
 export interface CatalogUi {
@@ -170,6 +172,23 @@ export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
       defaultValue: 'other',
       question: 'Se parece a',
       hint: 'Es el tipo interno al que más se parece. Tus saldos se suman igual.',
+    },
+  },
+  trip_expense_category: {
+    path: '/app/configuracion/categorias-de-viaje',
+    title: 'Categorías de gasto de viaje',
+    description:
+      'En qué gastas durante un viaje: transporte, hospedaje, comida y las que agregues.',
+    singular: 'categoría de viaje',
+    nameLabel: 'Nombre de la categoría',
+    placeholder: 'Propinas',
+    addHint: 'Aparece de inmediato al registrar un gasto de viaje.',
+    revalidate: ['/app/viajes'],
+    behavior: {
+      labels: TRIP_EXPENSE_BEHAVIOR_LABELS,
+      defaultValue: 'other',
+      question: 'Se parece a',
+      hint: 'Es la categoría interna a la que más se parece. El gasto del viaje se suma igual.',
     },
   },
 };

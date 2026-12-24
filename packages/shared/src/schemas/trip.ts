@@ -41,9 +41,24 @@ export const tripUpdateSchema = tripCreateSchema.and(
 
 export type TripUpdateInput = z.infer<typeof tripUpdateSchema>;
 
+export const tripExpenseCategorySchema = z.enum([
+  'transport',
+  'lodging',
+  'food',
+  'activities',
+  'shopping',
+  'fees',
+  'insurance',
+  'other',
+]);
+
+export type TripExpenseCategory = z.infer<typeof tripExpenseCategorySchema>;
+
 export const tripExpenseCreateSchema = z.object({
   trip_id: uuidSchema,
-  category: z.enum(['transport', 'lodging', 'food', 'activities', 'shopping', 'fees', 'insurance', 'other']),
+  category: tripExpenseCategorySchema,
+  /** Categoría del catálogo del usuario; `category` (valor interno) sale de su comportamiento. */
+  category_id: uuidSchema.optional(),
   description: z.string().min(1, 'Ingresa una descripción').max(300),
   amount_local: moneyAmountSchema.refine((v) => v > 0, { message: 'El monto debe ser mayor a 0' }),
   currency_local: currencyCodeSchema,

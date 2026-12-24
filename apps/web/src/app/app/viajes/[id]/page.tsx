@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
+import { TRIP_EXPENSE_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
+import { CatalogSelect } from '@/components/catalog-select';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteTripAction, createTripExpenseAction, deleteTripExpenseAction } from '@/lib/trips/actions';
 import { fetchTripWeatherAction } from '@/lib/trips/weather-action';
@@ -12,17 +16,6 @@ const STATUS_LABELS: Record<string, string> = {
   active: 'En curso',
   completed: 'Completado',
   cancelled: 'Cancelado',
-};
-
-const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
-  transport: 'Transporte',
-  lodging: 'Hospedaje',
-  food: 'Comida',
-  activities: 'Actividades',
-  shopping: 'Compras',
-  fees: 'Trámites',
-  insurance: 'Seguro',
-  other: 'Otro',
 };
 
 const PREFERENCES = [
@@ -78,11 +71,15 @@ export default async function TripDetailPage({
   const { data: trip } = await supabase.from('trips').select('*').eq('id', id).single();
   if (!trip) notFound();
 
-  const { data: expenses } = await supabase
-    .from('trip_expenses')
-    .select('*')
-    .eq('trip_id', id)
-    .order('expense_date', { ascending: false });
+  const [{ data: expenses }, categoryOptions, categoryLabels] = await Promise.all([
+    supabase
+      .from('trip_expenses')
+      .select('*')
+      .eq('trip_id', id)
+      .order('expense_date', { ascending: false }),
+    fetchCatalogOptions(supabase, 'trip_expense_category'),
+    fetchCatalogLabels(supabase, 'trip_expense_category'),
+  ]);
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency: trip.budget_currency }).format(n);
@@ -253,20 +250,14 @@ export default async function TripDetailPage({
               <Label htmlFor="currency_local">Moneda</Label>
               <Input id="currency_local" name="currency_local" required maxLength={3} defaultValue={trip.budget_currency} />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="category">Categoría</Label>
-              <select
-                id="category"
-                name="category"
+            <div className="col-span-2">
+              <CatalogSelect
+                kind="trip_expense_category"
+                name="category_id"
+                label="Categoría"
+                options={categoryOptions}
                 required
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {Object.entries(EXPENSE_CATEGORY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="expense_date">Fecha</Label>
@@ -284,7 +275,8 @@ export default async function TripDetailPage({
                   <div>
                     <p>{exp.description}</p>
                     <p className="text-xs text-muted-foreground">
-                      {EXPENSE_CATEGORY_LABELS[exp.category] ?? exp.category} · {exp.expense_date}
+                      {typeLabel(categoryLabels, exp.category_id, exp.category, TRIP_EXPENSE_BEHAVIOR_LABELS)} ·{' '}
+                      {exp.expense_date}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

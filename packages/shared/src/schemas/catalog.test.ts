@@ -6,6 +6,7 @@ import {
   GOAL_BEHAVIOR_LABELS,
   INCOME_BEHAVIOR_LABELS,
   LIABILITY_BEHAVIOR_LABELS,
+  TRIP_EXPENSE_BEHAVIOR_LABELS,
   catalogItemCreateSchema,
   catalogItemRenameSchema,
 } from './catalog';
@@ -13,6 +14,7 @@ import { deliveryMethodSchema } from './family-loan';
 import { incomeTypeSchema } from './income';
 import { goalTypeSchema } from './goal';
 import { assetTypeSchema, liabilityTypeSchema } from './net-worth';
+import { tripExpenseCategorySchema, tripExpenseCreateSchema } from './trip';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -183,6 +185,43 @@ describe('catálogos de meta, activo y deuda', () => {
     );
     expect(Object.keys(LIABILITY_BEHAVIOR_LABELS).sort()).toEqual(
       liabilityTypeSchema.options.filter((v) => v !== 'credit_card').sort(),
+    );
+  });
+});
+
+describe('categorías de gasto de viaje', () => {
+  it('necesita decir en qué categoría interna se apoya, y solo acepta las de la base', () => {
+    const kind = 'trip_expense_category';
+    expect(catalogItemCreateSchema.safeParse({ kind, label: 'Propinas' }).success).toBe(false);
+    expect(
+      catalogItemCreateSchema.safeParse({ kind, label: 'Propinas', behavior: 'inventada' }).success,
+    ).toBe(false);
+    const ok = catalogItemCreateSchema.safeParse({ kind, label: ' Propinas ', behavior: 'other' });
+    expect(ok.success && ok.data).toEqual({ kind, label: 'Propinas', behavior: 'other' });
+  });
+
+  it('los nombres de las categorías internas cubren las del enum y solo ellas', () => {
+    expect(Object.keys(TRIP_EXPENSE_BEHAVIOR_LABELS).sort()).toEqual(
+      [...tripExpenseCategorySchema.options].sort(),
+    );
+  });
+
+  it('el gasto de viaje acepta la categoría del catálogo (opcional) junto al valor interno', () => {
+    const base = {
+      trip_id: ID,
+      category: 'food',
+      description: 'Cena en el centro',
+      amount_local: 25,
+      currency_local: 'USD',
+      expense_date: '2026-12-20',
+    };
+    expect(tripExpenseCreateSchema.safeParse(base).success).toBe(true);
+    expect(tripExpenseCreateSchema.safeParse({ ...base, category_id: ID }).success).toBe(true);
+    expect(tripExpenseCreateSchema.safeParse({ ...base, category_id: 'no-es-uuid' }).success).toBe(
+      false,
+    );
+    expect(tripExpenseCreateSchema.safeParse({ ...base, category: 'inventada' }).success).toBe(
+      false,
     );
   });
 });
