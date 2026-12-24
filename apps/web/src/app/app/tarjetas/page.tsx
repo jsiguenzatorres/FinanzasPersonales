@@ -267,7 +267,7 @@ export default async function CreditCardsPage() {
                       {plan.interest_rate_annual > 0 ? 'de capital por facturar' : 'por facturar'}
                     </p>
                   </div>
-                  {plan.interest_rate_annual === 0 && (
+                  {(plan.interest_rate_annual === 0 || progress.billed === 0) && (
                     <Button asChild variant="outline" size="sm">
                       <Link href={`/app/tarjetas/planes/${plan.id}/editar`}>Editar cuotas</Link>
                     </Button>

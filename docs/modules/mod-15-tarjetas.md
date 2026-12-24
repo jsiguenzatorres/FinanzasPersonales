@@ -12,7 +12,7 @@
 1. ✅ **Cálculo de intereses simplificado con banner "Cálculo aproximado"** en cada statement con intereses. Interés simple diario sobre `unpaid`.
 2. ✅ **Cuenta espejo del CC en `accounts`: opt-in**. Default OFF.
 3. ✅ **Neto pregunta anualidad al detectar fee grande** en tarjeta si el usuario no configuró `annual_fee_month`.
-4. ✅ **Meses sin intereses (MSI): ignorar en MVP**. Usuario ajusta `payment_no_interest` manualmente. *(Actualizado 2026-12-24: las compras a cuotas **sin** intereses ya se modelan, ver §5.2 y `cc_installment_plans`; las cuotas **con** intereses están diseñadas en §5.7, aún sin implementar.)*
+4. ✅ **Meses sin intereses (MSI): ignorar en MVP**. Usuario ajusta `payment_no_interest` manualmente. *(Actualizado 2026-12-24: las compras a cuotas **sin** intereses ya se modelan, ver §5.2 y `cc_installment_plans`; las cuotas **con** intereses ya se modelan también, ver §5.7.)*
 5. ✅ **Alertas de utilización alta: evento único al cruzar 60% + recordatorio semanal** si continúa alta.
 
 ---
@@ -338,12 +338,12 @@ FlowScore (transversal) usa esto como uno de los componentes.
 - UI muestra "Última actualización: hace X días" con recordatorio para actualizar.
 - Fase 2: reglas por categoría (ej. "cashback 3% en supermercados") calculan automáticamente.
 
-### 5.7 Compras a cuotas con intereses — DISEÑO E IMPLEMENTACIÓN (2026-12-24, pasos 1 a 3 hechos)
+### 5.7 Compras a cuotas con intereses — DISEÑO E IMPLEMENTACIÓN (2026-12-24, pasos 1 a 4 hechos)
 
 > **Estado (2026-12-24):** diseño + **paso 1 hecho** (la matemática pura, en `packages/shared/src/utils/installments.ts`, sin
 > migración y sin efecto en pantalla) + **paso 2 hecho** (migración `20261224150000_cc_installment_interest`, **aplicada a la base
-> remota** el 2026-12-24 con aprobación y respaldo) + **paso 3 hecho** (alta, vista previa, registro al leer y pantallas; ver abajo).
-> Pasos 4 y 5 pendientes. Los supuestos S1–S4 se confirman con una compra real (ver «Cómo
+> remota** el 2026-12-24 con aprobación y respaldo) + **paso 3 hecho** (alta, vista previa, registro al leer y pantallas) + **paso 4
+> hecho** (editar, cancelar y eliminar la compra; ver abajo). Paso 5 pendiente. Los supuestos S1–S4 se confirman con una compra real (ver «Cómo
 > validar los supuestos»). Cada paso que toque la base remota necesita aprobación y respaldo.
 
 **Qué es.** Una compra con tarjeta de crédito que el banco financia con una tasa mayor a 0: reserva el **capital** completo en el
@@ -401,7 +401,7 @@ cuota 2: capital $91.26 + interés $22.21; cuota 12: capital $111.27 + interés 
 **Reglas.**
 - **Editar un plan con interés:** solo mientras no se haya registrado ningún interés (se recalcula la tabla); después, solo cancelar.
 - **Cancelar un plan** (el banco dejó de financiar): deja de registrarse interés; el capital pendiente se cobra junto, igual que hoy.
-- **Anular o eliminar la compra:** cancela el plan (como hoy). Los intereses ya registrados se quedan: el banco ya los facturó.
+- **Anular o eliminar la compra:** cancela el plan y **quita sus intereses ya registrados** (si la compra no existió, el banco tampoco cobró esos intereses; al registrarla de nuevo, el plan nuevo trae los suyos). Se hace antes de eliminar la compra: si algo falla, la compra sigue ahí y se puede reintentar. *(Decidido en el paso 4; el diseño original los dejaba.)*
 - **Liquidación anticipada** («pagué el resto»): v2. En v1 se registra el pago de tarjeta normal y se cancela el plan.
 - **Presupuestos:** `interest_paid` no cuenta (ya es así); los reportes de intereses pagados lo incluyen.
 - **Fechas** en UTC, como el resto de cuotas.
@@ -447,14 +447,32 @@ cuota 2: capital $91.26 + interés $22.21; cuota 12: capital $111.27 + interés 
    - **Exigible a una fecha futura** (`dueNow(saldo, planes, fecha, registradoHasta)`): suma el interés de las cuotas que se facturan entre
      hoy y esa fecha y que aún no están en el saldo; lo usan el calendario («Pago de la tarjeta») y las alertas de vencimiento.
    - **Pantallas:** Tarjetas («Compras a cuotas»: tasa, capital por facturar e intereses facturados/por facturar), resumen del gasto y del
-     préstamo, y el texto de editar un gasto a cuotas. Un plan con intereses **no se edita** todavía (paso 4): se puede cancelar.
+     préstamo, y el texto de editar un gasto a cuotas. Un plan con intereses se edita solo antes de que se registre su primer interés (paso 4).
    - **Pruebas:** shared 161, web 705; y una comprobación local de punta a punta (`interestflow`, 16 comprobaciones) donde el código de la
      app arma los intereses y la base real los acepta: deuda = capital + intereses, exigible = lo facturado, repetir o leer a la vez no
      duplica, y la cuota guardada cumple la restricción en 237 combinaciones de capital, tasa y cuotas.
    - **Límites conocidos:** el supuesto S1–S4 sigue sin confirmarse con un estado de cuenta real; el interés se registra cuando alguien abre
      la app tras el corte (no hay tarea programada), así que el patrimonio de otra pantalla puede mostrar el saldo un corte atrás hasta la
      siguiente lectura; y el interés queda fechado en el corte, no el día en que se registra.
-4. **Editar, cancelar y reglas de borde** — *Sonnet*, con revisión de *Opus* de los casos que mueven dinero (cancelar con intereses registrados, anular la compra).
+4. ✅ **Hecho (2026-12-24). Editar, cancelar y reglas de borde** — *Sonnet*, con revisión independiente de los casos que mueven dinero (cancelar con intereses registrados, anular la compra).
+   - **Editar** (`Editar cuotas`): un plan con intereses cambia número de cuotas, primer corte **y tasa** (la tasa debe seguir siendo mayor a 0: para
+     dejarlo sin intereses se cancela y se registra de nuevo), con la cuota nivelada recalculada y una vista previa con intereses totales y
+     primera cuota partida. Solo se puede **mientras no se haya registrado el interés de ninguna cuota** (`interestEditLock`): antes de decidir
+     se registra el de los cortes que ya pasaron, y ante cualquier duda (no se pudo registrar o leer) se bloquea. Por eso el enlace «Editar
+     cuotas» solo aparece antes del primer corte. Al guardar, un plan con intereses nunca queda como `completed`: se deja activo y se completa
+     al leerlo, después de registrar todo su interés.
+   - **Cancelar:** primero registra el interés de las cuotas ya facturadas (si no se puede, no cancela: se perdería ese dinero); después el plan
+     queda `cancelled`, lo ya registrado se conserva, no se registran más intereses y todo el saldo vuelve a ser exigible.
+   - **Eliminar la compra** (desde Gastos, donde ahora también aparecen las compras con tarjeta): cancela el plan y **quita sus intereses ya registrados** (los movimientos `interest_paid` se marcan eliminados, la deuda
+     de la tarjeta baja capital e intereses). Si el banco no cobró esa compra, tampoco cobró sus intereses; y al registrarla de nuevo, el plan
+     nuevo trae los suyos, sin duplicar. Los registros por cuota (`cc_installment_interest_postings`) se quedan, así que nada se vuelve a registrar.
+   - **Pruebas:** web 739 (shared 161, finn 25); y una comprobación local de punta a punta (`interestedit`, 21 comprobaciones): editar antes del
+     primer corte y registrar con el plan editado, el candado, eliminar la compra (deuda a 0 con los permisos del usuario), registrarla de nuevo
+     sin duplicar, cancelar a la mitad, que otra persona no pueda tocar esos movimientos, y la cuota editada cumple la restricción en 143 combinaciones.
+   - **Límite conocido:** la comprobación de «sin intereses registrados» y el guardado son dos pasos; si un corte pasara y otra pantalla registrara
+     el interés justo entre ambos, el plan se guardaría con números distintos a los del interés registrado. Es una ventana de milisegundos que exige
+     un corte a esa hora; cerrarla del todo pide un candado en la base (un disparador sobre `cc_installment_plans`), que es una migración y queda
+     para el paso 5.
 5. **Mejoras** — *Sonnet/Haiku*: comisión de apertura y seguro (`fee` al comprar), interés del primer periodo, «cuota real del banco» que reemplaza la calculada, liquidación anticipada, y tomar el interés de los estados de cuenta (`cc_statements`) cuando existan.
 
 **Cómo validar los supuestos (antes del paso 2).** Basta una compra real a cuotas con interés: monto, tasa que dice el banco, número de

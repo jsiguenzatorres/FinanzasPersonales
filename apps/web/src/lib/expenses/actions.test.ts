@@ -35,6 +35,13 @@ const updateChain: {
   in: () => updateChain,
   then: (resolve) => Promise.resolve({ error: null }).then(resolve),
 };
+// Tabla cuyo update falla (para probar qué pasa si la base no responde).
+let failingUpdateTable: string | null = null;
+const failingChain: typeof updateChain = {
+  eq: () => failingChain,
+  in: () => failingChain,
+  then: (resolve) => Promise.resolve({ error: { message: 'falló' } }).then(resolve),
+};
 // Lecturas: tarjeta (tipo y cuenta de débito), plan de la compra y compra actual al editar.
 const cardLookupMock = vi.fn();
 const planLookupMock = vi.fn();
@@ -52,7 +59,7 @@ const mockSupabase = {
     insert: table === 'cc_installment_plans' ? planInsertMock : insertMock,
     update: (payload: unknown) => {
       updateMock(table, payload);
-      return updateChain;
+      return table === failingUpdateTable ? failingChain : updateChain;
     },
     select: () => ({ eq: () => ({ maybeSingle: lookups[table] }) }),
   })),
@@ -60,6 +67,11 @@ const mockSupabase = {
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
+}));
+
+const removeInterestMock = vi.fn(async (..._args: unknown[]) => true);
+vi.mock('@/lib/installments/interest', () => ({
+  removeInterestOfPurchase: (...args: unknown[]) => removeInterestMock(...args),
 }));
 
 const { createExpenseAction, editExpenseAction, deleteExpenseAction } = await import('./actions');
@@ -99,6 +111,8 @@ async function captureRedirect(fn: () => Promise<void>): Promise<string> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  failingUpdateTable = null;
+  removeInterestMock.mockResolvedValue(true);
   mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
   singleMock.mockResolvedValue({ data: { id: TX_ID }, error: null });
   planInsertMock.mockResolvedValue({ error: null });
@@ -372,7 +386,7 @@ describe('editExpenseAction: compra a cuotas', () => {
     planLookupMock.mockResolvedValue({ data: activePlan });
     const url = await captureRedirect(() => editExpenseAction(edicion({ amount: '120' })));
     expect(url).toContain(`/app/gastos/${TX_ID}/editar?error=`);
-    expect(decodeURIComponent(url)).toContain('cuotas sin intereses');
+    expect(decodeURIComponent(url)).toContain('Esta compra está en cuotas');
     expect(updateMock).not.toHaveBeenCalled();
   });
 
@@ -420,5 +434,43 @@ describe('deleteExpenseAction', () => {
     await deleteExpenseAction(formData({ transaction_id: TX_ID }));
     expect(updateMock).toHaveBeenCalledWith('transactions', { deleted_at: expect.any(String) });
     expect(updateMock).toHaveBeenCalledWith('cc_installment_plans', { status: 'cancelled' });
+  });
+
+  it('quita también los intereses ya registrados de la compra, después de cancelar su plan y antes de eliminarla', async () => {
+    await deleteExpenseAction(formData({ transaction_id: TX_ID }));
+    expect(removeInterestMock).toHaveBeenCalledTimes(1);
+    expect(removeInterestMock).toHaveBeenCalledWith(mockSupabase, TX_ID);
+    const planCall = updateMock.mock.calls.findIndex((c) => c[0] === 'cc_installment_plans');
+    const txCall = updateMock.mock.calls.findIndex((c) => c[0] === 'transactions');
+    const order = updateMock.mock.invocationCallOrder;
+    expect(removeInterestMock.mock.invocationCallOrder[0]!).toBeGreaterThan(order[planCall]!);
+    expect(removeInterestMock.mock.invocationCallOrder[0]!).toBeLessThan(order[txCall]!);
+  });
+
+  it('si no se pudo cancelar el plan, no elimina la compra ni quita nada: se puede reintentar', async () => {
+    failingUpdateTable = 'cc_installment_plans';
+    const url = await captureRedirect(() =>
+      deleteExpenseAction(formData({ transaction_id: TX_ID })),
+    );
+    expect(url).toContain('/app/gastos?error=');
+    expect(removeInterestMock).not.toHaveBeenCalled();
+    expect(updateMock).not.toHaveBeenCalledWith('transactions', expect.anything());
+  });
+
+  it('si no se pudieron quitar los intereses, no elimina la compra', async () => {
+    removeInterestMock.mockResolvedValue(false);
+    const url = await captureRedirect(() =>
+      deleteExpenseAction(formData({ transaction_id: TX_ID })),
+    );
+    expect(url).toContain('/app/gastos?error=');
+    expect(updateMock).not.toHaveBeenCalledWith('transactions', expect.anything());
+  });
+
+  it('si falla al eliminar la compra misma lo avisa', async () => {
+    failingUpdateTable = 'transactions';
+    const url = await captureRedirect(() =>
+      deleteExpenseAction(formData({ transaction_id: TX_ID })),
+    );
+    expect(url).toContain('/app/gastos?error=');
   });
 });

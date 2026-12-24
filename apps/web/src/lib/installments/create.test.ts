@@ -145,17 +145,34 @@ describe('cancelPlansOfTransaction', () => {
     const update = vi.fn(() => chain);
     const supabase = { from: vi.fn(() => ({ update })) };
 
-    await cancelPlansOfTransaction(
+    const ok = await cancelPlansOfTransaction(
       supabase as unknown as Parameters<typeof cancelPlansOfTransaction>[0],
       'tx-1',
     );
 
+    expect(ok).toBe(true);
     expect(supabase.from).toHaveBeenCalledWith('cc_installment_plans');
     expect(update).toHaveBeenCalledWith({ status: 'cancelled' });
     expect(calls).toEqual([
       ['transaction_id', 'tx-1'],
       ['status', ['active', 'completed']],
     ]);
+  });
+});
+
+describe('cancelPlansOfTransaction cuando la base falla', () => {
+  it('devuelve false para que quien elimina la compra no siga adelante', async () => {
+    const chain = {
+      eq: () => chain,
+      in: () => Promise.resolve({ error: { message: 'falló' } }),
+    };
+    const supabase = { from: () => ({ update: () => chain }) };
+    expect(
+      await cancelPlansOfTransaction(
+        supabase as unknown as Parameters<typeof cancelPlansOfTransaction>[0],
+        'tx-1',
+      ),
+    ).toBe(false);
   });
 });
 

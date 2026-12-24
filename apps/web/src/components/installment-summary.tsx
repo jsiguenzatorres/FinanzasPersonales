@@ -69,7 +69,8 @@ export function InstallmentSummary({
           </Link>
         </p>
       )}
-      {!withInterest && (
+      {/* Con intereses solo se edita antes del primer corte: después ya hay interés registrado en la tarjeta. */}
+      {(!withInterest || progress.billed === 0) && (
         <p>
           <Link href={`/app/tarjetas/planes/${plan.id}/editar`} className="underline">
             Editar cuotas

@@ -4,7 +4,7 @@ import { planStatusAt } from '@flowfinance/shared/utils';
 import { CalendarClock } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchPlanById, todayIso } from '@/lib/installments/queries';
-import { planHasInterest } from '@/lib/installments/interest';
+import { interestEditLock, planHasInterest } from '@/lib/installments/interest';
 import { PlanEditForm } from './plan-edit-form';
 
 export default async function EditInstallmentPlanPage({
@@ -35,6 +35,12 @@ export default async function EditInstallmentPlanPage({
       : Promise.resolve({ data: null }),
   ]);
 
+  // Con intereses solo se edita antes de registrar el primero (esto también pone al día los de los cortes ya pasados).
+  const withInterest = planHasInterest(plan);
+  const lock = withInterest
+    ? await interestEditLock(supabase, plan, todayIso())
+    : { locked: false, posted: 0 };
+
   const currency = card?.currency ?? 'USD';
   const total = new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(
     plan.total_amount,
@@ -50,8 +56,11 @@ export default async function EditInstallmentPlanPage({
           <CardTitle>Editar cuotas</CardTitle>
           <CardDescription>
             {plan.description}
-            {card ? ` · ${card.bank_name} ${card.card_name}` : ''} — total {total}. El total no
-            cambia: solo cómo lo reparte el banco.
+            {card ? ` · ${card.bank_name} ${card.card_name}` : ''} —{' '}
+            {withInterest
+              ? `capital ${total} al ${plan.interest_rate_annual} % anual. El capital no cambia`
+              : `total ${total}. El total no cambia`}
+            : solo cómo lo reparte el banco.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -62,13 +71,14 @@ export default async function EditInstallmentPlanPage({
               nuevas, el plan vuelve a quedar activo.
             </p>
           )}
-          {planHasInterest(plan) ? (
+          {lock.locked ? (
             <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-              Las cuotas con intereses ya tienen su calendario de capital e intereses, y el interés
-              de cada cuota se registra en tu tarjeta cuando el banco la factura; por eso todavía no
-              se pueden editar. Si el banco dejó de financiar la compra, cancela las cuotas desde
-              Tarjetas; si te equivocaste al registrarla, elimina la compra y vuelve a registrarla
-              (los intereses ya registrados se quedan, porque el banco ya los facturó).
+              {lock.posted > 0
+                ? `Ya se registró el interés de ${lock.posted} ${lock.posted === 1 ? 'cuota' : 'cuotas'} en tu tarjeta (el banco las facturó), así que este plan ya no se puede editar: cambiarlo descuadraría lo que debes. `
+                : 'No pudimos comprobar si este plan ya tiene intereses registrados; inténtalo de nuevo en un momento. '}
+              Si el banco dejó de financiar la compra, cancela las cuotas desde Tarjetas; si te
+              equivocaste al registrarla, elimina la compra y vuelve a registrarla (sus intereses
+              registrados se eliminan junto con ella).
             </p>
           ) : (
             <PlanEditForm
@@ -77,6 +87,7 @@ export default async function EditInstallmentPlanPage({
               totalAmount={plan.total_amount}
               installmentsCount={plan.installments_count}
               installmentAmount={plan.installment_amount}
+              interestRate={plan.interest_rate_annual}
               firstBillingDate={plan.first_billing_date}
               purchaseDate={purchase?.transaction_date ?? null}
               today={todayIso()}
