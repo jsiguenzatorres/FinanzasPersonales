@@ -13,3 +13,28 @@ export function maskAccountCode(code: string | null | undefined): string | null 
   if (limpio.length <= VISIBLES) return limpio;
   return `•••• ${limpio.slice(-VISIBLES)}`;
 }
+
+/**
+ * Cómo se ve una cuenta en un selector: «Nómina · •••• 0000». Sin código, solo el nombre. Distingue cuentas del
+ * mismo banco igual que la lista de cuentas, sin mostrar el código completo.
+ */
+export function accountSelectLabel(account: {
+  name: string;
+  account_number_mask?: string | null;
+}): string {
+  const masked = maskAccountCode(account.account_number_mask);
+  return masked ? `${account.name} · ${masked}` : account.name;
+}
+
+/**
+ * Las cuentas que lee una pantalla del servidor, listas para un selector del cliente: el nombre ya lleva los últimos
+ * 4 del código y el código completo NO se pasa al navegador. Acepta lo que devuelve la consulta (puede ser null).
+ */
+export function withAccountLabels<T extends { name: string; account_number_mask: string | null }>(
+  rows: readonly T[] | null | undefined,
+): Array<Omit<T, 'account_number_mask'>> {
+  return (rows ?? []).map(({ account_number_mask, ...rest }) => ({
+    ...rest,
+    name: accountSelectLabel({ name: rest.name, account_number_mask }),
+  }));
+}

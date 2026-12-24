@@ -15,6 +15,7 @@ import { minimumPayment } from '@/lib/credit-cards/payment';
 import { fetchActivePlans, todayIso } from '@/lib/installments/queries';
 import { dueNow, pendingToBill } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { withAccountLabels } from '@/lib/accounts/account-code';
 
 export default async function CardPaymentPage({
   params,
@@ -28,7 +29,7 @@ export default async function CardPaymentPage({
     supabase.from('credit_cards').select('*').eq('id', id).single(),
     supabase
       .from('accounts')
-      .select('id, name, currency')
+      .select('id, name, currency, account_number_mask')
       .eq('is_archived', false)
       .order('created_at', { ascending: true }),
   ]);
@@ -59,6 +60,8 @@ export default async function CardPaymentPage({
   const minimum = minimumPayment(paymentNoInterest, card.min_payment_pct);
   const money = (n: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency: card.currency }).format(n);
+
+  const accountOptions = withAccountLabels(accounts);
 
   return (
     <div className="mx-auto max-w-md">
@@ -124,13 +127,13 @@ export default async function CardPaymentPage({
                 required
                 className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {(accounts ?? []).map((a) => (
+                {accountOptions.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} ({a.currency})
                   </option>
                 ))}
               </select>
-              {(!accounts || accounts.length === 0) && (
+              {accountOptions.length === 0 && (
                 <p className="text-xs text-ff-red">
                   No tienes cuentas activas. Crea una primero en Cuentas.
                 </p>
@@ -148,7 +151,7 @@ export default async function CardPaymentPage({
               />
             </div>
 
-            <SubmitButton className="w-full" disabled={!accounts || accounts.length === 0}>
+            <SubmitButton className="w-full" disabled={accountOptions.length === 0}>
               Registrar pago
             </SubmitButton>
           </form>

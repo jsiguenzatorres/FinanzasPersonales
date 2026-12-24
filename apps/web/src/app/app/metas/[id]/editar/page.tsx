@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { GoalForm } from '../../nueva/goal-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
+import { withAccountLabels } from '@/lib/accounts/account-code';
 
 export default async function EditGoalPage({
   params,
@@ -13,7 +14,7 @@ export default async function EditGoalPage({
 
   const [{ data: goal }, { data: accounts }, spaces] = await Promise.all([
     supabase.from('goals').select('*').eq('id', id).single(),
-    supabase.from('accounts').select('id, name').eq('is_archived', false).order('name'),
+    supabase.from('accounts').select('id, name, account_number_mask').eq('is_archived', false).order('name'),
     getMySpaces(),
   ]);
 
@@ -22,7 +23,7 @@ export default async function EditGoalPage({
   return (
     <div className="mx-auto max-w-lg">
       <GoalForm
-        accounts={accounts ?? []}
+        accounts={withAccountLabels(accounts)}
         currency={goal.currency}
         spaces={spaces}
         initialValues={{

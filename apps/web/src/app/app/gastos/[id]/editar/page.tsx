@@ -6,6 +6,7 @@ import { cardOptionLabel } from '@/lib/credit-cards/movement';
 import { fetchHiddenCategoryIds, fetchVisibleGroups, includeCurrentCategory } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 import { fetchPlanForTransaction } from '@/lib/installments/queries';
+import { withAccountLabels } from '@/lib/accounts/account-code';
 
 export default async function EditExpensePage({
   params,
@@ -26,7 +27,7 @@ export default async function EditExpensePage({
         .not('parent_id', 'is', null),
       supabase
         .from('accounts')
-        .select('id, name, currency')
+        .select('id, name, currency, account_number_mask')
         .eq('is_archived', false)
         .order('created_at', { ascending: true }),
       supabase.from('currencies').select('code').eq('is_active', true).order('code'),
@@ -83,7 +84,7 @@ export default async function EditExpensePage({
       <ExpenseForm
         categories={categories}
         categoryGroups={categoryGroups}
-        accounts={accounts ?? []}
+        accounts={withAccountLabels(accounts)}
         cards={cardOptions}
         currencies={currencies ?? []}
         spaces={spaces}

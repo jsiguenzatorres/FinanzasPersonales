@@ -1,6 +1,7 @@
 import { IncomeForm } from './income-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { withAccountLabels } from '@/lib/accounts/account-code';
 
 export default async function NewIncomePage() {
   const supabase = await createSupabaseServerClient();
@@ -10,7 +11,7 @@ export default async function NewIncomePage() {
     supabase.from('currencies').select('code, name').eq('is_active', true).order('code'),
     supabase
       .from('accounts')
-      .select('id, name, currency')
+      .select('id, name, currency, account_number_mask')
       .eq('is_archived', false)
       .order('created_at', { ascending: true }),
     supabase
@@ -27,7 +28,7 @@ export default async function NewIncomePage() {
       <IncomeForm
         incomeTypes={incomeTypes}
         currencies={currencies ?? []}
-        accounts={accounts ?? []}
+        accounts={withAccountLabels(accounts)}
         goals={(goals ?? []).map((g) => ({ ...g, auto_contribution_pct: g.auto_contribution_pct ?? 0 }))}
       />
     </div>
