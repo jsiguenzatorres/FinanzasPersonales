@@ -28,9 +28,11 @@ const planInsertMock = vi.fn();
 const updateMock = vi.fn();
 const updateChain: {
   eq: () => typeof updateChain;
+  in: () => typeof updateChain;
   then: (resolve: (v: unknown) => unknown) => Promise<unknown>;
 } = {
   eq: () => updateChain,
+  in: () => updateChain,
   then: (resolve) => Promise.resolve({ error: null }).then(resolve),
 };
 // Lecturas: tarjeta (tipo y cuenta de débito), plan de la compra y compra actual al editar.

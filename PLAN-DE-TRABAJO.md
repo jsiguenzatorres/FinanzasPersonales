@@ -273,8 +273,15 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       facturadas no se guardan: salen de las fechas). El primer corte no puede ser anterior a la compra; las fechas que no existen
       (2027-13-45) y los montos que no alcanzan para tantas cuotas (la última saldría en 0 o negativa) se rechazan, también al
       crear. Solo planes activos; no mueve el saldo ni el cupo de la tarjeta.
-    - **Pendiente:** marcar `completed` en la base (hoy se deduce de las fechas), cuotas con interés, y usar los estados de cuenta
-      (`cc_statements`) cuando existan.
+    - ✅ **Hecho (2026-12-24, PR 28, sin migración: la base ya aceptaba `completed`): los planes terminados se marcan `completed`.**
+      Al leer los planes activos (`fetchActivePlans`), los que ya facturaron todas sus cuotas pasan a `completed` en una sola
+      escritura y dejan de devolverse; si la escritura falla no pasa nada (un plan terminado no aparta cupo) y se reintenta en la
+      siguiente lectura. Sin efecto visible: el avance sigue saliendo de las fechas; solo evita que la lista de planes activos
+      crezca con compras ya pagadas. Un plan completado **se puede corregir** (si el primer corte estaba mal anotado): al guardar,
+      el estado se recalcula con las fechas nuevas y vuelve a `active` si todavía faltan cuotas; uno cancelado no se edita. Al
+      anular o eliminar la compra se cancelan los planes activos **y** los completados (así «cancelado» sigue significando
+      «compra anulada»). Modelo: **Sonnet**.
+    - **Pendiente:** cuotas con interés, y usar los estados de cuenta (`cc_statements`) cuando existan.
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
 ### MOD-13 — Préstamos familiares: mejoras pedidas (anotado 2026-12-23)

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@flowfinance/ui';
+import { planStatusAt } from '@flowfinance/shared/utils';
 import { CalendarClock } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchPlanById, todayIso } from '@/lib/installments/queries';
@@ -14,8 +15,9 @@ export default async function EditInstallmentPlanPage({
   const supabase = await createSupabaseServerClient();
 
   const plan = await fetchPlanById(supabase, id);
-  // Solo se editan los planes activos: uno cancelado ya no se factura por cuotas.
-  if (!plan || plan.status !== 'active') notFound();
+  // Un plan cancelado ya no se factura por cuotas; uno completado sí se puede corregir (si las fechas estaban mal).
+  if (!plan || plan.status === 'cancelled') notFound();
+  const finished = planStatusAt(plan, todayIso()) === 'completed';
 
   const [{ data: card }, { data: purchase }] = await Promise.all([
     supabase
@@ -51,7 +53,14 @@ export default async function EditInstallmentPlanPage({
             cambia: solo cómo lo reparte el banco.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {finished && (
+            <p className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+              Ya se facturaron todas las cuotas de este plan. Si el número de cuotas o el primer
+              corte estaban mal anotados, corrígelos aquí: si todavía faltan cuotas con las fechas
+              nuevas, el plan vuelve a quedar activo.
+            </p>
+          )}
           <PlanEditForm
             planId={plan.id}
             currency={currency}

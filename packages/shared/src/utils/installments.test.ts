@@ -5,6 +5,7 @@ import {
   type InstallmentPlanLike,
   pendingToBill,
   planProgress,
+  planStatusAt,
   proposedFirstBillingDate,
   splitInstallments,
 } from './installments';
@@ -178,6 +179,23 @@ describe('planProgress', () => {
     expect(planProgress(p, '2027-02-28').billed).toBe(2);
     expect(planProgress(p, '2027-03-30').billed).toBe(2);
     expect(planProgress(p, '2027-03-31').billed).toBe(3);
+  });
+});
+
+describe('planStatusAt', () => {
+  it('antes del último corte el plan está activo', () => {
+    expect(planStatusAt(plan(), '2027-01-10')).toBe('active');
+    expect(planStatusAt(plan(), '2027-03-14')).toBe('active');
+  });
+
+  it('el día del último corte y después queda completado', () => {
+    expect(planStatusAt(plan(), '2027-03-15')).toBe('completed');
+    expect(planStatusAt(plan(), '2030-01-01')).toBe('completed');
+  });
+
+  it('solo mira las fechas: el estado guardado no cuenta', () => {
+    expect(planStatusAt(plan({ status: 'completed' }), '2027-01-10')).toBe('active');
+    expect(planStatusAt(plan({ status: 'cancelled' }), '2027-04-01')).toBe('completed');
   });
 });
 

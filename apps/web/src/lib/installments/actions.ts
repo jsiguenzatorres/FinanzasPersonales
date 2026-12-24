@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { installmentUpdateFor, readInstallmentPlanChanges } from './edit';
-import { fetchPlanById } from './queries';
+import { planStatusAt } from '@flowfinance/shared/utils';
+import { fetchPlanById, todayIso } from './queries';
 
 /**
  * Cancela el plan de cuotas de una compra sin borrar la compra: el banco dejó de financiarla y todo el saldo se
@@ -28,9 +29,12 @@ export async function cancelInstallmentPlanAction(formData: FormData) {
 const PLAN_PATHS = ['/app/tarjetas', '/app/calendario', '/app', '/app/gastos', '/app/prestamos'];
 
 /**
- * Cambia el número de cuotas y el primer corte de un plan activo (por ejemplo, el banco dio otro plazo o el primer
- * corte se anotó mal). El total de la compra no cambia: el monto de cada cuota se recalcula y la última absorbe el
- * redondeo. Las cuotas ya facturadas se calculan a partir de las fechas, así que se recalculan solas.
+ * Cambia el número de cuotas y el primer corte de un plan que no está cancelado (por ejemplo, el banco dio otro plazo
+ * o el primer corte se anotó mal). El total de la compra no cambia: el monto de cada cuota se recalcula y la última
+ * absorbe el redondeo. Las cuotas ya facturadas se calculan a partir de las fechas, así que se recalculan solas.
+ *
+ * También se pueden corregir los planes ya completados: si con las fechas nuevas todavía falta alguna cuota, el plan
+ * vuelve a quedar activo; si ya se facturaron todas, queda completado. Por eso el estado se guarda junto con el resto.
  */
 export async function updateInstallmentPlanAction(formData: FormData) {
   const planId = formData.get('plan_id');
@@ -39,7 +43,7 @@ export async function updateInstallmentPlanAction(formData: FormData) {
 
   const supabase = await createSupabaseServerClient();
   const plan = await fetchPlanById(supabase, planId);
-  if (!plan || plan.status !== 'active') {
+  if (!plan || plan.status === 'cancelled') {
     redirect('/app/tarjetas?error=' + encodeURIComponent('Ese plan de cuotas ya no está activo.'));
   }
 
@@ -60,11 +64,13 @@ export async function updateInstallmentPlanAction(formData: FormData) {
   const next = installmentUpdateFor(Number(plan.total_amount), read.changes);
   if (!next.ok) redirect(`${back}?error=${encodeURIComponent(next.error)}`);
 
+  // El estado sale de las fechas nuevas: un plan terminado con fechas corregidas puede volver a estar activo.
+  const status = planStatusAt({ ...plan, ...next.update }, todayIso());
   const { data: updated, error } = await supabase
     .from('cc_installment_plans')
-    .update(next.update)
+    .update({ ...next.update, status })
     .eq('id', plan.id)
-    .eq('status', 'active')
+    .in('status', ['active', 'completed'])
     .select('id');
   if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
   if (!updated || updated.length === 0) {

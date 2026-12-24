@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
+import { planStatusAt } from '@flowfinance/shared/utils';
 
 type Client = SupabaseClient<Database>;
 
@@ -14,16 +15,51 @@ export function todayIso(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** Los planes activos del usuario (RLS limita a los propios), opcionalmente solo de unas tarjetas. */
+/**
+ * Pasa a «completed» los planes activos que ya facturaron todas sus cuotas y devuelve solo los que siguen activos.
+ *
+ * El avance de un plan se deduce de las fechas (no se guarda por cuota), así que nada cambia al pasar el último corte:
+ * esto solo deja la base al día para que la lista de planes activos no crezca con compras ya pagadas. Es a propósito
+ * «lo mejor que se pueda»: si la escritura falla, el plan se ignora igual (ya no reserva nada) y se vuelve a intentar
+ * en la próxima lectura. Quien llama no pierde nada: un plan terminado no aparta cupo ni suma al saldo exigible.
+ */
+export async function settleFinishedPlans(
+  supabase: Client,
+  plans: InstallmentPlan[],
+  today: string,
+): Promise<InstallmentPlan[]> {
+  const finished = plans.filter(
+    (p) => p.status === 'active' && planStatusAt(p, today) === 'completed',
+  );
+  if (finished.length === 0) return plans;
+
+  await supabase
+    .from('cc_installment_plans')
+    .update({ status: 'completed' })
+    .in(
+      'id',
+      finished.map((p) => p.id),
+    )
+    .eq('status', 'active');
+
+  const done = new Set(finished.map((p) => p.id));
+  return plans.filter((p) => !done.has(p.id));
+}
+
+/**
+ * Los planes activos del usuario (RLS limita a los propios), opcionalmente solo de unas tarjetas. Los que ya
+ * facturaron todas sus cuotas se pasan a «completed» al leerlos y no se devuelven (ver `settleFinishedPlans`).
+ */
 export async function fetchActivePlans(
   supabase: Client,
   cardIds?: string[],
+  today: string = todayIso(),
 ): Promise<InstallmentPlan[]> {
   if (cardIds && cardIds.length === 0) return [];
   let query = supabase.from('cc_installment_plans').select(COLUMNS).eq('status', 'active');
   if (cardIds) query = query.in('card_id', cardIds);
   const { data } = await query.order('first_billing_date', { ascending: true });
-  return data ?? [];
+  return settleFinishedPlans(supabase, data ?? [], today);
 }
 
 /** Un plan por su id (cualquier estado; RLS limita a los propios), o null si no existe. */
