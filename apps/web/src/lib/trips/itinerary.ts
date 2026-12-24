@@ -3,16 +3,21 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createFinnClient } from '@flowfinance/finn/client';
-import { buildTripItineraryPrompt } from '@flowfinance/finn/prompts';
+import { buildTripItineraryPrompt } from '@flowfinance/finn/prompts/trip-itinerary';
 import { generateItineraryInputSchema } from '@flowfinance/shared/schemas';
+import { resolveCatalogItems } from '@/lib/catalogs/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function generateTripItineraryAction(formData: FormData) {
   const tripId = formData.get('trip_id');
   if (typeof tripId !== 'string') return;
 
-  const preferences = formData.getAll('preferences').map(String);
-  const parsed = generateItineraryInputSchema.safeParse({ trip_id: tripId, preferences });
+  // Cada casilla marcada trae el id de una preferencia del catálogo del usuario.
+  const preferenceIds = formData.getAll('preferences').map(String);
+  const parsed = generateItineraryInputSchema.safeParse({
+    trip_id: tripId,
+    preference_ids: preferenceIds,
+  });
 
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? 'Elige al menos una preferencia.';
@@ -24,6 +29,16 @@ export async function generateTripItineraryAction(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+
+  // El nombre de cada preferencia es la frase que lee el modelo; se toma del catálogo, no de lo que llegó del formulario.
+  const chosen = await resolveCatalogItems(supabase, 'trip_preference', parsed.data.preference_ids);
+  if (!chosen || chosen.length === 0) {
+    redirect(
+      `/app/viajes/${tripId}?error=` + encodeURIComponent('Elige tus preferencias de la lista.'),
+    );
+  }
+  const preferenceNames = chosen!.map((item) => item.label);
+
   const { data: trip } = await supabase
     .from('trips')
     .select('destination, start_date, end_date, travelers_count, budget, budget_currency')
@@ -42,7 +57,7 @@ export async function generateTripItineraryAction(formData: FormData) {
     travelersCount: trip!.travelers_count,
     budget: trip!.budget,
     budgetCurrency: trip!.budget_currency,
-    preferences: parsed.data.preferences,
+    preferences: preferenceNames,
   });
 
   try {
@@ -53,7 +68,9 @@ export async function generateTripItineraryAction(formData: FormData) {
       .update({
         ai_itinerary: {
           generated_at: new Date().toISOString(),
-          preferences: parsed.data.preferences,
+          // Lo que se le pidió a Neto en ese momento: los nombres, aunque la preferencia se renombre después.
+          preferences: preferenceNames,
+          preference_ids: chosen!.map((item) => item.id),
           markdown: result.markdown,
           sources: result.sources,
         },

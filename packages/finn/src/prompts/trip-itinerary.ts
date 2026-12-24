@@ -1,13 +1,14 @@
-const PREFERENCE_LABELS: Record<string, string> = {
-  playas: 'playas',
-  naturaleza: 'naturaleza y aire libre',
-  museos_cultura: 'museos y cultura',
-  gastronomia: 'gastronomía local',
-  vida_nocturna: 'vida nocturna',
-  aventura: 'aventura y deportes',
-  compras: 'compras',
-  relajacion: 'relajación / descanso',
-};
+/**
+ * Una preferencia del usuario lista para ir dentro de una frase: sin saltos de línea ni espacios repetidos (el nombre lo
+ * escribe el usuario) y con la inicial en minúscula, salvo siglas o nombres propios («UNESCO», «Machu Picchu»).
+ */
+export function preferencePhrase(name: string): string {
+  const clean = name.replace(/\s+/g, ' ').trim();
+  const [first = '', second = ''] = clean;
+  const startsCapitalised =
+    first !== first.toLowerCase() && second !== '' && second === second.toLowerCase() && !/\s[A-ZÁÉÍÓÚÑ]/.test(clean);
+  return startsCapitalised ? first.toLowerCase() + clean.slice(1) : clean;
+}
 
 /**
  * Prompt para Gemini con Grounding de Google Maps (MOD-18 WanderFinance) —
@@ -22,11 +23,12 @@ export function buildTripItineraryPrompt(input: {
   travelersCount: number;
   budget: number;
   budgetCurrency: string;
+  /** Los nombres de las preferencias que eligió el usuario en su catálogo (cada nombre es la frase para el modelo). */
   preferences: string[];
 }): string {
   const days =
     Math.round((new Date(input.endDate).getTime() - new Date(input.startDate).getTime()) / 86400000) + 1;
-  const prefLabels = input.preferences.map((p) => PREFERENCE_LABELS[p] ?? p).join(', ');
+  const prefLabels = input.preferences.map(preferencePhrase).filter(Boolean).join(', ');
 
   return `Eres un planificador de viajes. Genera un itinerario día por día para un viaje real a
 "${input.destination}", del ${input.startDate} al ${input.endDate} (${days} días), para

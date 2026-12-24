@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
 import { TRIP_EXPENSE_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
+import { CatalogChecklist } from '@/components/catalog-checklist';
 import { CatalogSelect } from '@/components/catalog-select';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
@@ -9,6 +10,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteTripAction, createTripExpenseAction, deleteTripExpenseAction } from '@/lib/trips/actions';
 import { fetchTripWeatherAction } from '@/lib/trips/weather-action';
 import { generateTripItineraryAction } from '@/lib/trips/itinerary';
+import { selectedPreferenceIds } from '@/lib/trips/preferences';
 import type { WeatherEstimate } from '@/lib/trips/weather';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -17,17 +19,6 @@ const STATUS_LABELS: Record<string, string> = {
   completed: 'Completado',
   cancelled: 'Cancelado',
 };
-
-const PREFERENCES = [
-  { value: 'playas', label: 'Playas' },
-  { value: 'naturaleza', label: 'Naturaleza' },
-  { value: 'museos_cultura', label: 'Museos y cultura' },
-  { value: 'gastronomia', label: 'Gastronomía' },
-  { value: 'vida_nocturna', label: 'Vida nocturna' },
-  { value: 'aventura', label: 'Aventura' },
-  { value: 'compras', label: 'Compras' },
-  { value: 'relajacion', label: 'Relajación' },
-];
 
 /** Render muy simple de markdown — encabezados ## y listas, sin dependencia nueva. */
 function renderItineraryMarkdown(markdown: string) {
@@ -71,7 +62,7 @@ export default async function TripDetailPage({
   const { data: trip } = await supabase.from('trips').select('*').eq('id', id).single();
   if (!trip) notFound();
 
-  const [{ data: expenses }, categoryOptions, categoryLabels] = await Promise.all([
+  const [{ data: expenses }, categoryOptions, categoryLabels, preferenceOptions] = await Promise.all([
     supabase
       .from('trip_expenses')
       .select('*')
@@ -79,6 +70,7 @@ export default async function TripDetailPage({
       .order('expense_date', { ascending: false }),
     fetchCatalogOptions(supabase, 'trip_expense_category'),
     fetchCatalogLabels(supabase, 'trip_expense_category'),
+    fetchCatalogOptions(supabase, 'trip_preference'),
   ]);
 
   const fmt = (n: number) =>
@@ -90,7 +82,10 @@ export default async function TripDetailPage({
   const weather = destinationInfo?.weather;
   const itinerary = trip.ai_itinerary as {
     generated_at: string;
+    /** Nombres con los que se pidió (los itinerarios anteriores al catálogo guardaron códigos como «playas»). */
     preferences: string[];
+    /** Ids de las preferencias del catálogo; no existe en los itinerarios anteriores. */
+    preference_ids?: string[];
     markdown: string;
     sources: Array<{ title: string; uri: string }>;
   } | null;
@@ -211,20 +206,13 @@ export default async function TripDetailPage({
 
           <form action={generateTripItineraryAction} className="space-y-3 border-t border-border pt-3">
             <input type="hidden" name="trip_id" value={id} />
-            <div className="grid grid-cols-2 gap-2">
-              {PREFERENCES.map((pref) => (
-                <label key={pref.value} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name="preferences"
-                    value={pref.value}
-                    defaultChecked={itinerary?.preferences.includes(pref.value)}
-                    className="h-4 w-4 rounded border-border"
-                  />
-                  {pref.label}
-                </label>
-              ))}
-            </div>
+            <CatalogChecklist
+              kind="trip_preference"
+              name="preferences"
+              label="¿Qué te gustaría hacer?"
+              options={preferenceOptions}
+              defaultSelected={selectedPreferenceIds(itinerary, preferenceOptions)}
+            />
             <Button type="submit" size="sm">
               {itinerary ? 'Regenerar itinerario' : 'Generar itinerario'}
             </Button>

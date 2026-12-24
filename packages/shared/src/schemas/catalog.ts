@@ -18,6 +18,8 @@ import { uuidSchema } from './common';
  *  · goal_type, asset_type, liability_type: tipos de meta, de activo manual y de deuda o pasivo manual (las deudas y los
  *    pasivos comparten el mismo). Cada uno se apoya en un valor interno del enum de la base (`behavior`).
  *  · trip_expense_category: categorías de los gastos de un viaje (transporte, hospedaje…), también con valor interno.
+ *  · trip_preference: preferencias de viaje (playas, museos y cultura…) con las que Neto arma el itinerario. Sin valor
+ *    interno: el nombre del elemento es la frase que lee el modelo.
  *  · space_kind: tipo de espacio compartido (pareja, familia…), con valor interno. Es del catálogo del dueño del espacio
  *    y lo leen los miembros de ese espacio.
  */
@@ -32,6 +34,7 @@ export const CATALOG_KINDS = [
   'liability_type',
   'trip_expense_category',
   'space_kind',
+  'trip_preference',
 ] as const;
 
 export const catalogKindSchema = z.enum(CATALOG_KINDS);
@@ -140,13 +143,14 @@ export const DELIVERY_BEHAVIOR_LABELS: Record<z.infer<typeof deliveryMethodSchem
 
 /**
  * Alta de un elemento del catálogo. Un tipo de ingreso y una modalidad de entrega necesitan decir en cuál de los
- * valores internos se apoyan; un banco y una categoría de destino no llevan comportamiento.
+ * valores internos se apoyan; un banco, una categoría de destino y una preferencia de viaje no llevan comportamiento.
  */
 export const catalogItemCreateSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('bank'), label: catalogLabelSchema }),
     z.object({ kind: z.literal('loan_category'), label: catalogLabelSchema }),
     z.object({ kind: z.literal('relationship'), label: catalogLabelSchema }),
+    z.object({ kind: z.literal('trip_preference'), label: catalogLabelSchema }),
     z.object({
       kind: z.literal('income_type'),
       label: catalogLabelSchema,
@@ -180,7 +184,7 @@ export const catalogItemCreateSchema = z
     }),
   ])
   .describe(
-    'Bancos, tipos de ingreso, de meta, de activo y de deuda, categorías de gasto de viaje, tipos de espacio compartido, categoría y modalidad de entrega de préstamos, y parentescos',
+    'Bancos, tipos de ingreso, de meta, de activo y de deuda, categorías de gasto de viaje, tipos de espacio compartido, preferencias de viaje, categoría y modalidad de entrega de préstamos, y parentescos',
   );
 
 export type CatalogItemCreateInput = z.infer<typeof catalogItemCreateSchema>;

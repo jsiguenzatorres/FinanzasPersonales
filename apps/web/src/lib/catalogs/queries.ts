@@ -45,6 +45,30 @@ export interface ResolvedCatalogItem {
 }
 
 /**
+ * Varios elementos por id (casillas de selección múltiple), en el orden del catálogo. Devuelve `null` si alguno no es
+ * del tipo pedido, no es del usuario (RLS), está oculto o no existe: un envío así no viene de la pantalla. Los ids
+ * repetidos cuentan una sola vez.
+ */
+export async function resolveCatalogItems(
+  supabase: Client,
+  kind: CatalogKind,
+  ids: string[],
+): Promise<ResolvedCatalogItem[] | null> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return [];
+  const { data } = await supabase
+    .from('catalog_items')
+    .select('id, label, behavior, archived_at')
+    .eq('kind', kind)
+    .in('id', unique)
+    .order('sort_order')
+    .order('label');
+  const rows = data ?? [];
+  if (rows.length !== unique.length || rows.some((r) => r.archived_at)) return null;
+  return rows.map((r) => ({ id: r.id, label: r.label, behavior: r.behavior }));
+}
+
+/**
  * Un elemento por id, solo si es del tipo pedido y del usuario (RLS). Sirve para validar lo que llega de un
  * formulario. Un elemento oculto no se acepta para registros nuevos; al editar se acepta el que el registro ya
  * tenía (`currentId`), para poder guardar otros cambios sin obligar a cambiar de banco o de tipo.

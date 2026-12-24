@@ -3,6 +3,7 @@ import { Card, CardContent } from '@flowfinance/ui';
 import {
   Briefcase,
   ChevronRight,
+  Compass,
   Flag,
   HandCoins,
   Heart,
@@ -93,6 +94,12 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Tipos de espacio compartido',
     description: 'Para qué es un espacio: pareja, familia, compañeros de cuarto. Agrega los tuyos y renombra los que ya hay.',
     icon: UsersRound,
+  },
+  {
+    href: '/app/configuracion/preferencias-de-viaje',
+    title: 'Preferencias de viaje',
+    description: 'Lo que te gusta hacer al viajar: playas, museos, aventura. Neto las lee al armar tu itinerario.',
+    icon: Compass,
   },
 ];
 

@@ -15,7 +15,12 @@ import { deliveryMethodSchema } from './family-loan';
 import { incomeTypeSchema } from './income';
 import { goalTypeSchema } from './goal';
 import { assetTypeSchema, liabilityTypeSchema } from './net-worth';
-import { tripExpenseCategorySchema, tripExpenseCreateSchema } from './trip';
+import {
+  LEGACY_TRIP_PREFERENCE_LABELS,
+  generateItineraryInputSchema,
+  tripExpenseCategorySchema,
+  tripExpenseCreateSchema,
+} from './trip';
 import { collabKinds, createSpaceSchema } from './collab';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -264,5 +269,63 @@ describe('tipos de espacio compartido', () => {
     expect(createSpaceSchema.safeParse({ name: 'Familia Pérez', kind: 'enemigos' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('preferencias de viaje', () => {
+  it('no llevan comportamiento: basta el nombre, sin espacios de los bordes', () => {
+    const ok = catalogItemCreateSchema.safeParse({
+      kind: 'trip_preference',
+      label: '  Senderismo en volcanes ',
+    });
+    expect(ok.success && ok.data).toEqual({
+      kind: 'trip_preference',
+      label: 'Senderismo en volcanes',
+    });
+  });
+
+  it('rechaza un nombre vacío o demasiado largo', () => {
+    expect(
+      catalogItemCreateSchema.safeParse({ kind: 'trip_preference', label: '   ' }).success,
+    ).toBe(false);
+    expect(
+      catalogItemCreateSchema.safeParse({
+        kind: 'trip_preference',
+        label: 'x'.repeat(CATALOG_LABEL_MAX_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('el itinerario pide ids de preferencias del catálogo, al menos una', () => {
+    const base = { trip_id: ID };
+    expect(generateItineraryInputSchema.safeParse({ ...base, preference_ids: [ID] }).success).toBe(
+      true,
+    );
+    expect(generateItineraryInputSchema.safeParse({ ...base, preference_ids: [] }).success).toBe(
+      false,
+    );
+    // Los códigos de antes («playas») ya no son una entrada válida: ahora llegan ids.
+    expect(
+      generateItineraryInputSchema.safeParse({ ...base, preference_ids: ['playas'] }).success,
+    ).toBe(false);
+    expect(
+      generateItineraryInputSchema.safeParse({ ...base, preference_ids: Array(21).fill(ID) })
+        .success,
+    ).toBe(false);
+  });
+
+  it('los 8 códigos de antes siguen reconocidos con su nombre actual', () => {
+    expect(Object.keys(LEGACY_TRIP_PREFERENCE_LABELS).sort()).toEqual([
+      'aventura',
+      'compras',
+      'gastronomia',
+      'museos_cultura',
+      'naturaleza',
+      'playas',
+      'relajacion',
+      'vida_nocturna',
+    ]);
+    for (const label of Object.values(LEGACY_TRIP_PREFERENCE_LABELS))
+      expect(label.length).toBeLessThanOrEqual(CATALOG_LABEL_MAX_LENGTH);
   });
 });
