@@ -26,6 +26,7 @@ export type ManagedKind = Extract<
   | 'liability_type'
   | 'trip_expense_category'
   | 'space_kind'
+  | 'trip_preference'
 >;
 
 export interface CatalogUi {
@@ -210,6 +211,18 @@ export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
       question: 'Se parece a',
       hint: 'Es el tipo interno al que más se parece. No cambia lo que pueden hacer los miembros.',
     },
+  },
+  trip_preference: {
+    path: '/app/configuracion/preferencias-de-viaje',
+    title: 'Preferencias de viaje',
+    description:
+      'Lo que te gusta hacer al viajar. Neto las lee al armar tu itinerario: playas, museos y cultura, y las que agregues.',
+    singular: 'preferencia',
+    nameLabel: 'Nombre de la preferencia',
+    placeholder: 'Senderismo en volcanes',
+    addHint:
+      'Aparece de inmediato al generar un itinerario. Neto lee el nombre tal cual: «Senderismo en volcanes» le da mejores ideas que «Volcanes».',
+    revalidate: ['/app/viajes'],
   },
 };
 

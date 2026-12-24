@@ -364,3 +364,34 @@ describe('catálogos de meta, activo y deuda', () => {
     expect(url).toMatch(/^\/app\/configuracion\/tipos-de-espacio\?message=/);
   });
 });
+
+describe('preferencias de viaje', () => {
+  it('una preferencia propia se guarda sin valor interno', async () => {
+    singleMock.mockResolvedValue({
+      data: { id: ID_B, label: 'Senderismo en volcanes', behavior: null },
+      error: null,
+    });
+    const result = await createCatalogItemQuickAction({
+      kind: 'trip_preference',
+      label: 'Senderismo en volcanes',
+    });
+    expect(result).toEqual({
+      ok: true,
+      item: { id: ID_B, label: 'Senderismo en volcanes', behavior: null, archived: false },
+    });
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'trip_preference', label: 'Senderismo en volcanes' }),
+    );
+  });
+
+  it('desde Configuración, agregar una preferencia vuelve a su pantalla', async () => {
+    singleMock.mockResolvedValue({
+      data: { id: ID_B, label: 'Senderismo', behavior: null },
+      error: null,
+    });
+    const url = await redirectOf(() =>
+      createCatalogItemAction(formData({ kind: 'trip_preference', label: 'Senderismo' })),
+    );
+    expect(url).toMatch(/^\/app\/configuracion\/preferencias-de-viaje\?message=/);
+  });
+});

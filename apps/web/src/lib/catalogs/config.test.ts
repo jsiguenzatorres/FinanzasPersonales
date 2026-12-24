@@ -41,6 +41,7 @@ describe('CATALOG_UI', () => {
       'liability_type',
       'trip_expense_category',
       'space_kind',
+      'trip_preference',
     ])
       expect(isManagedKind(kind)).toBe(true);
     expect(isManagedKind('otro')).toBe(false);

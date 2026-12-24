@@ -54,7 +54,7 @@ select is((select count(*) from public.catalog_items
             where user_id = 'a0a00000-0000-4000-8000-000000000001' and kind = 'space_kind'),
           5::bigint, 'Un usuario nuevo recibe los 5 tipos de espacio (los del enum)');
 select is((select count(*) from public.catalog_items where user_id = 'a0a00000-0000-4000-8000-000000000001'),
-          79::bigint, '… y su catálogo completo suma 79 elementos');
+          87::bigint, '… y su catálogo completo suma 87 elementos');
 select is((select label from public.catalog_items
             where user_id = 'a0a00000-0000-4000-8000-000000000001' and kind = 'space_kind' and code = 'roommates'),
           'Compañeros de cuarto', 'Los tipos sembrados llevan el nombre en español');

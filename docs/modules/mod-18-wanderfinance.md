@@ -60,7 +60,8 @@ El pedido original mencionaba usar Google Maps directamente. Investigué las opc
 // trips.ai_itinerary
 {
   generated_at: string;
-  preferences: string[];        // ["playas", "gastronomía", ...]
+  preferences: string[];        // nombres con los que se pidió, p. ej. ["Playas", "Gastronomía local"]; antes eran códigos ("playas")
+  preference_ids?: string[];    // ids de las preferencias del catálogo del usuario (kind 'trip_preference'); no existe en los itinerarios antiguos
   markdown: string;             // itinerario día por día en texto
   sources: Array<{ title: string; uri: string }>;  // lugares reales verificados en Google Maps
 }
