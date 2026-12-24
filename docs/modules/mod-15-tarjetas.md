@@ -341,7 +341,8 @@ FlowScore (transversal) usa esto como uno de los componentes.
 ### 5.7 Compras a cuotas con intereses — DISEÑO (2026-12-24, sin implementar)
 
 > **Estado (2026-12-24):** diseño + **paso 1 hecho** (la matemática pura, en `packages/shared/src/utils/installments.ts`, sin
-> migración y sin efecto en pantalla). Pasos 2 a 5 pendientes. Los supuestos S1–S4 se confirman con una compra real (ver «Cómo
+> migración y sin efecto en pantalla) + **paso 2 escrito y probado en local** (migración `20261224150000_cc_installment_interest`,
+> **sin aplicar a la base remota**: espera aprobación y respaldo). Pasos 3 a 5 pendientes. Los supuestos S1–S4 se confirman con una compra real (ver «Cómo
 > validar los supuestos»). Cada paso que toque la base remota necesita aprobación y respaldo.
 
 **Qué es.** Una compra con tarjeta de crédito que el banco financia con una tasa mayor a 0: reserva el **capital** completo en el
@@ -415,7 +416,20 @@ cuota 2: capital $91.26 + interés $22.21; cuota 12: capital $111.27 + interés 
 
 **Pasos y modelo sugerido (regla: diseñar con el fuerte, ejecutar con el barato).**
 1. ✅ **Hecho (2026-12-24, PR 30). Matemática y reglas puras, sin migración** — *Sonnet*: `installmentSchedule`, `planProgress` ampliado, `planInterest`, `effectiveAnnualRate`. Pruebas: el ejemplo de arriba; **contraste con `computeAmortization`** (280 combinaciones de capital, tasa y cuotas dan los mismos centavos en cada cuota); con tasa 0 es idéntico a `splitInstallments`; el capital siempre suma exacto; y el invariante «exigible = cuotas ya facturadas» cuando el interés facturado está en el saldo. Dos precisiones: la tasa mensual se calcula con el mismo orden de operaciones que los préstamos (si no, 1200 al 12.5 % en 18 cuotas da $122.23 en vez de $122.24: un empate de redondeo); y con un capital tan chico que no alcanza para tantas cuotas, las últimas salen en 0 (el alta ya rechaza cuotas menores a $0.01).
-2. **Migración + función de registro + pruebas pgTAP** — *Opus/Fable* revisa el diseño de dinero e idempotencia; *Sonnet* escribe la migración y las pruebas. Aprobación y respaldo antes de aplicar a la base remota; mezclar el código solo después.
+2. ✅ **Escrito y probado en local (2026-12-24), pendiente de aplicar a la base remota. Migración + función de registro + pruebas pgTAP** — *Opus/Fable* revisa el diseño de dinero e idempotencia; *Sonnet* escribe la migración y las pruebas. Aprobación y respaldo antes de aplicar a la base remota; mezclar el código solo después.
+   - `chk_plan_amounts` se relaja **solo** con tasa > 0 (cuota × cuotas ≥ capital); con tasa 0 sigue como antes.
+   - **Hallazgo:** `chk_tx_account_or_card` exigía cuenta a todo lo que no fuera `cc_charge`/`cc_cash_advance`, así que un `interest_paid` solo
+     de la tarjeta se rechazaba. Ahora se acepta un `interest_paid` con `card_id` y sin `account_id` (con cuenta, el disparador de saldos
+     de cuentas lo restaría de la cuenta, que es incorrecto para un interés de tarjeta). **Para el paso 3:** las listas de movimientos
+     tienen que tolerar un movimiento sin cuenta (los cargos de tarjeta ya lo son).
+   - Tabla `cc_installment_interest_postings` (única por plan y cuota; RLS por dueño; sin política de borrado para que nadie pueda
+     registrar dos veces el mismo interés; la guarda «mismo dueño» cubre al plan, que ahora es un padre personal).
+   - `post_installment_interest(plan, items)` (SECURITY INVOKER, atómica, idempotente): valida que la cuota exista, que la fecha sea la del
+     corte (primer corte + n−1 meses, con el último día del mes si hace falta) y que ya haya llegado (UTC), y que el monto sea positivo, en
+     centavos y no mayor al capital; devuelve cuántos intereses registró. Acepta planes activos **y completados**: el paso 3 debe
+     registrar **antes** de marcar un plan como completado. Un plan cancelado devuelve 0; uno sin tasa se rechaza.
+   - Pruebas: `supabase/tests/database/cuotas_con_interes.test.sql` (49 comprobaciones: idempotencia, todo o nada, fin de mes y año bisiesto,
+     efecto en la deuda de la tarjeta, aislamiento entre usuarios, sin sesión, guardas).
 3. **Alta, vista previa y lectura** — *Sonnet*: formulario con intereses, creación del plan, registro al leer, pantallas de Tarjetas y detalle.
 4. **Editar, cancelar y reglas de borde** — *Sonnet*, con revisión de *Opus* de los casos que mueven dinero (cancelar con intereses registrados, anular la compra).
 5. **Mejoras** — *Sonnet/Haiku*: comisión de apertura y seguro (`fee` al comprar), interés del primer periodo, «cuota real del banco» que reemplaza la calculada, liquidación anticipada, y tomar el interés de los estados de cuenta (`cc_statements`) cuando existan.
