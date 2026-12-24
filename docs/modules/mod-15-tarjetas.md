@@ -12,7 +12,7 @@
 1. ✅ **Cálculo de intereses simplificado con banner "Cálculo aproximado"** en cada statement con intereses. Interés simple diario sobre `unpaid`.
 2. ✅ **Cuenta espejo del CC en `accounts`: opt-in**. Default OFF.
 3. ✅ **Neto pregunta anualidad al detectar fee grande** en tarjeta si el usuario no configuró `annual_fee_month`.
-4. ✅ **Meses sin intereses (MSI): ignorar en MVP**. Usuario ajusta `payment_no_interest` manualmente.
+4. ✅ **Meses sin intereses (MSI): ignorar en MVP**. Usuario ajusta `payment_no_interest` manualmente. *(Actualizado 2026-12-24: las compras a cuotas **sin** intereses ya se modelan, ver §5.2 y `cc_installment_plans`; las cuotas **con** intereses están diseñadas en §5.7, aún sin implementar.)*
 5. ✅ **Alertas de utilización alta: evento único al cruzar 60% + recordatorio semanal** si continúa alta.
 
 ---
@@ -306,7 +306,7 @@ Manejar meses con menos días: si `cut_day = 31`, para febrero usa el último d�
 ### 5.2 Cálculo de pago sin intereses
 **Regla:** el `new_balance` del ciclo cerrado debe pagarse **completo** antes o durante `due_date` para no generar intereses.
 
-**Excepciones (compras a meses sin intereses):** promociones que fraccionan el saldo. En MVP no las modelamos como categoría especial — el usuario captura como cargo normal y ajusta `payment_no_interest` manualmente si tiene planes MSI.
+**Excepciones (compras a meses sin intereses):** promociones que fraccionan el saldo. Se modelan con `cc_installment_plans` (migración `20261224100400`): el cargo se registra una vez por el total, el banco reserva el cupo completo y cada cuota se factura en su corte. Lo que el banco cobra de verdad en el próximo pago («exigible ahora») es `current_balance` menos las cuotas aún no facturadas (`dueNow`); ese valor alimenta el pago sin intereses, el pago mínimo, el calendario y las alertas. Las cuotas ya facturadas no se guardan: se calculan a partir de los cortes desde `first_billing_date` (`planProgress`). Los planes terminados pasan a `completed` al leerlos. Las compras a cuotas **con** intereses: §5.7.
 
 ### 5.3 Cálculo de pago mínimo
 ```
@@ -337,6 +337,94 @@ FlowScore (transversal) usa esto como uno de los componentes.
 - Sin cálculo automático — usuario captura `rewards_balance` cuando llega estado de cuenta.
 - UI muestra "Última actualización: hace X días" con recordatorio para actualizar.
 - Fase 2: reglas por categoría (ej. "cashback 3% en supermercados") calculan automáticamente.
+
+### 5.7 Compras a cuotas con intereses — DISEÑO (2026-12-24, sin implementar)
+
+> **Estado:** diseño aprobado para revisar; no hay código ni migración. Los supuestos S1–S4 se confirman con una compra real
+> (ver «Cómo validar los supuestos»). Cada paso de implementación nuevo que toque la base remota necesita aprobación y respaldo.
+
+**Qué es.** Una compra con tarjeta de crédito que el banco financia con una tasa mayor a 0: reserva el **capital** completo en el
+cupo y cada mes factura una **cuota nivelada** (capital + interés sobre el saldo de capital). A diferencia de las cuotas sin
+intereses, hay dinero nuevo que entra a la deuda de la tarjeta en cada corte: el interés.
+
+**Supuestos (a confirmar con un estado de cuenta real).**
+- **S1.** Cuota nivelada (método francés): interés mensual = tasa anual / 12 sobre el saldo de capital, igual que
+  `credit_cards.interest_rate_monthly` y que la fórmula de préstamos (`computeAmortization`, interés compuesto). La última cuota
+  absorbe el redondeo.
+- **S2.** El banco factura el interés junto con cada cuota y **no** reserva el interés futuro en el cupo.
+- **S3.** v1 ignora el interés prorrateado entre la compra y el primer corte, la comisión de apertura y los seguros.
+- **S4.** La tasa se escribe como porcentaje anual nominal (como en Deudas: «Tasa de interés anual (%)»).
+
+**Ejemplo de referencia (para las pruebas).** $1,200 a 24 % anual en 12 cuotas: cuota $113.47 (la 12.ª, $113.50), intereses
+totales $161.67, total a pagar $1,361.67, tasa efectiva anual 26.82 %. Cuota 1: capital $89.47 + interés $24.00 (saldo $1,110.53);
+cuota 2: capital $91.26 + interés $22.21; cuota 12: capital $111.27 + interés $2.23 (saldo $0).
+
+**Modelo elegido: el interés se registra cuando el banco factura cada cuota.**
+
+| Opción | Cómo funciona | Por qué sí / no |
+|---|---|---|
+| **A (elegida)** | Cargo por el capital al comprar; al llegar cada corte se registra una transacción `interest_paid` (ya existe: sube la deuda de la tarjeta y queda fuera de los presupuestos como costo financiero) por el interés de esa cuota. | El saldo y el cupo coinciden con el banco; pagar por adelantado o cancelar el plan solo deja de generar interés; el costo mensual real queda en el mes que corresponde. Cuesta más: hay que registrar dinero al leer. |
+| B | Cargo único por capital + todo el interés al comprar. | Sin infraestructura nueva, pero el saldo y la utilización quedan por encima del banco, todo el interés cae en el mes de la compra y cancelar o liquidar antes deja intereses que nunca se pagan (habría que ajustarlos a mano). |
+| C | No registrar el interés; solo calcularlo. | Descartada: al pagar la cuota (capital + interés) el saldo bajaría más de lo que sube, y quedaría subestimado. |
+
+**Datos (migración nueva, aditiva).**
+- `cc_installment_plans.total_amount` sigue siendo el **capital** (lo que se cargó a la tarjeta y a la compra); `installment_amount`
+  es la cuota nivelada; `interest_rate_annual` (ya existe, hoy 0) guarda la tasa en %.
+- La restricción `chk_plan_amounts` se relaja para planes con interés: con tasa 0 queda igual (cuota × cuotas ≈ total); con tasa > 0
+  exige cuota × cuotas ≥ total. Los planes sin intereses existentes no cambian.
+- Tabla nueva `cc_installment_interest_postings` (plan, número de cuota, transacción, monto, fecha de corte) con **`unique (plan_id,
+  installment_number)`**: es lo que hace idempotente el registro aunque dos pantallas lean a la vez. RLS por dueño y guarda de «mismo
+  dueño» como el resto; `on delete set null` hacia la transacción.
+- Función de base `post_installment_interest(plan_id, items jsonb)`, SECURITY INVOKER (RLS manda): en una sola transacción inserta
+  `interest_paid` (sin categoría, fecha = fecha del corte, descripción «Interés cuota k/n — {compra}») y las filas de registro, con
+  `on conflict do nothing`. Los montos los calcula la app (la matemática vive en TypeScript, con pruebas, y no se duplica en SQL).
+  Un usuario solo puede registrarse intereses a sí mismo.
+- Razón de que aquí sí haya filas por cuota (a diferencia de las cuotas sin intereses): el interés es dinero real que debe entrar al
+  saldo de la tarjeta; lo único que se sigue deduciendo de las fechas es **cuántas** cuotas ya se facturaron.
+
+**Cálculo (funciones puras en `packages/shared/src/utils/installments.ts`).**
+- `installmentSchedule(capital, tasa, cuotas)`: tabla de cuotas (cuota, capital, interés, saldo); con tasa 0 equivale al reparto actual.
+  Se contrasta contra `computeAmortization` (interés compuesto) en las pruebas.
+- `planProgress` incorpora la tabla: `pending_amount` pasa a ser el **capital** por facturar (lo que el banco reserva en el cupo
+  pero aún no cobra); `next_amount` es la cuota k completa; nuevos `interest_billed` e `interest_total`. Sin tasa, todo da lo de hoy.
+- `pendingToBill` y `dueNow` mantienen su fórmula: exigible = saldo − capital por facturar. Al facturarse la cuota k, el interés
+  registrado sube el saldo y la parte de capital deja de estar «por facturar», así que el exigible sube exactamente en la cuota k.
+- Quién dispara el registro: el mismo punto de lectura que ya deja al día los planes terminados (`fetchActivePlans`), antes de
+  calcular saldos. Si falla, el saldo queda un corte atrás hasta la próxima lectura; no se pierde nada porque la tabla de registros
+  evita duplicados.
+
+**Reglas.**
+- **Editar un plan con interés:** solo mientras no se haya registrado ningún interés (se recalcula la tabla); después, solo cancelar.
+- **Cancelar un plan** (el banco dejó de financiar): deja de registrarse interés; el capital pendiente se cobra junto, igual que hoy.
+- **Anular o eliminar la compra:** cancela el plan (como hoy). Los intereses ya registrados se quedan: el banco ya los facturó.
+- **Liquidación anticipada** («pagué el resto»): v2. En v1 se registra el pago de tarjeta normal y se cancela el plan.
+- **Presupuestos:** `interest_paid` no cuenta (ya es así); los reportes de intereses pagados lo incluyen.
+- **Fechas** en UTC, como el resto de cuotas.
+
+**Pantallas.**
+- *Gasto con tarjeta (y préstamo familiar con tarjeta):* el bloque de cuotas pregunta «Sin intereses / Con intereses»; con intereses pide
+  la tasa anual (%) y muestra al instante cuota, total de intereses, costo total y tasa efectiva anual **antes** de guardar (sirve
+  también para decidir si conviene financiar).
+- *Tarjetas:* en «Compras a cuotas» cada plan muestra la cuota (capital + interés), el próximo corte, lo ya pagado y lo que falta de
+  intereses; el saldo exigible no cambia de fórmula.
+- *Detalle del gasto:* «Financiado en 12 cuotas de $113.47 al 24 % anual; pagarás $161.67 de intereses».
+- *Neto (contexto):* tasa e intereses totales/pagados por plan para que pueda aconsejar «si adelantas $X ahorras $Y».
+
+**Pasos y modelo sugerido (regla: diseñar con el fuerte, ejecutar con el barato).**
+1. **Matemática y reglas puras, sin migración** — *Sonnet*: `installmentSchedule`, `planProgress` ampliado, pruebas con el ejemplo de arriba (y con tasa 0 = comportamiento actual).
+2. **Migración + función de registro + pruebas pgTAP** — *Opus/Fable* revisa el diseño de dinero e idempotencia; *Sonnet* escribe la migración y las pruebas. Aprobación y respaldo antes de aplicar a la base remota; mezclar el código solo después.
+3. **Alta, vista previa y lectura** — *Sonnet*: formulario con intereses, creación del plan, registro al leer, pantallas de Tarjetas y detalle.
+4. **Editar, cancelar y reglas de borde** — *Sonnet*, con revisión de *Opus* de los casos que mueven dinero (cancelar con intereses registrados, anular la compra).
+5. **Mejoras** — *Sonnet/Haiku*: comisión de apertura y seguro (`fee` al comprar), interés del primer periodo, «cuota real del banco» que reemplaza la calculada, liquidación anticipada, y tomar el interés de los estados de cuenta (`cc_statements`) cuando existan.
+
+**Cómo validar los supuestos (antes del paso 2).** Basta una compra real a cuotas con interés: monto, tasa que dice el banco, número de
+cuotas, y la cuota y el interés del primer estado de cuenta. Si salen cerca de la fórmula (S1), se sigue; si el banco prorratea el
+primer periodo o cobra comisión (S3), esos puntos suben al paso 3.
+
+**Riesgos.** (1) Registrar dinero al leer: por eso la unicidad en base y no un contador. (2) Borrar a mano un `interest_paid` registrado:
+la fila de registro queda sin transacción (`set null`) y el interés no se vuelve a registrar; se avisa en pantalla. (3) El banco difiere
+de la fórmula: la «cuota real del banco» del paso 5 cubre ese caso. (4) El valor depende de que el usuario realmente use cuotas con
+interés: si no las usa, el paso 1 y la vista previa ya dan la utilidad de decidir antes de financiar.
 
 ---
 

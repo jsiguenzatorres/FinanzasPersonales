@@ -281,7 +281,15 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       el estado se recalcula con las fechas nuevas y vuelve a `active` si todavía faltan cuotas; uno cancelado no se edita. Al
       anular o eliminar la compra se cancelan los planes activos **y** los completados (así «cancelado» sigue significando
       «compra anulada»). Modelo: **Sonnet**.
-    - **Pendiente:** cuotas con interés, y usar los estados de cuenta (`cc_statements`) cuando existan.
+    - 📐 **Diseñado (2026-12-24, sin implementar): cuotas con interés** — diseño completo en `docs/modules/mod-15-tarjetas.md` §5.7
+      (ejemplo $1,200 al 24 % en 12 cuotas: cuota $113.47, intereses $161.67). Modelo: el cargo es por el **capital** y el interés se
+      registra (`interest_paid`) cuando el banco factura cada cuota, con una tabla de registros única por cuota para que sea
+      idempotente; el saldo y el cupo coinciden con el banco. Pasos: 1) matemática pura sin migración (**Sonnet**); 2) migración +
+      función de registro + pgTAP (**Opus/Fable** revisa el dinero, **Sonnet** escribe; aprobación y respaldo antes de aplicar);
+      3) alta con vista previa y lectura (**Sonnet**); 4) editar/cancelar y casos de borde (**Sonnet** + revisión de **Opus**);
+      5) comisión, primer periodo, «cuota real del banco», liquidación anticipada (**Sonnet/Haiku**). Antes del paso 2 conviene
+      validar los supuestos con una compra real a cuotas con interés (monto, tasa, cuotas y la primera cuota del estado de cuenta).
+    - **Pendiente:** usar los estados de cuenta (`cc_statements`) para el interés y los cortes cuando existan.
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
 ### MOD-13 — Préstamos familiares: mejoras pedidas (anotado 2026-12-23)
