@@ -298,8 +298,13 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     Se escribe en el formulario de la deuda (alta y edición) y en el alta rápida «Registrar un crédito nuevo» del préstamo. El servidor
     solo acepta un crédito activo del usuario (al editar, también el que el préstamo ya tenía aunque se haya pagado); la base lo
     refuerza con la guarda de mismo dueño. La deuda recién creada desde el préstamo queda como préstamo personal con el saldo igual al
-    monto; el plazo y la cuota se completan al editarla. **Pendiente:** elegir o cambiar el crédito desde la deuda (hoy se hace desde el
-    préstamo).
+    monto; el plazo y la cuota se completan al editarla.
+  - ✅ **Hecho (2026-12-24, rama `feat/credito-desde-deuda`): elegir o cambiar el crédito desde la deuda.** En el detalle de la deuda,
+    la tarjeta «Préstamos familiares financiados con esta deuda» ahora tiene **«Quitar»** en cada préstamo y **«Vincular un préstamo a
+    este crédito»** (lista de préstamos activos que aún no usan este crédito: primero los que no tienen crédito y luego los que hoy
+    usan otro, con «hoy con «…»»; al vincularlos pasan a este). Solo se vincula a un crédito **activo** del usuario y solo préstamos
+    **activos**; «Quitar» solo actúa si el préstamo sigue financiado con ese crédito (una pantalla vieja no desvincula uno que ya se
+    movió a otro). Eliminar el crédito (borrado lógico) no desvincula los préstamos. Sin migración nueva.
   - **Acreedores y deudores:** ya no una lista de acreedores sino el **directorio de contactos** descrito abajo; `debts.creditor_id`
     se reemplaza por `debts.contact_id` (opcional) y `debts.creditor` (texto) se conserva, rellenado desde el contacto.
   - ✅ **Categoría de destino (hecho 2026-12-23):** catálogo editable (mismo mecanismo genérico del diseño de Configuración), sembrado con
@@ -373,7 +378,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   `feat/catalogos-prestamos`). ✅ También el **directorio de contactos** y los **parentescos** (rama `feat/contactos`).
   ✅ También el **vínculo préstamo–crédito** y la **referencia del crédito** (rama `feat/vinculo-prestamo-credito`, sin migración nueva).
   ✅ También las **cuotas sin intereses** (rama `feat/cuotas-sin-intereses`, sin migración nueva) y **elegir o cambiar el contacto al
-  editar** préstamos, cartera y deudas (rama `feat/contacto-en-edicion`, sin migración nueva).
+  editar** préstamos, cartera y deudas (rama `feat/contacto-en-edicion`, sin migración nueva), y **vincular o quitar préstamos desde la
+  deuda** (rama `feat/credito-desde-deuda`, sin migración nueva).
   Pendientes (la base ya está lista y aplicada el 2026-12-23): el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.

@@ -11,6 +11,7 @@ import {
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { contactErrorMessage, formText } from '@/lib/contacts/form';
 import { resolveContact } from '@/lib/contacts/queries';
+import { resolveDebt } from './queries';
 import type { QuickDebtResult } from './quick-types';
 
 function parseDebtForm(formData: FormData) {
@@ -205,6 +206,79 @@ export async function editDebtAction(formData: FormData) {
   revalidatePath('/app/patrimonio');
   revalidatePath('/app');
   redirect(`/app/deudas/${debtId}`);
+}
+
+/**
+ * Vincula un préstamo familiar a este crédito desde la pantalla de la deuda («este préstamo lo financié con este
+ * crédito»). Si el préstamo ya usaba otro crédito, pasa a este. Solo a un crédito activo del usuario y solo
+ * préstamos activos; la base refuerza que ambos sean del mismo dueño.
+ */
+export async function linkLoanToDebtAction(formData: FormData) {
+  const debtId = formText(formData.get('debt_id'));
+  if (!debtId) return;
+  const back = `/app/deudas/${debtId}`;
+
+  const loanId = formText(formData.get('loan_id'));
+  if (!loanId) {
+    redirect(`${back}?error=` + encodeURIComponent('Elige el préstamo que quieres vincular.'));
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const debt = await resolveDebt(supabase, debtId);
+  if (!debt) {
+    redirect(
+      `${back}?error=` +
+        encodeURIComponent('Solo se pueden vincular préstamos a un crédito activo.'),
+    );
+  }
+
+  const { data: updated, error } = await supabase
+    .from('family_loans')
+    .update({ funded_by_debt_id: debt.id })
+    .eq('id', loanId)
+    .eq('status', 'active')
+    .select('id');
+  if (error) {
+    redirect(`${back}?error=` + encodeURIComponent(error.message));
+  }
+  if (!updated || updated.length === 0) {
+    redirect(
+      `${back}?error=` + encodeURIComponent('El préstamo no existe o ya no está activo.'),
+    );
+  }
+
+  revalidatePath(back);
+  revalidatePath('/app/deudas');
+  revalidatePath('/app/prestamos');
+  revalidatePath(`/app/prestamos/${loanId}`);
+  redirect(back);
+}
+
+/**
+ * Quita el vínculo de un préstamo con este crédito. Solo si el préstamo sigue financiado con él (una pantalla
+ * vieja no puede quitarle el vínculo a otro crédito al que se haya movido después).
+ */
+export async function unlinkLoanFromDebtAction(formData: FormData) {
+  const debtId = formText(formData.get('debt_id'));
+  const loanId = formText(formData.get('loan_id'));
+  if (!debtId || !loanId) return;
+  const back = `/app/deudas/${debtId}`;
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from('family_loans')
+    .update({ funded_by_debt_id: null })
+    .eq('id', loanId)
+    .eq('funded_by_debt_id', debtId);
+  if (error) {
+    redirect(`${back}?error=` + encodeURIComponent(error.message));
+  }
+
+  revalidatePath(back);
+  revalidatePath('/app/deudas');
+  revalidatePath('/app/prestamos');
+  revalidatePath(`/app/prestamos/${loanId}`);
+  redirect(back);
 }
 
 export async function deleteDebtAction(formData: FormData) {
