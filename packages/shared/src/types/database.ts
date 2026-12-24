@@ -783,6 +783,62 @@ export type Database = {
           },
         ]
       }
+      cc_installment_interest_postings: {
+        Row: {
+          amount: number
+          billing_date: string
+          created_at: string
+          id: string
+          installment_number: number
+          plan_id: string
+          transaction_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          billing_date: string
+          created_at?: string
+          id?: string
+          installment_number: number
+          plan_id: string
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          billing_date?: string
+          created_at?: string
+          id?: string
+          installment_number?: number
+          plan_id?: string
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cc_installment_interest_postings_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "cc_installment_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cc_installment_interest_postings_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cc_installment_interest_postings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cc_installment_plans: {
         Row: {
           card_id: string
@@ -4480,6 +4536,10 @@ export type Database = {
       is_collab_member: { Args: { p_space_id: string }; Returns: boolean }
       leave_collab_space: { Args: { p_space_id: string }; Returns: undefined }
       portal_get_statement: { Args: Record<PropertyKey, never>; Returns: Json }
+      post_installment_interest: {
+        Args: { p_items: Json; p_plan_id: string }
+        Returns: number
+      }
       resolve_budget_category_id: {
         Args: { p_category_id: string }
         Returns: string
