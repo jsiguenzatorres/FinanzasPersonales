@@ -1,10 +1,13 @@
 import Link from 'next/link';
 import { Card, CardContent } from '@flowfinance/ui';
 import {
+  Briefcase,
   ChevronRight,
+  Flag,
   HandCoins,
   Heart,
   Landmark,
+  Receipt,
   Send,
   Tags,
   Target,
@@ -58,6 +61,24 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Parentescos',
     description: 'La relación con tus contactos: hermano/a, amigo/a, vecino/a. Agrega los tuyos.',
     icon: Heart,
+  },
+  {
+    href: '/app/configuracion/tipos-de-meta',
+    title: 'Tipos de meta',
+    description: 'Para qué ahorras: fondo de emergencia, viaje, retiro. Agrega los tuyos y renombra los que ya hay.',
+    icon: Flag,
+  },
+  {
+    href: '/app/configuracion/tipos-de-activo',
+    title: 'Tipos de activo',
+    description: 'Lo que tienes y suma a tu patrimonio: bienes raíces, vehículo, colección. Agrega los tuyos.',
+    icon: Briefcase,
+  },
+  {
+    href: '/app/configuracion/tipos-de-deuda',
+    title: 'Tipos de deuda',
+    description: 'Cómo clasificas lo que debes, en deudas y pasivos: préstamo, hipoteca. Agrega los tuyos.',
+    icon: Receipt,
   },
 ];
 

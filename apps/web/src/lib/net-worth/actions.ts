@@ -4,11 +4,26 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { manualAssetCreateSchema, manualLiabilityCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveCatalogItem } from '@/lib/catalogs/queries';
+
+const ASSET_TYPE_ERROR = 'Elige el tipo de activo.';
+const LIABILITY_TYPE_ERROR = 'Elige el tipo de pasivo.';
 
 export async function createManualAssetAction(formData: FormData) {
+  const supabase = await createSupabaseServerClient();
+
+  // El tipo sale del catálogo del usuario; `type` (valor interno) se deduce de su comportamiento.
+  const typeId = formData.get('asset_type_id');
+  const assetType =
+    typeof typeId === 'string' && typeId
+      ? await resolveCatalogItem(supabase, 'asset_type', typeId)
+      : null;
+  if (!assetType) redirect('/app/patrimonio/activos?error=' + encodeURIComponent(ASSET_TYPE_ERROR));
+
   const raw = {
     name: formData.get('name'),
-    type: formData.get('type'),
+    type: assetType.behavior,
+    asset_type_id: assetType.id,
     value: Number(formData.get('value')),
     currency: formData.get('currency'),
     notes: formData.get('notes') || undefined,
@@ -20,7 +35,6 @@ export async function createManualAssetAction(formData: FormData) {
     redirect('/app/patrimonio/activos?error=' + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -32,6 +46,7 @@ export async function createManualAssetAction(formData: FormData) {
     user_id: user.id,
     name: parsed.data.name,
     type: parsed.data.type,
+    asset_type_id: parsed.data.asset_type_id ?? null,
     value: parsed.data.value,
     currency: parsed.data.currency,
     notes: parsed.data.notes ?? null,
@@ -58,9 +73,21 @@ export async function deleteManualAssetAction(formData: FormData) {
 }
 
 export async function createManualLiabilityAction(formData: FormData) {
+  const supabase = await createSupabaseServerClient();
+
+  const typeId = formData.get('liability_type_id');
+  const liabilityType =
+    typeof typeId === 'string' && typeId
+      ? await resolveCatalogItem(supabase, 'liability_type', typeId)
+      : null;
+  if (!liabilityType) {
+    redirect('/app/patrimonio/pasivos?error=' + encodeURIComponent(LIABILITY_TYPE_ERROR));
+  }
+
   const raw = {
     name: formData.get('name'),
-    type: formData.get('type'),
+    type: liabilityType.behavior,
+    liability_type_id: liabilityType.id,
     amount: Number(formData.get('amount')),
     currency: formData.get('currency'),
     notes: formData.get('notes') || undefined,
@@ -72,7 +99,6 @@ export async function createManualLiabilityAction(formData: FormData) {
     redirect('/app/patrimonio/pasivos?error=' + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -84,6 +110,7 @@ export async function createManualLiabilityAction(formData: FormData) {
     user_id: user.id,
     name: parsed.data.name,
     type: parsed.data.type,
+    liability_type_id: parsed.data.liability_type_id ?? null,
     amount: parsed.data.amount,
     currency: parsed.data.currency,
     notes: parsed.data.notes ?? null,

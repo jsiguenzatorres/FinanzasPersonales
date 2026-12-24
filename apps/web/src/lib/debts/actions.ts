@@ -9,16 +9,31 @@ import {
   debtPaymentCreateSchema,
 } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveCatalogItem, type ResolvedCatalogItem } from '@/lib/catalogs/queries';
 import { contactErrorMessage, formText } from '@/lib/contacts/form';
 import { resolveContact } from '@/lib/contacts/queries';
 import { resolveDebt } from './queries';
 import type { QuickDebtResult } from './quick-types';
 
-function parseDebtForm(formData: FormData) {
+const DEBT_TYPE_ERROR = 'Elige el tipo de deuda.';
+
+/** El tipo de deuda elegido (del catálogo del usuario). Al editar se acepta el que la deuda ya tenía aunque se haya ocultado. */
+async function resolveDebtType(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  formData: FormData,
+  currentTypeId?: string | null,
+): Promise<ResolvedCatalogItem | null> {
+  const id = formText(formData.get('liability_type_id'));
+  return id ? resolveCatalogItem(supabase, 'liability_type', id, currentTypeId) : null;
+}
+
+function parseDebtForm(formData: FormData, debtType: ResolvedCatalogItem) {
   return {
     name: formData.get('name'),
     creditor: formData.get('creditor'),
-    type: formData.get('type'),
+    // `type` (valor interno) se deduce del comportamiento del tipo elegido.
+    type: debtType.behavior,
+    liability_type_id: debtType.id,
     original_amount: Number(formData.get('original_amount')),
     current_balance: Number(formData.get('current_balance')),
     currency: formData.get('currency'),
@@ -45,8 +60,11 @@ export async function createDebtAction(formData: FormData) {
     redirect('/app/deudas/nueva?error=' + encodeURIComponent(contactErrorMessage('creditor')));
   }
 
+  const debtType = await resolveDebtType(supabase, formData);
+  if (!debtType) redirect('/app/deudas/nueva?error=' + encodeURIComponent(DEBT_TYPE_ERROR));
+
   const parsed = debtCreateSchema.safeParse({
-    ...parseDebtForm(formData),
+    ...parseDebtForm(formData, debtType),
     ...(contact ? { creditor: contact.name } : {}),
   });
 
@@ -68,6 +86,7 @@ export async function createDebtAction(formData: FormData) {
     contact_id: contact?.id ?? null,
     credit_reference: parsed.data.credit_reference || null,
     type: parsed.data.type,
+    liability_type_id: parsed.data.liability_type_id ?? null,
     original_amount: parsed.data.original_amount,
     current_balance: parsed.data.current_balance,
     currency: parsed.data.currency,
@@ -145,17 +164,18 @@ export async function editDebtAction(formData: FormData) {
 
   const supabase = await createSupabaseServerClient();
 
+  // Lo que la deuda ya tenía: se aceptan su contacto y su tipo aunque se hayan archivado después.
+  const { data: current } = await supabase
+    .from('debts')
+    .select('contact_id, liability_type_id')
+    .eq('id', debtId)
+    .maybeSingle();
+
   // Si eligió un acreedor del directorio, el nombre sale del contacto (no de lo que llegue escrito); sin contacto se
-  // guarda el escrito a mano y la deuda queda sin vincular. Se acepta el contacto que la deuda ya tenía aunque se
-  // haya archivado después.
+  // guarda el escrito a mano y la deuda queda sin vincular.
   const contactId = formText(formData.get('contact_id'));
   let contact: Awaited<ReturnType<typeof resolveContact>> = null;
   if (contactId) {
-    const { data: current } = await supabase
-      .from('debts')
-      .select('contact_id')
-      .eq('id', debtId)
-      .maybeSingle();
     contact = await resolveContact(supabase, contactId, 'creditor', current?.contact_id);
     if (!contact) {
       redirect(
@@ -164,8 +184,13 @@ export async function editDebtAction(formData: FormData) {
     }
   }
 
+  const debtType = await resolveDebtType(supabase, formData, current?.liability_type_id);
+  if (!debtType) {
+    redirect(`/app/deudas/${debtId}/editar?error=` + encodeURIComponent(DEBT_TYPE_ERROR));
+  }
+
   const raw = {
-    ...parseDebtForm(formData),
+    ...parseDebtForm(formData, debtType),
     ...(contact ? { creditor: contact.name } : {}),
     status: formData.get('status') || undefined,
   };
@@ -183,6 +208,7 @@ export async function editDebtAction(formData: FormData) {
       creditor: parsed.data.creditor,
       contact_id: contact?.id ?? null,
       type: parsed.data.type,
+      liability_type_id: parsed.data.liability_type_id ?? null,
       original_amount: parsed.data.original_amount,
       current_balance: parsed.data.current_balance,
       currency: parsed.data.currency,

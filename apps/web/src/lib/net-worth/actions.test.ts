@@ -1,0 +1,129 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+class RedirectSignal extends Error {
+  constructor(public url: string) {
+    super(`REDIRECT:${url}`);
+  }
+}
+
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn((url: string) => {
+    throw new RedirectSignal(url);
+  }),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+type CatalogItem = { id: string; label: string; behavior: string | null } | null;
+const resolveCatalogItemMock = vi.fn<(...args: unknown[]) => Promise<CatalogItem>>();
+vi.mock('@/lib/catalogs/queries', () => ({
+  resolveCatalogItem: (...args: unknown[]) => resolveCatalogItemMock(...args),
+}));
+
+const insertMock = vi.fn((payload: Record<string, unknown>) => {
+  void payload;
+  return Promise.resolve({ error: null });
+});
+const fromMock = vi.fn((table: string) => {
+  void table;
+  return { insert: insertMock };
+});
+const mockSupabase = { auth: { getUser: vi.fn() }, from: fromMock };
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
+}));
+
+const { createManualAssetAction, createManualLiabilityAction } = await import('./actions');
+
+const USER_ID = '22222222-2222-4222-8222-222222222222';
+const TYPE_ID = 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1';
+
+function form(fields: Record<string, string>): FormData {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+  return fd;
+}
+
+async function redirectOf(fn: () => Promise<void>): Promise<string> {
+  try {
+    await fn();
+  } catch (err) {
+    if (err instanceof RedirectSignal) return err.url;
+    throw err;
+  }
+  throw new Error('Se esperaba un redirect y no ocurrió');
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
+});
+
+describe('activo manual: tipo del catálogo', () => {
+  const activo = (extra: Record<string, string> = {}) =>
+    form({ name: 'Equipo', asset_type_id: TYPE_ID, value: '900', currency: 'USD', ...extra });
+
+  it('el valor interno sale del comportamiento del tipo elegido y se guarda su id', async () => {
+    resolveCatalogItemMock.mockResolvedValue({
+      id: TYPE_ID,
+      label: 'Equipo de trabajo',
+      behavior: 'other',
+    });
+    const url = await redirectOf(() => createManualAssetAction(activo({ type: 'vehicle' })));
+    expect(url).toBe('/app/patrimonio/activos');
+    expect(resolveCatalogItemMock).toHaveBeenCalledWith(mockSupabase, 'asset_type', TYPE_ID);
+    expect(fromMock).toHaveBeenCalledWith('manual_assets');
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: USER_ID, type: 'other', asset_type_id: TYPE_ID }),
+    );
+  });
+
+  it('un tipo que no se puede usar vuelve al formulario sin guardar', async () => {
+    resolveCatalogItemMock.mockResolvedValue(null);
+    const url = await redirectOf(() => createManualAssetAction(activo()));
+    expect(url).toContain('/app/patrimonio/activos?error=');
+    expect(decodeURIComponent(url)).toContain('tipo de activo');
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it('sin elegir tipo no se guarda ni se consulta el catálogo', async () => {
+    const fd = activo();
+    fd.delete('asset_type_id');
+    await redirectOf(() => createManualAssetAction(fd));
+    expect(resolveCatalogItemMock).not.toHaveBeenCalled();
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('pasivo manual: tipo del catálogo', () => {
+  const pasivo = (extra: Record<string, string> = {}) =>
+    form({
+      name: 'Préstamo',
+      liability_type_id: TYPE_ID,
+      amount: '3000',
+      currency: 'USD',
+      ...extra,
+    });
+
+  it('el valor interno sale del comportamiento del tipo elegido y se guarda su id', async () => {
+    resolveCatalogItemMock.mockResolvedValue({
+      id: TYPE_ID,
+      label: 'Mi hipoteca',
+      behavior: 'mortgage',
+    });
+    const url = await redirectOf(() => createManualLiabilityAction(pasivo({ type: 'other' })));
+    expect(url).toBe('/app/patrimonio/pasivos');
+    expect(resolveCatalogItemMock).toHaveBeenCalledWith(mockSupabase, 'liability_type', TYPE_ID);
+    expect(fromMock).toHaveBeenCalledWith('manual_liabilities');
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: USER_ID, type: 'mortgage', liability_type_id: TYPE_ID }),
+    );
+  });
+
+  it('un tipo que no se puede usar vuelve al formulario sin guardar', async () => {
+    resolveCatalogItemMock.mockResolvedValue(null);
+    const url = await redirectOf(() => createManualLiabilityAction(pasivo()));
+    expect(url).toContain('/app/patrimonio/pasivos?error=');
+    expect(decodeURIComponent(url)).toContain('tipo de pasivo');
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+});

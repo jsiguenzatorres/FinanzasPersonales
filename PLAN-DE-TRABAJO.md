@@ -390,6 +390,12 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   editar** préstamos, cartera y deudas (rama `feat/contacto-en-edicion`, sin migración nueva), **vincular o quitar préstamos desde la
   deuda** (rama `feat/credito-desde-deuda`, sin migración nueva), los **últimos 4 del código en los selectores de cuenta** (rama
   `feat/ultimos-digitos-cuenta`) y **editar las cuotas de un plan ya creado** (rama `feat/editar-plan-cuotas`).
+  ✅ Preparados (rama `feat/catalogos-metas-patrimonio-deudas`; **trae la migración `20261224110000`, que se aplica a la base remota
+  solo con aprobación**; la app nueva depende de sus columnas, así que no se despliega antes): **tipos de meta**, **tipos de activo**
+  y **tipos de deuda/pasivo** (las deudas y los pasivos manuales comparten un solo catálogo, porque usan el mismo enum). Es el mismo
+  paso «expandir» de los tipos de ingreso: el enum se queda y un trigger lo mantiene coherente con el tipo elegido (`goal_type_id`,
+  `asset_type_id`, `liability_type_id`). Un tipo propio se apoya en un valor interno («Se parece a…»); ninguna lógica ni reporte
+  depende de esos valores, solo son etiquetas. Al editar una meta todavía no se puede cambiar su tipo (igual que antes).
   Pendientes (la base ya está lista y aplicada el 2026-12-23): el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.
@@ -412,9 +418,9 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     sus cuentas y tarjetas) o se conserva el texto. Mismo mecanismo que los tipos de ingreso; se decide una sola vez en el diseño.
   - **Préstamos familiares** (pedido 2026-12-23): categoría de destino (12 textos copiados en dos pantallas) y modalidad de entrega
     (7 valores con lógica), más los deudores y acreedores, hoy escritos de cero en cada préstamo o deuda (texto libre). Detalle en MOD-13.
-  - **Otras listas fijas en formularios, candidatas a catálogo:** tipos de meta, de activo y de pasivo (patrimonio), categorías de
-    préstamo, tipos de deuda, categorías de gasto de viaje, tipos de espacio compartido. Tipos de inversión y de cuenta: revisar
-    caso por caso, porque algunos activan lógica (p. ej. cripto trae precios, tarjeta e inversión tienen su propio flujo).
+  - **Otras listas fijas en formularios, candidatas a catálogo:** categorías de gasto de viaje, tipos de espacio compartido y las
+    preferencias de viaje. (Ya hechos: tipos de meta, de activo y de deuda/pasivo, categorías de préstamo.) Tipos de inversión y de
+    cuenta: revisar caso por caso, porque algunos activan lógica (p. ej. cripto trae precios, tarjeta e inversión tienen su propio flujo).
   - **No deben ser configurables** (mueven cálculos): frecuencias de recurrencia, modos de presupuesto, estados, roles, estrategias
     de deuda y plan de suscripción.
 - **Propuesta por fases:**

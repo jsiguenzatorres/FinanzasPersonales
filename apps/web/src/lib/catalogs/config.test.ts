@@ -17,9 +17,12 @@ describe('CATALOG_UI', () => {
     }
   });
 
-  it('solo tipos de ingreso y modalidades de entrega se apoyan en un valor interno', () => {
+  it('se apoyan en un valor interno los tipos de ingreso, de meta, de activo y de deuda, y las modalidades de entrega', () => {
     expect(kinds.filter((k) => CATALOG_UI[k as keyof typeof CATALOG_UI].behavior).sort()).toEqual([
+      'asset_type',
+      'goal_type',
       'income_type',
+      'liability_type',
       'loan_delivery_mode',
     ]);
   });
@@ -31,6 +34,9 @@ describe('CATALOG_UI', () => {
       'loan_category',
       'loan_delivery_mode',
       'relationship',
+      'goal_type',
+      'asset_type',
+      'liability_type',
     ])
       expect(isManagedKind(kind)).toBe(true);
     expect(isManagedKind('otro')).toBe(false);

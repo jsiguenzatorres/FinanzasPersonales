@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
 import { TrendingDown } from 'lucide-react';
+import { LIABILITY_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 import {
   deleteDebtAction,
   createDebtPaymentAction,
@@ -11,14 +13,6 @@ import {
 } from '@/lib/debts/actions';
 import { ConfettiBurst } from '@/components/confetti-burst';
 import { linkableLoans, pendingByCurrency } from '@/lib/debts/rules';
-
-const TYPE_LABELS: Record<string, string> = {
-  personal_loan: 'Préstamo personal',
-  mortgage: 'Hipoteca',
-  auto_loan: 'Préstamo de auto',
-  student_loan: 'Préstamo estudiantil',
-  other: 'Otra',
-};
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activa',
@@ -41,6 +35,7 @@ export default async function DebtDetailPage({
 
   const { data: debt } = await supabase.from('debts').select('*').eq('id', id).single();
   if (!debt) notFound();
+  const debtTypeLabels = await fetchCatalogLabels(supabase, 'liability_type');
 
   const [{ data: payments }, { data: fundedLoans }, { data: activeLoans }] = await Promise.all([
     supabase
@@ -93,7 +88,7 @@ export default async function DebtDetailPage({
             </div>
             <div>
           <p className="text-sm text-muted-foreground">
-            {debt.creditor} · {TYPE_LABELS[debt.type] ?? debt.type} · {debt.interest_rate_annual}% anual
+            {debt.creditor} · {typeLabel(debtTypeLabels, debt.liability_type_id, debt.type, LIABILITY_BEHAVIOR_LABELS)} · {debt.interest_rate_annual}% anual
           </p>
           {debt.credit_reference && (
             <p className="text-xs text-muted-foreground">Referencia del crédito: {debt.credit_reference}</p>

@@ -57,7 +57,7 @@ values
 
 -- ─── 1. Siembra de catálogos al crearse el usuario ───────────────────────────
 select is((select count(*) from public.catalog_items where user_id = 'a0a00000-0000-4000-8000-000000000001'),
-          48::bigint, 'Un usuario nuevo recibe sus 48 elementos de catálogo');
+          66::bigint, 'Un usuario nuevo recibe sus 66 elementos de catálogo');
 select is((select count(*) from public.catalog_items where user_id = 'a0a00000-0000-4000-8000-000000000001' and kind = 'income_type'),
           8::bigint, '… 8 tipos de ingreso (los del enum)');
 select is((select count(*) from public.catalog_items where user_id = 'a0a00000-0000-4000-8000-000000000001' and kind = 'bank'),
@@ -72,7 +72,7 @@ select is((select count(*) from public.catalog_items where user_id = 'a0a00000-0
 select lives_ok($$ select public.seed_user_catalogs('a0a00000-0000-4000-8000-000000000001') $$,
                 'Sembrar de nuevo no falla');
 select is((select count(*) from public.catalog_items where user_id = 'a0a00000-0000-4000-8000-000000000001'),
-          48::bigint, 'La siembra es idempotente: no duplica');
+          66::bigint, 'La siembra es idempotente: no duplica');
 
 -- ─── 2. Reglas de catalog_items ─────────────────────────────────────────────
 select throws_ok(
@@ -241,7 +241,7 @@ select throws_ok(
   $$ insert into public.contacts (user_id, kind, entity_type, full_name)
      values ('a0a00000-0000-4000-8000-000000000001', 'creditor', 'person', 'Intruso') $$,
   '42501', null, 'Beto no puede crear contactos a nombre de Ana');
-select is((select count(*) from public.catalog_items), 48::bigint, 'Beto ve solo sus propios 48 elementos de catálogo');
+select is((select count(*) from public.catalog_items), 66::bigint, 'Beto ve solo sus propios 66 elementos de catálogo');
 select is((select count(*) from public.catalog_items where user_id = 'a0a00000-0000-4000-8000-000000000001'),
           0::bigint, 'Beto no ve el catálogo de Ana');
 select throws_ok(
@@ -513,9 +513,9 @@ select is((select count(*) from public.catalog_items where user_id = 'c0c00000-0
 select pg_temp.act_as('c0c00000-0000-4000-8000-000000000003', 'carla@test.local');
 set local role authenticated;
 select lives_ok($$ select public.ensure_my_catalogs() $$, 'Carla repara sus catálogos desde la app');
-select is((select count(*) from public.catalog_items), 48::bigint, '… y recupera los 48 elementos');
+select is((select count(*) from public.catalog_items), 66::bigint, '… y recupera los 66 elementos');
 select lives_ok($$ select public.ensure_my_catalogs() $$, 'Repararlos otra vez no falla');
-select is((select count(*) from public.catalog_items), 48::bigint, '… ni duplica');
+select is((select count(*) from public.catalog_items), 66::bigint, '… ni duplica');
 
 reset role;
 select ok(has_function_privilege('authenticated', 'public.ensure_my_catalogs()', 'execute'),

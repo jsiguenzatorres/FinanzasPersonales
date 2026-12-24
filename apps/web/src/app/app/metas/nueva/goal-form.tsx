@@ -11,6 +11,8 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { Target } from 'lucide-react';
+import type { CatalogOption } from '@flowfinance/shared/schemas';
+import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
 import { SpaceSelect } from '@/components/space-select';
 import { createGoalAction, editGoalAction } from '@/lib/goals/actions';
@@ -35,26 +37,18 @@ export interface GoalInitialValues {
   collab_space_id?: string;
 }
 
-const GOAL_TYPES = [
-  { value: 'emergency_fund', label: 'Fondo de emergencia' },
-  { value: 'savings', label: 'Ahorro' },
-  { value: 'debt_payoff', label: 'Pago de deuda' },
-  { value: 'purchase', label: 'Compra grande' },
-  { value: 'travel', label: 'Viaje' },
-  { value: 'education', label: 'Educación' },
-  { value: 'retirement', label: 'Retiro' },
-  { value: 'other', label: 'Otra' },
-];
-
 export function GoalForm({
   accounts,
   currency,
   spaces,
+  goalTypes = [],
   initialValues,
 }: {
   accounts: AccountOption[];
   currency: string;
   spaces: MySpace[];
+  /** Tipos de meta del usuario (solo al crear: el tipo no cambia al editar). */
+  goalTypes?: CatalogOption[];
   initialValues?: GoalInitialValues;
 }) {
   const isEditing = !!initialValues;
@@ -88,21 +82,13 @@ export function GoalForm({
           </div>
 
           {!isEditing && (
-            <div className="space-y-1.5">
-              <Label htmlFor="type">Tipo</Label>
-              <select
-                id="type"
-                name="type"
-                required
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {GOAL_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CatalogSelect
+              kind="goal_type"
+              name="goal_type_id"
+              label="Tipo"
+              options={goalTypes}
+              required
+            />
           )}
 
           <div className="grid grid-cols-2 gap-4">

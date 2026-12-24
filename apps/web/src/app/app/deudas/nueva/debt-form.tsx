@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@flowfinance/ui';
 import { TrendingDown } from 'lucide-react';
 import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
+import { CatalogSelect } from '@/components/catalog-select';
 import { ContactSelect } from '@/components/contact-select';
 import { SubmitButton } from '@/components/submit-button';
 import { createDebtAction, editDebtAction } from '@/lib/debts/actions';
@@ -14,7 +15,8 @@ export interface DebtInitialValues {
   contact_id: string;
   name: string;
   creditor: string;
-  type: string;
+  /** Tipo del catálogo del usuario. */
+  liability_type_id: string;
   original_amount: string;
   current_balance: string;
   currency: string;
@@ -29,20 +31,15 @@ export interface DebtInitialValues {
   credit_reference: string;
 }
 
-const TYPES = [
-  { value: 'personal_loan', label: 'Préstamo personal' },
-  { value: 'mortgage', label: 'Hipoteca' },
-  { value: 'auto_loan', label: 'Préstamo de auto' },
-  { value: 'student_loan', label: 'Préstamo estudiantil' },
-  { value: 'other', label: 'Otra' },
-];
-
 export function DebtForm({
   initialValues,
   contacts = [],
   relationships = [],
+  debtTypes = [],
 }: {
   initialValues?: DebtInitialValues;
+  /** Tipos de deuda del usuario. */
+  debtTypes?: CatalogOption[];
   /** Acreedores guardados en el directorio de contactos. */
   contacts?: ContactOption[];
   /** Parentescos del usuario, para agregar un contacto sin salir del formulario. */
@@ -103,22 +100,14 @@ export function DebtForm({
                 </p>
               )}
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="type">Tipo</Label>
-              <select
-                id="type"
-                name="type"
-                required
-                defaultValue={initialValues?.type ?? 'personal_loan'}
-                className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CatalogSelect
+              kind="liability_type"
+              name="liability_type_id"
+              label="Tipo"
+              options={debtTypes}
+              defaultValue={initialValues?.liability_type_id}
+              required
+            />
           </div>
 
           <div className="space-y-1.5">

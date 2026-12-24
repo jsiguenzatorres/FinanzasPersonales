@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { incomeTypeSchema } from './income';
 import { deliveryMethodSchema } from './family-loan';
+import { goalTypeSchema } from './goal';
+import { assetTypeSchema, liabilityTypeSchema } from './net-worth';
 import { uuidSchema } from './common';
 
 /**
@@ -11,6 +13,8 @@ import { uuidSchema } from './common';
  *  · loan_category, loan_delivery_mode: categoría de destino y modalidad de entrega de los préstamos familiares
  *    (la modalidad se apoya en uno de los 7 valores internos).
  *  · relationship: parentesco de los contactos (esposo/a, hermano/a, amigo/a…).
+ *  · goal_type, asset_type, liability_type: tipos de meta, de activo manual y de deuda o pasivo manual (las deudas y los
+ *    pasivos comparten el mismo). Cada uno se apoya en un valor interno del enum de la base (`behavior`).
  */
 export const CATALOG_KINDS = [
   'bank',
@@ -18,6 +22,9 @@ export const CATALOG_KINDS = [
   'loan_category',
   'loan_delivery_mode',
   'relationship',
+  'goal_type',
+  'asset_type',
+  'liability_type',
 ] as const;
 
 export const catalogKindSchema = z.enum(CATALOG_KINDS);
@@ -45,6 +52,45 @@ export const INCOME_BEHAVIOR_LABELS: Record<z.infer<typeof incomeTypeSchema>, st
   business: 'Negocio propio',
   eventual: 'Eventual',
   other: 'Otro',
+};
+
+/** Tipos de meta internos y cómo se llaman: sobre cuál se apoya un tipo propio. */
+export const GOAL_BEHAVIOR_LABELS: Record<z.infer<typeof goalTypeSchema>, string> = {
+  emergency_fund: 'Fondo de emergencia',
+  savings: 'Ahorro',
+  debt_payoff: 'Pago de deuda',
+  purchase: 'Compra grande',
+  travel: 'Viaje',
+  education: 'Educación',
+  retirement: 'Retiro',
+  other: 'Otra',
+};
+
+/**
+ * Tipos de activo internos. «Efectivo» e «inversión» no se ofrecen: nacen de las cuentas y de las inversiones, no de
+ * los activos manuales.
+ */
+export const ASSET_BEHAVIOR_LABELS: Record<
+  Exclude<z.infer<typeof assetTypeSchema>, 'cash' | 'investment'>,
+  string
+> = {
+  real_estate: 'Bienes raíces',
+  vehicle: 'Vehículo',
+  collectible: 'Colección / Joyería',
+  crypto: 'Cripto (fuera de cuentas)',
+  other: 'Otro',
+};
+
+/** Tipos de deuda o pasivo internos. La tarjeta de crédito tiene su propio flujo, así que no se ofrece. */
+export const LIABILITY_BEHAVIOR_LABELS: Record<
+  Exclude<z.infer<typeof liabilityTypeSchema>, 'credit_card'>,
+  string
+> = {
+  personal_loan: 'Préstamo personal',
+  mortgage: 'Hipoteca',
+  auto_loan: 'Préstamo de auto',
+  student_loan: 'Préstamo estudiantil',
+  other: 'Otra',
 };
 
 /**
@@ -80,9 +126,20 @@ export const catalogItemCreateSchema = z
       label: catalogLabelSchema,
       behavior: deliveryMethodSchema,
     }),
+    z.object({ kind: z.literal('goal_type'), label: catalogLabelSchema, behavior: goalTypeSchema }),
+    z.object({
+      kind: z.literal('asset_type'),
+      label: catalogLabelSchema,
+      behavior: assetTypeSchema.exclude(['cash', 'investment']),
+    }),
+    z.object({
+      kind: z.literal('liability_type'),
+      label: catalogLabelSchema,
+      behavior: liabilityTypeSchema.exclude(['credit_card']),
+    }),
   ])
   .describe(
-    'Bancos, tipos de ingreso, categoría y modalidad de entrega de préstamos, y parentescos',
+    'Bancos, tipos de ingreso, de meta, de activo y de deuda, categoría y modalidad de entrega de préstamos, y parentescos',
   );
 
 export type CatalogItemCreateInput = z.infer<typeof catalogItemCreateSchema>;
@@ -99,7 +156,7 @@ export type CatalogItemRenameInput = z.infer<typeof catalogItemRenameSchema>;
 export interface CatalogOption {
   id: string;
   label: string;
-  /** Solo en tipos de ingreso: el valor interno en que se apoya. */
+  /** Solo en los tipos con valor interno (ingreso, meta, activo, deuda, modalidad de entrega): en cuál se apoya. */
   behavior: string | null;
   archived: boolean;
 }
