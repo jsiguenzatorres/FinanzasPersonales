@@ -2,7 +2,12 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { goalCreateSchema, goalUpdateSchema, goalContributionCreateSchema } from '@flowfinance/shared/schemas';
+import {
+  goalCreateSchema,
+  goalUpdateSchema,
+  goalContributionCreateSchema,
+  type GoalType,
+} from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -147,6 +152,21 @@ export async function editGoalAction(formData: FormData) {
 
   if (!user) redirect('/login');
 
+  // El tipo es opcional al editar: un formulario abierto antes de este cambio no lo trae, y entonces no se toca.
+  // Si llega, debe ser un tipo del catálogo del usuario; el que la meta ya tiene se acepta aunque esté oculto
+  // (para poder guardar otros cambios sin obligar a cambiarlo). `type` (valor interno) sale de su comportamiento.
+  const typeId = formData.get('goal_type_id');
+  let goalType: Awaited<ReturnType<typeof resolveCatalogItem>> = null;
+  if (typeof typeId === 'string' && typeId) {
+    const { data: current } = await supabase
+      .from('goals')
+      .select('goal_type_id')
+      .eq('id', goalId)
+      .maybeSingle();
+    goalType = await resolveCatalogItem(supabase, 'goal_type', typeId, current?.goal_type_id ?? null);
+    if (!goalType) redirect(`/app/metas/${goalId}/editar?error=` + encodeURIComponent(GOAL_TYPE_ERROR));
+  }
+
   if (parsed.data.auto_contribution_pct && parsed.data.status !== 'paused' && parsed.data.status !== 'abandoned') {
     const existingSum = await activeAutoContributionSum(supabase, user.id, goalId);
     if (existingSum + parsed.data.auto_contribution_pct > 100) {
@@ -171,6 +191,7 @@ export async function editGoalAction(formData: FormData) {
       auto_contribution_pct: parsed.data.auto_contribution_pct ?? null,
       priority: parsed.data.priority ?? 5,
       collab_space_id: parsed.data.collab_space_id ?? null,
+      ...(goalType ? { type: goalType.behavior as GoalType, goal_type_id: goalType.id } : {}),
       ...(parsed.data.status ? { status: parsed.data.status } : {}),
     })
     .eq('id', goalId);

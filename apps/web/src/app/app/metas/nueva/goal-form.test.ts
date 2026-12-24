@@ -1,0 +1,56 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { CatalogOption } from '@flowfinance/shared/schemas';
+
+// El formulario importa las acciones del servidor (base de datos): aquí solo se comprueba lo que dibuja.
+vi.mock('@/lib/goals/actions', () => ({ createGoalAction: vi.fn(), editGoalAction: vi.fn() }));
+vi.mock('@/lib/catalogs/actions', () => ({ createCatalogItemQuickAction: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+const { GoalForm } = await import('./goal-form');
+
+type Props = Parameters<typeof GoalForm>[0];
+const html = (props: Props) => renderToStaticMarkup(createElement(GoalForm, props));
+
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
+const goalTypes: CatalogOption[] = [
+  { id: A, label: 'Ahorro', behavior: 'savings', archived: false },
+  { id: B, label: 'Comprar una moto', behavior: 'purchase', archived: true },
+];
+const initialValues = {
+  id: '33333333-3333-4333-8333-333333333333',
+  name: 'Mi meta',
+  description: '',
+  target_amount: '1000',
+  account_id: '',
+  target_date: '',
+  monthly_contribution: '',
+  auto_contribution_pct: '',
+  priority: '5',
+  status: 'active',
+};
+const base: Props = { accounts: [], currency: 'USD', spaces: [], goalTypes };
+
+describe('GoalForm: tipo de la meta', () => {
+  it('al crear ofrece el selector de tipo, obligatorio', () => {
+    const salida = html(base);
+    expect(salida).toContain('name="goal_type_id"');
+    expect(salida).toContain('required');
+    expect(salida).toContain('Comprar una moto (oculto)');
+  });
+
+  it('al editar también lo ofrece y deja elegido el tipo que la meta ya tiene, aunque esté oculto', () => {
+    const salida = html({ ...base, initialValues: { ...initialValues, goal_type_id: B } });
+    expect(salida).toContain('name="goal_type_id"');
+    expect(salida).toMatch(new RegExp(`<option value="${B}" selected`));
+    expect(salida).not.toContain('Dejar como está');
+  });
+
+  it('al editar una meta sin tipo reconocible ofrece «dejar como está», no cambia de tipo solo por guardar', () => {
+    const salida = html({ ...base, initialValues: { ...initialValues, goal_type_id: '' } });
+    expect(salida).toContain('Dejar como está');
+    expect(salida).toMatch(/<option value="" selected/);
+  });
+});
