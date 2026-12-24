@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   contactLabel,
   contactServes,
+  emailChangeNotice,
   emailDiffers,
   matchesQuery,
   selectableContacts,
@@ -103,5 +104,33 @@ describe('emailDiffers', () => {
     expect(emailDiffers('a@ejemplo.com', null)).toBe(true);
     expect(emailDiffers(null, '')).toBe(false);
     expect(emailDiffers(null, 'b@ejemplo.com')).toBe(true);
+  });
+});
+
+describe('emailChangeNotice', () => {
+  it('no avisa cuando el correo no cambia, aunque difiera en mayúsculas o espacios', () => {
+    expect(emailChangeNotice('a@ejemplo.com', ' A@Ejemplo.com ')).toBeNull();
+    expect(emailChangeNotice(null, null)).toBeNull();
+    expect(emailChangeNotice('', null)).toBeNull();
+  });
+
+  it('avisa que el anterior dejará de ver el préstamo en el portal', () => {
+    const aviso = emailChangeNotice('viejo@ejemplo.com', 'nuevo@ejemplo.com');
+    expect(aviso).toContain('viejo@ejemplo.com');
+    expect(aviso).toContain('nuevo@ejemplo.com');
+    expect(aviso).toContain('dejará de ver');
+  });
+
+  it('avisa cuando el contacto no tiene correo y el préstamo sí', () => {
+    const aviso = emailChangeNotice('viejo@ejemplo.com', null);
+    expect(aviso).toContain('El contacto no tiene correo');
+    expect(aviso).toContain('viejo@ejemplo.com');
+    expect(aviso).toContain('recordatorios');
+  });
+
+  it('avisa cuando el préstamo no tenía correo y el contacto sí', () => {
+    const aviso = emailChangeNotice(null, 'nuevo@ejemplo.com');
+    expect(aviso).toContain('no tenía correo');
+    expect(aviso).toContain('nuevo@ejemplo.com');
   });
 });

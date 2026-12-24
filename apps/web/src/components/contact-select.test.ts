@@ -76,6 +76,13 @@ describe('ContactSelect', () => {
     expect(html()).not.toMatch(/<option value="[^"]+" selected/);
   });
 
+  it('con un contacto por defecto, lo muestra elegido (al editar un registro vinculado)', () => {
+    const salida = html({ defaultValue: B });
+    expect(salida).toContain(`<option value="${B}" selected`);
+    expect(salida).not.toContain(`<option value="${A}" selected`);
+    expect(salida).not.toContain('<option value="" selected');
+  });
+
   it('con un acreedor usa su propio texto', () => {
     const salida = html({ role: 'creditor' });
     expect(salida).toContain('Acreedor guardado');

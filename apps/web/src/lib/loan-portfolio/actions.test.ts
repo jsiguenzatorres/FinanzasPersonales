@@ -29,15 +29,26 @@ const insertMock = vi.fn((payload: Record<string, unknown>) => {
   void payload;
   return Promise.resolve({ error: null });
 });
+// Edición: lectura del contacto actual (select...eq...maybeSingle) y cambio (update...eq).
+const currentLoan = vi.fn();
+const updateEq = vi.fn();
+const updateMock = vi.fn((payload: Record<string, unknown>) => {
+  void payload;
+  return { eq: updateEq };
+});
 const mockSupabase = {
   auth: { getUser: vi.fn() },
-  from: vi.fn(() => ({ insert: insertMock })),
+  from: vi.fn(() => ({
+    insert: insertMock,
+    update: updateMock,
+    select: () => ({ eq: () => ({ maybeSingle: currentLoan }) }),
+  })),
 };
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
 
-const { createLoanPortfolioAction } = await import('./actions');
+const { createLoanPortfolioAction, editLoanPortfolioAction } = await import('./actions');
 
 const USER_ID = '22222222-2222-4222-8222-222222222222';
 const CONTACT_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -76,6 +87,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
   resolveContactMock.mockResolvedValue(null);
+  currentLoan.mockResolvedValue({ data: { contact_id: null } });
+  updateEq.mockResolvedValue({ error: null });
 });
 
 describe('préstamo con interés nuevo: deudor del directorio de contactos', () => {
@@ -119,6 +132,102 @@ describe('préstamo con interés nuevo: deudor del directorio de contactos', () 
         contact_id: null,
         borrower_name: 'Escrito a mano',
         borrower_email: 'mano@ejemplo.com',
+      }),
+    );
+  });
+});
+
+describe('préstamo con interés existente: deudor del directorio de contactos', () => {
+  const LOAN_ID = '55555555-5555-4555-8555-555555555555';
+  const OLD_CONTACT = 'abababab-abab-4bab-8bab-abababababab';
+  const contacto = {
+    id: CONTACT_ID,
+    name: 'Contacto Ejemplo',
+    email: 'contacto@ejemplo.com',
+    phone: '7222-2222',
+    relationship: null,
+  };
+  const edicion = (extra: Record<string, string> = {}) => {
+    const fd = new FormData();
+    const fields: Record<string, string> = {
+      loan_id: LOAN_ID,
+      borrower_name: 'Escrito a mano',
+      borrower_phone: '7111-1111',
+      borrower_email: 'mano@ejemplo.com',
+      status: 'active',
+      reminders_enabled: 'on',
+      ...extra,
+    };
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    return fd;
+  };
+
+  it('al elegir otro contacto, nombre, teléfono y correo salen del contacto y el préstamo se vincula a él', async () => {
+    resolveContactMock.mockResolvedValue(contacto);
+    const url = await redirectOf(() =>
+      editLoanPortfolioAction(edicion({ contact_id: CONTACT_ID })),
+    );
+    expect(url).toBe(`/app/mi-cartera/${LOAN_ID}`);
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        borrower_name: 'Contacto Ejemplo',
+        borrower_phone: '7222-2222',
+        borrower_email: 'contacto@ejemplo.com',
+        contact_id: CONTACT_ID,
+      }),
+    );
+  });
+
+  it('acepta el contacto que el préstamo ya tenía aunque se haya archivado', async () => {
+    currentLoan.mockResolvedValue({ data: { contact_id: CONTACT_ID } });
+    resolveContactMock.mockResolvedValue(contacto);
+    await redirectOf(() => editLoanPortfolioAction(edicion({ contact_id: CONTACT_ID })));
+    expect(resolveContactMock).toHaveBeenCalledWith(mockSupabase, CONTACT_ID, 'debtor', CONTACT_ID);
+  });
+
+  it('un contacto distinto del que tenía se valida como nuevo', async () => {
+    currentLoan.mockResolvedValue({ data: { contact_id: OLD_CONTACT } });
+    resolveContactMock.mockResolvedValue(contacto);
+    await redirectOf(() => editLoanPortfolioAction(edicion({ contact_id: CONTACT_ID })));
+    expect(resolveContactMock).toHaveBeenCalledWith(
+      mockSupabase,
+      CONTACT_ID,
+      'debtor',
+      OLD_CONTACT,
+    );
+  });
+
+  it('un contacto que no existe, está oculto o no es deudor vuelve al formulario sin guardar', async () => {
+    const url = await redirectOf(() =>
+      editLoanPortfolioAction(edicion({ contact_id: CONTACT_ID })),
+    );
+    expect(url).toContain(`/app/mi-cartera/${LOAN_ID}/editar?error=`);
+    expect(decodeURIComponent(url)).toContain('contacto elegido');
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('al pasar a «a mano» desvincula el préstamo y guarda lo escrito', async () => {
+    currentLoan.mockResolvedValue({ data: { contact_id: CONTACT_ID } });
+    await redirectOf(() => editLoanPortfolioAction(edicion()));
+    expect(resolveContactMock).not.toHaveBeenCalled();
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        borrower_name: 'Escrito a mano',
+        borrower_phone: '7111-1111',
+        borrower_email: 'mano@ejemplo.com',
+        contact_id: null,
+      }),
+    );
+  });
+
+  it('un contacto sin teléfono ni correo deja esos datos vacíos en vez de conservar los escritos', async () => {
+    resolveContactMock.mockResolvedValue({ ...contacto, email: null, phone: null });
+    await redirectOf(() => editLoanPortfolioAction(edicion({ contact_id: CONTACT_ID })));
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        borrower_phone: null,
+        borrower_email: null,
+        contact_id: CONTACT_ID,
       }),
     );
   });

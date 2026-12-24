@@ -229,12 +229,23 @@ export async function editFamilyLoanAction(formData: FormData) {
 
   const supabase = await createSupabaseServerClient();
 
-  // Se acepta la categoría y el crédito que el préstamo ya tenía aunque se hayan ocultado o pagado después.
+  // Se acepta la categoría, el crédito y el contacto que el préstamo ya tenía aunque se hayan ocultado o pagado después.
   const { data: current } = await supabase
     .from('family_loans')
-    .select('category_id, funded_by_debt_id')
+    .select('category_id, funded_by_debt_id, contact_id')
     .eq('id', loanId)
     .maybeSingle();
+
+  // Si eligió un deudor del directorio, nombre, relación y correo salen del contacto (no de lo que llegue escrito);
+  // sin contacto se guardan los datos escritos a mano y el préstamo queda sin vincular.
+  const contactId = textOf(formData.get('contact_id'));
+  const contact = contactId
+    ? await resolveContact(supabase, contactId, 'debtor', current?.contact_id)
+    : null;
+  if (contactId && !contact) {
+    redirect(`/app/prestamos/${loanId}/editar?error=` + encodeURIComponent(CONTACT_ERROR));
+  }
+
   const categoryId = textOf(formData.get('category_id'));
   const category = categoryId
     ? await resolveCatalogItem(supabase, 'loan_category', categoryId, current?.category_id)
@@ -250,9 +261,11 @@ export async function editFamilyLoanAction(formData: FormData) {
   }
 
   const parsed = familyLoanUpdateSchema.safeParse({
-    person_name: formData.get('person_name'),
-    relationship: formData.get('relationship') || undefined,
-    person_email: formData.get('person_email') || undefined,
+    person_name: contact ? contact.name.slice(0, 100) : formData.get('person_name'),
+    relationship: contact
+      ? (contact.relationship ?? undefined)
+      : formData.get('relationship') || undefined,
+    person_email: contact ? (contact.email ?? undefined) : formData.get('person_email') || undefined,
     category_id: category?.id,
     funded_by_debt_id: debt?.id,
     agreed_payment_date: formData.get('agreed_payment_date') || undefined,
@@ -269,6 +282,7 @@ export async function editFamilyLoanAction(formData: FormData) {
     .from('family_loans')
     .update({
       person_name: parsed.data.person_name,
+      contact_id: contact?.id ?? null,
       relationship: parsed.data.relationship ?? null,
       person_email: parsed.data.person_email || null,
       // Un préstamo con categoría escrita antes de los catálogos (sin enlazar) la conserva si no se elige otra.

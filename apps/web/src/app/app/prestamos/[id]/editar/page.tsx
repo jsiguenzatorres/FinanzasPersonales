@@ -15,7 +15,9 @@ import { DebtSelect } from '@/components/debt-select';
 import { editFamilyLoanAction } from '@/lib/loans/actions';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { fetchDebtOptions } from '@/lib/debts/queries';
+import { fetchContactOptions } from '@/lib/contacts/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { LoanDebtorFields } from './debtor-fields';
 
 export default async function EditFamilyLoanPage({
   params,
@@ -28,9 +30,11 @@ export default async function EditFamilyLoanPage({
 
   if (!loan) notFound();
 
-  const [categories, debts, { data: currencies }] = await Promise.all([
+  const [categories, debts, contacts, relationships, { data: currencies }] = await Promise.all([
     fetchCatalogOptions(supabase, 'loan_category', loan.category_id),
     fetchDebtOptions(supabase, loan.funded_by_debt_id),
+    fetchContactOptions(supabase, 'debtor', loan.contact_id),
+    fetchCatalogOptions(supabase, 'relationship'),
     supabase.from('currencies').select('code').eq('is_active', true).order('code'),
   ]);
 
@@ -50,37 +54,17 @@ export default async function EditFamilyLoanPage({
         <CardContent className="space-y-4">
           <form action={editFamilyLoanAction} className="space-y-4">
             <input type="hidden" name="loan_id" value={loan.id} />
-            <div className="space-y-1.5">
-              <Label htmlFor="person_name">Nombre del deudor</Label>
-              <Input id="person_name" name="person_name" required defaultValue={loan.person_name} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="relationship">Relación</Label>
-              <Input id="relationship" name="relationship" defaultValue={loan.relationship ?? ''} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="person_email">Correo del deudor (opcional)</Label>
-              <Input
-                id="person_email"
-                name="person_email"
-                type="email"
-                placeholder="correo@ejemplo.com"
-                defaultValue={loan.person_email ?? ''}
-              />
-              <p className="text-xs text-muted-foreground">
-                Si lo agregas, le llegan recordatorios automáticos por correo antes y después de la
-                fecha de pago.
-              </p>
-              <label className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
-                  name="reminders_enabled"
-                  defaultChecked={loan.reminders_enabled}
-                  className="h-4 w-4 rounded border-border"
-                />
-                Enviarle recordatorios de pago
-              </label>
-            </div>
+            <LoanDebtorFields
+              contacts={contacts}
+              relationships={relationships}
+              stored={{
+                contactId: loan.contact_id,
+                name: loan.person_name,
+                relationship: loan.relationship,
+                email: loan.person_email,
+                remindersEnabled: loan.reminders_enabled,
+              }}
+            />
             <CatalogSelect
               kind="loan_category"
               name="category_id"

@@ -61,7 +61,8 @@ export default async function EditContactPage({ params }: { params: Promise<{ id
           {linked > 0
             ? `Vinculado a ${linked} préstamo${linked === 1 ? '' : 's'}.`
             : 'Aún no está vinculado a ningún préstamo.'}{' '}
-          Cambiar sus datos no modifica los préstamos que ya existen.
+          Cambiar sus datos no modifica los préstamos que ya existen; se actualizan al editarlos y
+          guardarlos.
         </p>
       </div>
 

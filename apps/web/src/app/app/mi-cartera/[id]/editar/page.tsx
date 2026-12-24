@@ -3,7 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label
 import { BadgePercent } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { fetchContactOptions } from '@/lib/contacts/queries';
 import { editLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
+import { BorrowerFields } from './borrower-fields';
 
 export default async function EditLoanPortfolioPage({
   params,
@@ -15,6 +18,11 @@ export default async function EditLoanPortfolioPage({
 
   const { data: loan } = await supabase.from('loan_portfolio').select('*').eq('id', id).single();
   if (!loan) notFound();
+
+  const [contacts, relationships] = await Promise.all([
+    fetchContactOptions(supabase, 'debtor', loan.contact_id),
+    fetchCatalogOptions(supabase, 'relationship'),
+  ]);
 
   return (
     <div className="mx-auto max-w-lg">
@@ -34,21 +42,16 @@ export default async function EditLoanPortfolioPage({
           <form action={editLoanPortfolioAction} className="space-y-4">
             <input type="hidden" name="loan_id" value={loan.id} />
 
-            <div className="space-y-1.5">
-              <Label htmlFor="borrower_name">Nombre del deudor</Label>
-              <Input id="borrower_name" name="borrower_name" required defaultValue={loan.borrower_name} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="borrower_phone">Teléfono (opcional)</Label>
-                <Input id="borrower_phone" name="borrower_phone" defaultValue={loan.borrower_phone ?? ''} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="borrower_email">Correo (opcional)</Label>
-                <Input id="borrower_email" name="borrower_email" type="email" defaultValue={loan.borrower_email ?? ''} />
-              </div>
-            </div>
+            <BorrowerFields
+              contacts={contacts}
+              relationships={relationships}
+              stored={{
+                contactId: loan.contact_id,
+                name: loan.borrower_name,
+                phone: loan.borrower_phone,
+                email: loan.borrower_email,
+              }}
+            />
 
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <input

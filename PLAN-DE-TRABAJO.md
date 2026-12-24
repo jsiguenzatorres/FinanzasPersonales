@@ -339,8 +339,16 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     (no de lo que llegue escrito), guarda `contact_id` y deja los textos de siempre; el botón «Crear contactos desde mis préstamos y
     deudas» usa `create_contacts_from_existing()` (sin duplicar; quien debe y además es acreedor queda como «ambos»). Cambiar el correo de un
     contacto **no** toca los préstamos: la pantalla del contacto lista los que quedaron con otro correo y los actualiza solo si se marca
-    la casilla de confirmación. Sin migración nueva. **Pendiente:** elegir o cambiar el contacto al *editar* un préstamo o una deuda ya
-    registrados (hoy el vínculo se crea al registrarlos o con «Crear contactos desde…»).
+    la casilla de confirmación. Sin migración nueva.
+  - ✅ **Hecho (2026-12-23, rama `feat/contacto-en-edicion`): elegir, cambiar o quitar el contacto al *editar*** un préstamo familiar,
+    un préstamo con interés (cartera) o una deuda. El selector sale con el contacto actual elegido; con un contacto elegido los datos
+    se muestran de solo lectura y el servidor los **vuelve a leer del contacto** al guardar (nombre, relación y correo; teléfono en la
+    cartera; acreedor en la deuda). «Escribir a mano» **desvincula** (`contact_id` en null) y conserva lo escrito. Se acepta el contacto
+    que el registro ya tenía aunque se haya archivado o cambiado de rol después (así guardar sin tocar ese campo no falla); uno
+    distinto se valida como nuevo (activo, del usuario y del rol). **Seguridad del portal:** como el correo del préstamo es la llave
+    del portal, el formulario **avisa antes de guardar** cuando el correo del contacto es otro que el guardado («el anterior dejará de
+    ver el préstamo en su portal») o cuando el contacto no tiene correo. Guardar un préstamo vinculado lo sincroniza con los datos
+    actuales de su contacto (antes solo cambiaba si se usaba la casilla de la pantalla del contacto). Sin migración nueva.
   - **Pantallas (diseño original):** «Contactos» en Configuración (listar, buscar, agregar, editar, favorito, archivar; no se elimina si tiene
     préstamos o deudas); en los formularios de préstamo familiar, cartera y deuda, un selector de contactos con **«Agregar
     contacto…» sin salir del formulario**, que rellena nombre, parentesco y correo; botón «Crear contactos desde mis préstamos y
@@ -364,7 +372,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   estaba aplicada). ✅ También la **categoría de destino** y la **modalidad de entrega** de los préstamos (rama
   `feat/catalogos-prestamos`). ✅ También el **directorio de contactos** y los **parentescos** (rama `feat/contactos`).
   ✅ También el **vínculo préstamo–crédito** y la **referencia del crédito** (rama `feat/vinculo-prestamo-credito`, sin migración nueva).
-  ✅ También las **cuotas sin intereses** (rama `feat/cuotas-sin-intereses`, sin migración nueva).
+  ✅ También las **cuotas sin intereses** (rama `feat/cuotas-sin-intereses`, sin migración nueva) y **elegir o cambiar el contacto al
+  editar** préstamos, cartera y deudas (rama `feat/contacto-en-edicion`, sin migración nueva).
   Pendientes (la base ya está lista y aplicada el 2026-12-23): el resto de
   catálogos. Para activar otro catálogo en la pantalla reutilizable: entrada en `lib/catalogs/config.ts`, página en Configuración con
   `CatalogAdmin` y `CatalogSelect` en su formulario.

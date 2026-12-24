@@ -101,10 +101,35 @@ export async function editLoanPortfolioAction(formData: FormData) {
   const loanId = formData.get('loan_id');
   if (typeof loanId !== 'string') return;
 
+  const supabase = await createSupabaseServerClient();
+
+  // Si eligió un deudor del directorio, nombre, teléfono y correo salen del contacto (no de lo que llegue escrito);
+  // sin contacto se guardan los datos escritos a mano y el préstamo queda sin vincular. Se acepta el contacto que
+  // el préstamo ya tenía aunque se haya archivado después.
+  const contactId = formText(formData.get('contact_id'));
+  let contact: Awaited<ReturnType<typeof resolveContact>> = null;
+  if (contactId) {
+    const { data: current } = await supabase
+      .from('loan_portfolio')
+      .select('contact_id')
+      .eq('id', loanId)
+      .maybeSingle();
+    contact = await resolveContact(supabase, contactId, 'debtor', current?.contact_id);
+    if (!contact) {
+      redirect(
+        `/app/mi-cartera/${loanId}/editar?error=` + encodeURIComponent(contactErrorMessage('debtor')),
+      );
+    }
+  }
+
   const raw = {
-    borrower_name: formData.get('borrower_name'),
-    borrower_phone: formData.get('borrower_phone') || undefined,
-    borrower_email: formData.get('borrower_email') || undefined,
+    borrower_name: contact ? contact.name.slice(0, 150) : formData.get('borrower_name'),
+    borrower_phone: contact
+      ? (contact.phone ?? undefined)
+      : formData.get('borrower_phone') || undefined,
+    borrower_email: contact
+      ? (contact.email ?? undefined)
+      : formData.get('borrower_email') || undefined,
     notes: formData.get('notes') || undefined,
     status: formData.get('status') || undefined,
     reminders_enabled: formData.get('reminders_enabled') === 'on',
@@ -117,11 +142,11 @@ export async function editLoanPortfolioAction(formData: FormData) {
     redirect(`/app/mi-cartera/${loanId}/editar?error=` + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from('loan_portfolio')
     .update({
       borrower_name: parsed.data.borrower_name,
+      contact_id: contact?.id ?? null,
       borrower_phone: parsed.data.borrower_phone ?? null,
       borrower_email: parsed.data.borrower_email || null,
       notes: parsed.data.notes ?? null,
