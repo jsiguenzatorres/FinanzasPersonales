@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { readInstallmentForm } from './create';
+import { describe, expect, it, vi } from 'vitest';
+import { cancelPlansOfTransaction, readInstallmentForm } from './create';
 
 function formData(fields: Record<string, string>): FormData {
   const fd = new FormData();
@@ -65,5 +65,35 @@ describe('readInstallmentForm', () => {
       const result = readInstallmentForm(on({ first_billing_date: date }), '2027-01-10');
       expect(result).toEqual({ ok: false, error: 'Indica una fecha válida para el primer corte.' });
     }
+  });
+});
+
+describe('cancelPlansOfTransaction', () => {
+  it('cancela los planes vigentes de la compra: los activos y también los ya completados', async () => {
+    const calls: Array<[string, unknown]> = [];
+    const chain = {
+      eq: (column: string, value: unknown) => {
+        calls.push([column, value]);
+        return chain;
+      },
+      in: (column: string, values: unknown) => {
+        calls.push([column, values]);
+        return Promise.resolve({ error: null });
+      },
+    };
+    const update = vi.fn(() => chain);
+    const supabase = { from: vi.fn(() => ({ update })) };
+
+    await cancelPlansOfTransaction(
+      supabase as unknown as Parameters<typeof cancelPlansOfTransaction>[0],
+      'tx-1',
+    );
+
+    expect(supabase.from).toHaveBeenCalledWith('cc_installment_plans');
+    expect(update).toHaveBeenCalledWith({ status: 'cancelled' });
+    expect(calls).toEqual([
+      ['transaction_id', 'tx-1'],
+      ['status', ['active', 'completed']],
+    ]);
   });
 });

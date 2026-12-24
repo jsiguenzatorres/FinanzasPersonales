@@ -15,6 +15,9 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const updateMock = vi.fn();
 const eqCalls: Array<[string, unknown]> = [];
+const inCalls: Array<[string, unknown]> = [];
+/** Hoy para las pruebas: el primer corte de `activePlan` es 2027-01-15, así que a esta fecha ya se facturó la primera. */
+const TODAY = '2027-01-20';
 let purchaseDate: string | null = '2026-12-10';
 let updateResult: { data: unknown; error: { message: string } | null } = {
   data: [{ id: 'x' }],
@@ -26,11 +29,16 @@ function updateChain() {
   let selected = false;
   const chain: {
     eq: (column: string, value: unknown) => typeof chain;
+    in: (column: string, values: unknown) => typeof chain;
     select: (columns: string) => typeof chain;
     then: (resolve: (v: unknown) => unknown) => Promise<unknown>;
   } = {
     eq: (column, value) => {
       eqCalls.push([column, value]);
+      return chain;
+    },
+    in: (column, values) => {
+      inCalls.push([column, values]);
       return chain;
     },
     select: () => {
@@ -63,7 +71,10 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 const fetchPlanMock = vi.fn();
-vi.mock('./queries', () => ({ fetchPlanById: (...args: unknown[]) => fetchPlanMock(...args) }));
+vi.mock('./queries', () => ({
+  fetchPlanById: (...args: unknown[]) => fetchPlanMock(...args),
+  todayIso: () => TODAY,
+}));
 
 const { cancelInstallmentPlanAction, updateInstallmentPlanAction } = await import('./actions');
 
@@ -98,6 +109,7 @@ const activePlan = {
 beforeEach(() => {
   vi.clearAllMocks();
   eqCalls.length = 0;
+  inCalls.length = 0;
   purchaseDate = '2026-12-10';
   updateResult = { data: [{ id: PLAN_ID }], error: null };
   fetchPlanMock.mockResolvedValue(activePlan);
@@ -133,19 +145,79 @@ describe('updateInstallmentPlanAction', () => {
       installments_count: 6,
       installment_amount: 15,
       first_billing_date: '2027-02-15',
+      status: 'active',
     });
     expect(eqCalls).toContainEqual(['id', PLAN_ID]);
-    expect(eqCalls).toContainEqual(['status', 'active']);
+    // Se edita un plan activo o completado, pero nunca uno cancelado.
+    expect(inCalls).toContainEqual(['status', ['active', 'completed']]);
   });
 
-  it('no cambia el total ni la tarjeta: solo esas tres columnas', async () => {
+  it('no cambia el total ni la tarjeta: solo el reparto, el primer corte y el estado', async () => {
     await redirectOf(() => updateInstallmentPlanAction(formData(fields())));
     const [, payload] = updateMock.mock.calls[0]!;
     expect(Object.keys(payload as object).sort()).toEqual([
       'first_billing_date',
       'installment_amount',
       'installments_count',
+      'status',
     ]);
+  });
+
+  describe('un plan ya completado', () => {
+    const completedPlan = {
+      ...activePlan,
+      first_billing_date: '2026-10-15', // 3 cuotas: 15 oct, 15 nov y 15 dic de 2026 → todas facturadas a TODAY
+      status: 'completed',
+    };
+
+    beforeEach(() => {
+      purchaseDate = '2026-09-01'; // la compra es anterior a los cortes que se prueban
+    });
+
+    it('se puede corregir: con fechas que dejan cuotas por facturar vuelve a quedar activo', async () => {
+      fetchPlanMock.mockResolvedValue(completedPlan);
+      const url = await redirectOf(() =>
+        updateInstallmentPlanAction(
+          formData(fields({ installments_count: '3', first_billing_date: '2027-02-15' })),
+        ),
+      );
+      expect(url).toBe('/app/tarjetas');
+      expect(updateMock).toHaveBeenCalledWith('cc_installment_plans', {
+        installments_count: 3,
+        installment_amount: 30,
+        first_billing_date: '2027-02-15',
+        status: 'active',
+      });
+    });
+
+    it('si con las fechas nuevas ya se facturaron todas, sigue completado', async () => {
+      fetchPlanMock.mockResolvedValue(completedPlan);
+      await redirectOf(() =>
+        updateInstallmentPlanAction(
+          formData(fields({ installments_count: '2', first_billing_date: '2026-11-15' })),
+        ),
+      );
+      expect(updateMock).toHaveBeenCalledWith('cc_installment_plans', {
+        installments_count: 2,
+        installment_amount: 45,
+        first_billing_date: '2026-11-15',
+        status: 'completed',
+      });
+    });
+
+    it('al editar un plan activo cuyas cuotas quedan todas facturadas, pasa a completado', async () => {
+      await redirectOf(() =>
+        updateInstallmentPlanAction(
+          formData(fields({ installments_count: '2', first_billing_date: '2026-10-15' })),
+        ),
+      );
+      expect(updateMock).toHaveBeenCalledWith('cc_installment_plans', {
+        installments_count: 2,
+        installment_amount: 45,
+        first_billing_date: '2026-10-15',
+        status: 'completed',
+      });
+    });
   });
 
   it('repartiendo un total que no se divide exacto, la cuota va redondeada (la última absorbe)', async () => {
@@ -157,6 +229,7 @@ describe('updateInstallmentPlanAction', () => {
       installments_count: 3,
       installment_amount: 33.33,
       first_billing_date: '2027-02-15',
+      status: 'active',
     });
   });
 

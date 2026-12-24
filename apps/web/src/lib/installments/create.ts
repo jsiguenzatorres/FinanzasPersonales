@@ -92,7 +92,10 @@ export async function undoPurchase(supabase: Client, transactionId: string): Pro
     .eq('id', transactionId);
 }
 
-/** Cancela los planes activos de una compra (al eliminarla o anularla). */
+/**
+ * Cancela los planes de una compra que siguen vigentes (al eliminarla o anularla): los activos y también los que ya
+ * facturaron todas sus cuotas (`completed`), para que «cancelado» siga significando «la compra se anuló».
+ */
 export async function cancelPlansOfTransaction(
   supabase: Client,
   transactionId: string,
@@ -101,5 +104,5 @@ export async function cancelPlansOfTransaction(
     .from('cc_installment_plans')
     .update({ status: 'cancelled' })
     .eq('transaction_id', transactionId)
-    .eq('status', 'active');
+    .in('status', ['active', 'completed']);
 }

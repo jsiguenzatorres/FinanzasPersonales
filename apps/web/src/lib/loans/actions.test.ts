@@ -70,9 +70,11 @@ const planInsert = vi.fn();
 const planUpdate = vi.fn();
 const updateChain: {
   eq: () => typeof updateChain;
+  in: () => typeof updateChain;
   then: (resolve: (v: unknown) => unknown) => Promise<unknown>;
 } = {
   eq: () => updateChain,
+  in: () => updateChain,
   then: (resolve) => Promise.resolve({ error: null }).then(resolve),
 };
 

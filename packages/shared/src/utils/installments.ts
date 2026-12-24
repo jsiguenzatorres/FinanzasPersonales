@@ -119,6 +119,14 @@ export function planProgress(plan: InstallmentPlanLike, today: string): Installm
   };
 }
 
+/**
+ * Estado que le corresponde a un plan que no está cancelado, a una fecha: «completed» si ya se facturaron todas las
+ * cuotas, «active» si todavía falta alguna. Ignora el `status` guardado (un plan cancelado lo decide quien llama).
+ */
+export function planStatusAt(plan: InstallmentPlanLike, today: string): 'active' | 'completed' {
+  return planProgress(plan, today).completed ? 'completed' : 'active';
+}
+
 /** Suma de lo que falta por facturar de los planes ACTIVOS (los cancelados ya no reservan nada aparte). */
 export function pendingToBill(plans: InstallmentPlanLike[], today: string): number {
   let total = 0;
