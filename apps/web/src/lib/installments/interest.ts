@@ -10,7 +10,7 @@ export type InterestItem = {
   number: number;
   billing_date: string;
   amount: number;
-}
+};
 
 /** El plan lleva intereses (tasa mayor a 0). */
 export function planHasInterest(plan: Pick<InstallmentPlan, 'interest_rate_annual'>): boolean {
@@ -97,6 +97,74 @@ export async function postInterestForPlans(
     }),
   );
   return failed;
+}
+
+/**
+ * Si un plan con intereses todavía se puede editar: solo mientras no se haya registrado el interés de ninguna cuota.
+ * Una vez registrado, ese dinero ya está en la deuda de la tarjeta con los números del plan de entonces, y cambiar el
+ * plan lo dejaría sin cuadrar. Antes de decidir pone al día el interés de las cuotas que ya se facturaron, para que un
+ * corte que acaba de pasar bloquee la edición. Ante cualquier duda (no se pudo registrar o leer) queda bloqueado.
+ */
+export async function interestEditLock(
+  supabase: Client,
+  plan: InstallmentPlan,
+  today: string,
+): Promise<{ locked: boolean; posted: number }> {
+  if (!planHasInterest(plan)) return { locked: false, posted: 0 };
+  try {
+    if (plan.status === 'active') {
+      const failed = await postInterestForPlans(supabase, [plan], today);
+      if (failed.has(plan.id)) return { locked: true, posted: 0 };
+    }
+    const { count, error } = await supabase
+      .from('cc_installment_interest_postings')
+      .select('installment_number', { count: 'exact', head: true })
+      .eq('plan_id', plan.id);
+    if (error || count === null) return { locked: true, posted: 0 };
+    return { locked: count > 0, posted: count };
+  } catch {
+    return { locked: true, posted: 0 };
+  }
+}
+
+/**
+ * Quita de la tarjeta los intereses ya registrados de la compra que se elimina (los movimientos `interest_paid` de
+ * sus planes): si la compra no existió, el banco tampoco cobró esos intereses, y si se vuelve a registrar bien, el plan
+ * nuevo registrará los suyos. Se llama DESPUÉS de cancelar los planes (así ninguna lectura puede registrar otro
+ * interés mientras tanto). Devuelve false si no se pudo quitar alguno; no lanza.
+ */
+export async function removeInterestOfPurchase(
+  supabase: Client,
+  transactionId: string,
+): Promise<boolean> {
+  try {
+    const { data: plans, error: plansError } = await supabase
+      .from('cc_installment_plans')
+      .select('id')
+      .eq('transaction_id', transactionId);
+    if (plansError) return false;
+    if (!plans || plans.length === 0) return true;
+
+    const { data: postings, error: postingsError } = await supabase
+      .from('cc_installment_interest_postings')
+      .select('transaction_id')
+      .in(
+        'plan_id',
+        plans.map((p) => p.id),
+      );
+    if (postingsError) return false;
+    const ids = (postings ?? []).map((p) => p.transaction_id).filter((id): id is string => !!id);
+    if (ids.length === 0) return true;
+
+    const { error } = await supabase
+      .from('transactions')
+      .update({ deleted_at: new Date().toISOString() })
+      .in('id', ids)
+      .is('deleted_at', null);
+    return !error;
+  } catch {
+    return false;
+  }
 }
 
 /**

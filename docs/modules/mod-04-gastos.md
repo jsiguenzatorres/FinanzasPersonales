@@ -540,7 +540,7 @@ Response 422 (OCR falla):
 ## 8. UI / UX
 
 ### 8.1 Pantallas
-1. **Lista de gastos** (`/app/gastos`) — timeline agrupado por día con búsqueda y filtros.
+1. **Lista de gastos** (`/app/gastos`) — timeline agrupado por día con búsqueda y filtros. *(Actualizado 2026-12-24: incluye también las compras con tarjeta de crédito, `cc_charge`, marcadas «Tarjeta de crédito»; antes no aparecían en ninguna lista y no había cómo abrirlas, editarlas o eliminarlas, incluidas las compras a cuotas. No incluye adelantos de efectivo ni intereses.)*
 2. **Detalle** (`/app/gastos/[id]`) — vista completa con foto de recibo si existe.
 3. **Captura rápida** (drawer global, invocado por FAB "+ Gasto").
 4. **Captura con foto** (drawer especial con cámara).

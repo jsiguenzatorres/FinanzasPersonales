@@ -105,15 +105,17 @@ export async function undoPurchase(supabase: Client, transactionId: string): Pro
 
 /**
  * Cancela los planes de una compra que siguen vigentes (al eliminarla o anularla): los activos y también los que ya
- * facturaron todas sus cuotas (`completed`), para que «cancelado» siga significando «la compra se anuló».
+ * facturaron todas sus cuotas (`completed`), para que «cancelado» siga significando «la compra se anuló». Devuelve
+ * false si la base no lo pudo hacer (quien elimina la compra no debe seguir adelante).
  */
 export async function cancelPlansOfTransaction(
   supabase: Client,
   transactionId: string,
-): Promise<void> {
-  await supabase
+): Promise<boolean> {
+  const { error } = await supabase
     .from('cc_installment_plans')
     .update({ status: 'cancelled' })
     .eq('transaction_id', transactionId)
     .in('status', ['active', 'completed']);
+  return !error;
 }

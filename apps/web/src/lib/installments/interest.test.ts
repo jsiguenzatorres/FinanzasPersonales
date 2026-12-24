@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { interestToPost, planHasInterest, postDueInterest, postInterestForPlans } from './interest';
+import {
+  interestEditLock,
+  interestToPost,
+  planHasInterest,
+  postDueInterest,
+  postInterestForPlans,
+  removeInterestOfPurchase,
+} from './interest';
 import type { InstallmentPlan } from './queries';
 
 // $1,200 al 24 % en 12 cuotas de $113.47; cortes el 15 de cada mes desde enero de 2027.
@@ -200,5 +207,220 @@ describe('postDueInterest', () => {
   it('nunca lanza: si algo falla la pantalla sigue (el saldo queda un corte atrás)', async () => {
     const { client } = fakeClient({ plansThrow: true });
     await expect(postDueInterest(client, '2027-01-20')).resolves.toBeUndefined();
+  });
+});
+
+/** Cliente de mentira para el candado de edición: cuántas cuotas hay registradas antes y después de poner al día. */
+function lockClient(
+  opts: {
+    postedBefore?: number;
+    postedAfterRpc?: number;
+    countError?: boolean;
+    failRpc?: boolean;
+    throws?: boolean;
+  } = {},
+) {
+  let posted = opts.postedBefore ?? 0;
+  const rpc = vi.fn(async () => {
+    if (opts.failRpc) return { error: { message: 'falló' } };
+    posted = opts.postedAfterRpc ?? posted;
+    return { error: null };
+  });
+  const from = vi.fn((table: string) => {
+    if (opts.throws) throw new Error('sin conexión');
+    if (table !== 'cc_installment_interest_postings') throw new Error(`tabla inesperada: ${table}`);
+    return {
+      select: (_cols: string, options?: { head?: boolean }) =>
+        options?.head
+          ? {
+              eq: async () =>
+                opts.countError
+                  ? { count: null, error: { message: 'falló' } }
+                  : { count: posted, error: null },
+            }
+          : {
+              in: async () => ({
+                data: Array.from({ length: posted }, (_, i) => ({
+                  plan_id: 'p1',
+                  installment_number: i + 1,
+                })),
+                error: null,
+              }),
+            },
+    };
+  });
+  return { client: { from, rpc } as unknown as Parameters<typeof interestEditLock>[0], from, rpc };
+}
+
+describe('interestEditLock', () => {
+  it('un plan sin intereses nunca queda bloqueado y ni siquiera consulta', async () => {
+    const { client, from } = lockClient();
+    const sinInteres = plan('p1', { interest_rate_annual: 0, installment_amount: 100 });
+    expect(await interestEditLock(client, sinInteres, '2027-06-01')).toEqual({
+      locked: false,
+      posted: 0,
+    });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('antes del primer corte y sin nada registrado, se puede editar', async () => {
+    const { client, rpc } = lockClient();
+    expect(await interestEditLock(client, plan(), '2027-01-10')).toEqual({
+      locked: false,
+      posted: 0,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('un corte que ya pasó se registra antes de decidir, y entonces el plan queda bloqueado', async () => {
+    const { client, rpc } = lockClient({ postedBefore: 0, postedAfterRpc: 1 });
+    expect(await interestEditLock(client, plan(), '2027-01-15')).toEqual({
+      locked: true,
+      posted: 1,
+    });
+    expect(rpc).toHaveBeenCalledWith('post_installment_interest', {
+      p_plan_id: 'p1',
+      p_items: [{ number: 1, billing_date: '2027-01-15', amount: 24 }],
+    });
+  });
+
+  it('con intereses ya registrados queda bloqueado y dice cuántas cuotas', async () => {
+    const { client } = lockClient({ postedBefore: 2 });
+    expect(await interestEditLock(client, plan(), '2027-02-20')).toEqual({
+      locked: true,
+      posted: 2,
+    });
+  });
+
+  it('un plan completado con sus intereses registrados sigue bloqueado, sin escribir nada', async () => {
+    const { client, rpc } = lockClient({ postedBefore: 12 });
+    const completado = plan('p1', { status: 'completed' });
+    expect(await interestEditLock(client, completado, '2028-02-01')).toEqual({
+      locked: true,
+      posted: 12,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('ante cualquier duda queda bloqueado: no se pudo registrar, no se pudo leer o se cayó la conexión', async () => {
+    expect(
+      (await interestEditLock(lockClient({ failRpc: true }).client, plan(), '2027-01-20')).locked,
+    ).toBe(true);
+    expect(
+      (await interestEditLock(lockClient({ countError: true }).client, plan(), '2027-01-10'))
+        .locked,
+    ).toBe(true);
+    expect(
+      (await interestEditLock(lockClient({ throws: true }).client, plan(), '2027-01-10')).locked,
+    ).toBe(true);
+  });
+});
+
+/** Cliente de mentira para quitar los intereses de una compra: planes, registros y lo que se borra en `transactions`. */
+function removalClient(
+  opts: {
+    plans?: Array<{ id: string }>;
+    postings?: Array<{ transaction_id: string | null }>;
+    plansError?: boolean;
+    postingsError?: boolean;
+    updateError?: boolean;
+  } = {},
+) {
+  const updated: Array<{ payload: unknown; ids: unknown; isArgs: unknown[] }> = [];
+  const from = vi.fn((table: string) => {
+    if (table === 'cc_installment_plans') {
+      return {
+        select: () => ({
+          eq: async () =>
+            opts.plansError
+              ? { data: null, error: { message: 'falló' } }
+              : { data: opts.plans ?? [], error: null },
+        }),
+      };
+    }
+    if (table === 'cc_installment_interest_postings') {
+      return {
+        select: () => ({
+          in: async () =>
+            opts.postingsError
+              ? { data: null, error: { message: 'falló' } }
+              : { data: opts.postings ?? [], error: null },
+        }),
+      };
+    }
+    return {
+      update: (payload: unknown) => ({
+        in: (_column: string, ids: unknown) => ({
+          is: async (...isArgs: unknown[]) => {
+            updated.push({ payload, ids, isArgs });
+            return { error: opts.updateError ? { message: 'falló' } : null };
+          },
+        }),
+      }),
+    };
+  });
+  return {
+    client: { from } as unknown as Parameters<typeof removeInterestOfPurchase>[0],
+    from,
+    updated,
+  };
+}
+
+describe('removeInterestOfPurchase', () => {
+  it('marca como eliminados los movimientos de interés de los planes de la compra', async () => {
+    const { client, updated } = removalClient({
+      plans: [{ id: 'p1' }],
+      postings: [{ transaction_id: 'i1' }, { transaction_id: 'i2' }, { transaction_id: null }],
+    });
+    expect(await removeInterestOfPurchase(client, 't1')).toBe(true);
+    expect(updated).toHaveLength(1);
+    expect(updated[0]!.payload).toEqual({ deleted_at: expect.any(String) });
+    expect(updated[0]!.ids).toEqual(['i1', 'i2']);
+    // Solo los que siguen vigentes: no vuelve a tocar uno que ya se eliminó.
+    expect(updated[0]!.isArgs).toEqual(['deleted_at', null]);
+  });
+
+  it('una compra sin plan, o sin intereses registrados, no escribe nada', async () => {
+    const sinPlan = removalClient({ plans: [] });
+    expect(await removeInterestOfPurchase(sinPlan.client, 't1')).toBe(true);
+    expect(sinPlan.updated).toHaveLength(0);
+
+    const sinIntereses = removalClient({ plans: [{ id: 'p1' }], postings: [] });
+    expect(await removeInterestOfPurchase(sinIntereses.client, 't1')).toBe(true);
+    const yaBorrados = removalClient({
+      plans: [{ id: 'p1' }],
+      postings: [{ transaction_id: null }],
+    });
+    expect(await removeInterestOfPurchase(yaBorrados.client, 't1')).toBe(true);
+    expect(sinIntereses.updated).toHaveLength(0);
+    expect(yaBorrados.updated).toHaveLength(0);
+  });
+
+  it('si algo falla devuelve false y no lanza', async () => {
+    expect(await removeInterestOfPurchase(removalClient({ plansError: true }).client, 't1')).toBe(
+      false,
+    );
+    expect(
+      await removeInterestOfPurchase(
+        removalClient({ plans: [{ id: 'p1' }], postingsError: true }).client,
+        't1',
+      ),
+    ).toBe(false);
+    expect(
+      await removeInterestOfPurchase(
+        removalClient({
+          plans: [{ id: 'p1' }],
+          postings: [{ transaction_id: 'i1' }],
+          updateError: true,
+        }).client,
+        't1',
+      ),
+    ).toBe(false);
+    const roto = {
+      from: () => {
+        throw new Error('sin conexión');
+      },
+    } as unknown as Parameters<typeof removeInterestOfPurchase>[0];
+    expect(await removeInterestOfPurchase(roto, 't1')).toBe(false);
   });
 });

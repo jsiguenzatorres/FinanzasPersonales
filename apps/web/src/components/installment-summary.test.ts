@@ -112,8 +112,11 @@ describe('InstallmentSummary con intereses', () => {
     expect(salida).toContain('$161.67 ya facturados de $161.67 en total');
   });
 
-  it('un plan con intereses no ofrece «Editar cuotas» (todavía no se edita)', () => {
-    expect(html(conInteres(), '2027-01-10')).not.toContain('Editar cuotas');
+  it('un plan con intereses se puede editar antes del primer corte, no después (ya hay interés registrado)', () => {
+    expect(html(conInteres(), '2027-01-10')).toContain('Editar cuotas');
+    expect(html(conInteres(), '2027-01-15')).not.toContain('Editar cuotas');
+    expect(html(conInteres(), '2027-02-20')).not.toContain('Editar cuotas');
+    expect(html(conInteres(), '2028-01-15')).not.toContain('Editar cuotas');
   });
 
   it('un plan con intereses cancelado también lo dice', () => {

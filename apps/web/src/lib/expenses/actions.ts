@@ -12,6 +12,7 @@ import {
   undoPurchase,
 } from '@/lib/installments/create';
 import { fetchPlanForTransaction } from '@/lib/installments/queries';
+import { removeInterestOfPurchase } from '@/lib/installments/interest';
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -186,7 +187,7 @@ export async function editExpenseAction(formData: FormData) {
       redirect(
         `/app/gastos/${expenseId}/editar?error=` +
           encodeURIComponent(
-            'Esta compra está en cuotas sin intereses: el monto, la moneda y la tarjeta no se pueden cambiar. Elimínala y regístrala de nuevo.',
+            'Esta compra está en cuotas: el monto, la moneda y la tarjeta no se pueden cambiar. Elimínala y regístrala de nuevo.',
           ),
       );
     }
@@ -226,12 +227,27 @@ export async function deleteExpenseAction(formData: FormData) {
   if (typeof txId !== 'string') return;
 
   const supabase = await createSupabaseServerClient();
-  await supabase
+  // Sin la compra no hay cuotas que facturar: el plan se cancela y, si llevaba intereses, los ya registrados se quitan
+  // (el banco no cobra intereses de una compra que no existió; si se registra de nuevo, el plan nuevo trae los suyos).
+  // Eso va ANTES de eliminar la compra: si algo falla, la compra sigue ahí y se puede volver a intentar (después no
+  // quedaría cómo llegar a ella y los intereses quedarían huérfanos en la tarjeta).
+  const planCancelled = await cancelPlansOfTransaction(supabase, txId);
+  const interestRemoved = planCancelled && (await removeInterestOfPurchase(supabase, txId));
+  if (!interestRemoved) {
+    redirect(
+      '/app/gastos?error=' +
+        encodeURIComponent(
+          'No se pudo eliminar la compra: no se pudieron cancelar sus cuotas o quitar sus intereses. No se eliminó nada; inténtalo de nuevo.',
+        ),
+    );
+  }
+  const { error } = await supabase
     .from('transactions')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', txId);
-  // Sin la compra no hay cuotas que facturar: el plan se cancela.
-  await cancelPlansOfTransaction(supabase, txId);
+  if (error) {
+    redirect('/app/gastos?error=' + encodeURIComponent(error.message));
+  }
 
   revalidatePath('/app/gastos');
   revalidatePath('/app/cuentas');

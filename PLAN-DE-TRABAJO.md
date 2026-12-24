@@ -302,9 +302,14 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       formulario de gasto con tarjeta (y préstamo con tarjeta) se elige «Sin intereses / Con intereses», se escribe la tasa anual y se ve
       al instante la cuota, el interés total y la tasa efectiva. Los intereses de cada cuota se registran en la tarjeta (`interest_paid`)
       cuando el banco factura, al abrir Tarjetas, el pago, el calendario, el panel o Neto, y un plan solo se completa con todo su
-      interés registrado. Tarjetas muestra tasa, capital por facturar e intereses. **Aún no:** editar un plan con interés (paso 4; por
-      ahora solo se cancela), comisión/seguro/primer periodo (paso 5), y confirmar los supuestos con un estado de cuenta real.
-      Detalle en `mod-15-tarjetas.md` §5.7.
+      interés registrado. Tarjetas muestra tasa, capital por facturar e intereses. **Aún no:** comisión/seguro/primer periodo (paso 5), y
+      confirmar los supuestos con un estado de cuenta real. Detalle en `mod-15-tarjetas.md` §5.7.
+    - ✅ **Hecho (2026-12-24, sin migración): paso 4 de las cuotas con interés — editar, cancelar y eliminar la compra (**Sonnet**, con revisión
+      independiente de los casos que mueven dinero).** Un plan con intereses se edita (cuotas, primer corte y tasa) solo mientras no se haya
+      registrado su primer interés; cancelar registra antes el interés ya facturado y lo conserva; eliminar la compra quita también sus
+      intereses registrados (la deuda de la tarjeta baja capital e intereses y, al registrarla de nuevo, no se duplica). **Siguiente (paso 5,
+      cada punto con tu visto bueno):** comisión/seguro, interés del primer periodo, «cuota real del banco», liquidación anticipada y un
+      candado en la base para cerrar la ventana de milisegundos entre revisar y guardar una edición (migración).
     - **Pendiente:** usar los estados de cuenta (`cc_statements`) para el interés y los cortes cuando existan.
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 

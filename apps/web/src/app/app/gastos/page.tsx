@@ -11,8 +11,8 @@ export default async function ExpensesPage() {
   const [{ data: expenses }, { data: categories }, names] = await Promise.all([
     supabase
       .from('transactions')
-      .select('id, amount, currency, merchant_name, description, transaction_date, category_id')
-      .eq('kind', 'expense')
+      .select('id, kind, amount, currency, merchant_name, description, transaction_date, category_id')
+      .in('kind', ['expense', 'cc_charge'])
       .is('deleted_at', null)
       .order('transaction_date', { ascending: false })
       .order('created_at', { ascending: false }),
@@ -94,6 +94,7 @@ export default async function ExpensesPage() {
                             {expense.category_id
                               ? (categoryMap.get(expense.category_id) ?? 'Categoría archivada')
                               : 'Sin categoría'}
+                            {expense.kind === 'cc_charge' ? ' · Tarjeta de crédito' : ''}
                           </p>
                         </Link>
                         <div className="flex shrink-0 items-center gap-2">

@@ -64,6 +64,44 @@ describe('readInstallmentPlanChanges', () => {
   });
 });
 
+describe('readInstallmentPlanChanges con intereses', () => {
+  const campos = (rate: string) =>
+    formData({
+      installments_count: '6',
+      first_billing_date: '2027-02-15',
+      interest_rate_annual: rate,
+    });
+
+  it('lee también la tasa anual', () => {
+    expect(readInstallmentPlanChanges(campos('24'), null, { withInterest: true })).toEqual({
+      ok: true,
+      changes: {
+        installments_count: 6,
+        first_billing_date: '2027-02-15',
+        interest_rate_annual: 24,
+      },
+    });
+    expect(readInstallmentPlanChanges(campos('12.5'), null, { withInterest: true })).toMatchObject({
+      ok: true,
+      changes: { interest_rate_annual: 12.5 },
+    });
+  });
+
+  it('exige una tasa mayor a 0 y de hasta 100 %', () => {
+    for (const rate of ['', '0', '-1', 'abc', '100.01']) {
+      expect(readInstallmentPlanChanges(campos(rate), null, { withInterest: true }).ok).toBe(false);
+    }
+    expect(readInstallmentPlanChanges(campos('100'), null, { withInterest: true }).ok).toBe(true);
+  });
+
+  it('en un plan sin intereses ignora la tasa', () => {
+    expect(readInstallmentPlanChanges(campos('24'), null)).toEqual({
+      ok: true,
+      changes: { installments_count: 6, first_billing_date: '2027-02-15' },
+    });
+  });
+});
+
 describe('installmentUpdateFor', () => {
   it('recalcula la cuota con el total de la compra', () => {
     expect(
@@ -109,6 +147,114 @@ describe('installmentUpdateFor', () => {
         );
       }
     }
+  });
+});
+
+describe('installmentUpdateFor con intereses', () => {
+  it('la cuota es la nivelada con intereses y se guarda la tasa', () => {
+    const r = installmentUpdateFor(1200, {
+      installments_count: 12,
+      first_billing_date: '2027-01-15',
+      interest_rate_annual: 24,
+    });
+    expect(r).toEqual({
+      ok: true,
+      update: {
+        installments_count: 12,
+        installment_amount: 113.47,
+        first_billing_date: '2027-01-15',
+        interest_rate_annual: 24,
+      },
+    });
+  });
+
+  it('cuota × cuotas siempre cubre el capital (lo que exige la base)', () => {
+    for (const capital of [100, 237.41, 999.99, 5000]) {
+      for (const rate of [0.01, 3, 24, 99.5]) {
+        for (const count of [2, 3, 7, 12, 48]) {
+          const r = installmentUpdateFor(capital, {
+            installments_count: count,
+            first_billing_date: '2027-01-15',
+            interest_rate_annual: rate,
+          });
+          expect(r.ok).toBe(true);
+          if (r.ok) {
+            expect(Math.round(r.update.installment_amount * count * 100)).toBeGreaterThanOrEqual(
+              Math.round(capital * 100),
+            );
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('previewInstallmentEdit con intereses', () => {
+  // $1,200 al 24 % en 12 cuotas de $113.47, primer corte el 15 de enero de 2027.
+  const plan = {
+    total_amount: 1200,
+    installments_count: 12,
+    installment_amount: 113.47,
+    interest_rate_annual: 24,
+    first_billing_date: '2027-01-15',
+    status: 'active',
+  };
+
+  it('sin cambios muestra lo mismo que el plan guardado', () => {
+    const p = previewInstallmentEdit(plan, { count: 12, firstDate: '2027-01-15' }, '2027-01-10')!;
+    expect(p.changed).toBe(false);
+    expect(p.installment_amount).toBe(113.47);
+    expect(p.interest).toMatchObject({
+      rate: 24,
+      total_interest: 161.67,
+      first_capital: 89.47,
+      first_interest: 24,
+    });
+    expect(p.interest!.total_payable).toBe(1361.67);
+    expect(p.interest!.effective_rate).toBeCloseTo(26.82, 2);
+  });
+
+  it('cambiar solo la tasa cuenta como cambio y recalcula la cuota', () => {
+    const p = previewInstallmentEdit(
+      plan,
+      { count: 12, firstDate: '2027-01-15', rate: 36 },
+      '2027-01-10',
+    )!;
+    expect(p.changed).toBe(true);
+    expect(p.installment_amount).toBeGreaterThan(113.47);
+    expect(p.interest!.rate).toBe(36);
+    expect(p.interest!.first_interest).toBe(36);
+  });
+
+  it('con otro número de cuotas recalcula cuota e intereses', () => {
+    const p = previewInstallmentEdit(plan, { count: 6, firstDate: '2027-01-15' }, '2027-01-10')!;
+    expect(p.installment_amount).toBeGreaterThan(113.47);
+    expect(p.interest!.total_interest).toBeLessThan(161.67);
+  });
+
+  it('una tasa de 0, vacía o fuera de rango no da vista previa (no deja pasar a «sin intereses»)', () => {
+    for (const rate of [0, Number.NaN, -3, 101]) {
+      expect(
+        previewInstallmentEdit(plan, { count: 12, firstDate: '2027-01-15', rate }, '2027-01-10'),
+      ).toBeNull();
+    }
+  });
+
+  it('un plan sin intereses no trae el bloque de intereses', () => {
+    const p = previewInstallmentEdit(
+      {
+        ...plan,
+        total_amount: 90,
+        installments_count: 3,
+        installment_amount: 30,
+        interest_rate_annual: 0,
+      },
+      { count: 3, firstDate: '2027-01-15', rate: 24 },
+      '2027-01-10',
+    )!;
+    expect(p.interest).toBeNull();
+    expect(p.installment_amount).toBe(30);
+    expect(p.changed).toBe(false);
   });
 });
 
