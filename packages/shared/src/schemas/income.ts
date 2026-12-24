@@ -44,6 +44,19 @@ export const incomeRecurrenceSchema = z.object({
 });
 
 /**
+ * Lo que se le manda a Neto para sugerir el tipo de un ingreso: la fuente y las notas, que escribe el usuario, y el
+ * monto. Con los mismos límites que el ingreso (`source_name` y `notes`), para no mandar de más al proveedor de IA.
+ */
+export const classifyIncomeInputSchema = z.object({
+  source_name: z.string().trim().min(1, 'Escribe la fuente del ingreso').max(200),
+  notes: z.string().trim().max(2000).optional(),
+  amount: z.number().finite().min(0),
+  currency: currencyCodeSchema,
+});
+
+export type ClassifyIncomeInput = z.infer<typeof classifyIncomeInputSchema>;
+
+/**
  * Schema de creación de ingreso — input del endpoint income-create.
  * Refleja el flujo definido en docs/modules/mod-00-ingresos.md §5.3.
  */

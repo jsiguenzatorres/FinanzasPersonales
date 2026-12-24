@@ -143,3 +143,18 @@ describe('CatalogSelect — catálogos de préstamos', () => {
     expect(salida).toContain('Agregar categoría de destino');
   });
 });
+
+describe('CatalogSelect con valor desde la pantalla', () => {
+  it('el valor que da la pantalla manda sobre el de por defecto', () => {
+    const salida = html({
+      kind: 'bank',
+      name: 'bank_id',
+      label: 'Banco',
+      options,
+      defaultValue: A,
+      value: B,
+    });
+    expect(salida).toMatch(new RegExp(`<option value="${B}" selected`));
+    expect(salida).not.toMatch(new RegExp(`<option value="${A}" selected`));
+  });
+});

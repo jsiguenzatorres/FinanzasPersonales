@@ -499,6 +499,12 @@ Responde SOLO con JSON válido:
 - `max_output_tokens: 100`
 - `response_mime_type: 'application/json'`
 
+> **Estado de la implementación:** el formulario de ingresos (crear y editar) tiene el botón «✨ Sugerir tipo con IA», que
+> llama a la acción de servidor `classifyIncomeType` (no a una Edge Function). Usa el prompt con los tipos DEL USUARIO
+> (`user_types`: los predefinidos y los suyos, sin los ocultos) y el modelo responde con el nombre exacto de uno de ellos
+> (`type_name`); si no está en la lista no se sugiere nada. Se dispara solo al pulsar el botón, no al escribir.
+> Pendientes de esta sección: el límite diario por plan (§7.4) y guardar las correcciones del usuario (§7.3).
+
 ### 7.3 Manejo de respuesta
 - Si `confidence >= 0.85`: pre-seleccionar tipo.
 - Si `confidence < 0.85`: pre-seleccionar pero mostrar "Neto sugiere {type} ({confidence}%)" con opción de ver razonamiento.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import {
   Button,
   Card,
@@ -17,6 +17,7 @@ import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
 import { calculateSvPayrollDeductions } from '@flowfinance/shared/utils';
 import { createIncomeAction, editIncomeAction } from '@/lib/income/actions';
+import { classifyIncomeType, type IncomeTypeSuggestion } from '@/lib/income/classify';
 
 interface Currency {
   code: string;
@@ -66,11 +67,19 @@ export function IncomeForm({
 }) {
   const isEditing = !!initialValues;
 
+  // El tipo elegido lo lleva este formulario (no solo el selector) para que Neto pueda sugerir uno.
+  const [typeId, setTypeId] = useState(initialValues?.income_type_id ?? incomeTypes[0]?.id ?? '');
   // Solo «Ingreso laboral» (nómina) ofrece el cálculo de ISSS, AFP e ISR; los demás tipos no.
   const [behavior, setBehavior] = useState<string | null>(() => {
     const selected = incomeTypes.find((t) => t.id === (initialValues?.income_type_id ?? incomeTypes[0]?.id));
     return selected?.behavior ?? null;
   });
+  const [currency, setCurrency] = useState(initialValues?.currency ?? 'USD');
+  const [sourceName, setSourceName] = useState(initialValues?.source_name ?? '');
+  const [notes, setNotes] = useState(initialValues?.notes ?? '');
+  const [suggestion, setSuggestion] = useState<IncomeTypeSuggestion | null>(null);
+  const [suggestionError, setSuggestionError] = useState('');
+  const [isClassifying, startClassifying] = useTransition();
   const [grossAmount, setGrossAmount] = useState(initialValues?.gross_amount ?? '');
   const [netAmount, setNetAmount] = useState(initialValues?.net_amount ?? '');
   const [deductionsTotal, setDeductionsTotal] = useState(0);
@@ -102,6 +111,28 @@ export function IncomeForm({
         .filter(([, v]) => (v as number) > 0),
     ),
   );
+
+  /** Neto sugiere el tipo a partir de la fuente y las notas; deja elegido el que propone y el usuario puede cambiarlo. */
+  function handleSuggestType() {
+    if (!sourceName.trim() || isClassifying) return;
+    setSuggestionError('');
+    startClassifying(async () => {
+      const result = await classifyIncomeType({
+        source_name: sourceName,
+        notes: notes || undefined,
+        amount: Number(netAmount) || Number(grossAmount) || 0,
+        currency,
+      });
+      if (!result.ok) {
+        setSuggestion(null);
+        setSuggestionError(result.error);
+        return;
+      }
+      setSuggestion(result.suggestion);
+      setTypeId(result.suggestion.income_type_id);
+      setBehavior(result.suggestion.behavior);
+    });
+  }
 
   function handleCalculateSv() {
     const gross = Number(grossAmount);
@@ -135,9 +166,13 @@ export function IncomeForm({
             name="income_type_id"
             label="Tipo de ingreso"
             options={incomeTypes}
-            defaultValue={initialValues?.income_type_id}
+            value={typeId}
             required
-            onChange={(option) => setBehavior(option?.behavior ?? null)}
+            onChange={(option) => {
+              setTypeId(option?.id ?? '');
+              setBehavior(option?.behavior ?? null);
+              setSuggestion(null); // el usuario eligió: la sugerencia ya no corresponde
+            }}
           />
 
           <div className="space-y-1.5">
@@ -147,8 +182,33 @@ export function IncomeForm({
               name="source_name"
               required
               placeholder="Empresa X / Cliente Y"
-              defaultValue={initialValues?.source_name}
+              value={sourceName}
+              onChange={(e) => setSourceName(e.target.value)}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSuggestType}
+              disabled={isClassifying || !sourceName.trim()}
+            >
+              {isClassifying ? 'Consultando a Neto...' : '✨ Sugerir tipo con IA'}
+            </Button>
+            {suggestion && (
+              <p className="text-xs text-muted-foreground">
+                Neto sugiere: <span className="text-ff-green">{suggestion.label}</span> (
+                {Math.round(suggestion.confidence * 100)}% de confianza)
+                {suggestion.reasoning ? ` — ${suggestion.reasoning}` : ''}. Cámbialo si no te cuadra.
+              </p>
+            )}
+            {suggestionError && (
+              <p role="alert" className="text-xs text-ff-red">
+                {suggestionError}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -201,7 +261,8 @@ export function IncomeForm({
                 id="currency"
                 name="currency"
                 required
-                defaultValue={initialValues?.currency ?? 'USD'}
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
                 className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {currencies.map((c) => (
@@ -306,7 +367,8 @@ export function IncomeForm({
               id="notes"
               name="notes"
               placeholder="Notas adicionales"
-              defaultValue={initialValues?.notes}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
             />
           </div>
 
