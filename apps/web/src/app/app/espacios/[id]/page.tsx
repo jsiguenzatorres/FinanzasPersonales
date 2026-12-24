@@ -1,17 +1,11 @@
 import { notFound } from 'next/navigation';
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@flowfinance/ui';
 import { Users, Mail, Crown } from 'lucide-react';
+import { SPACE_KIND_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchCatalogLabelsByIds, typeLabel } from '@/lib/catalogs/labels';
 import { inviteMemberAction, removeMemberAction, leaveSpaceAction } from '@/lib/collab/actions';
 import { SubmitButton } from '@/components/submit-button';
-
-const KIND_LABELS: Record<string, string> = {
-  couple: 'Pareja',
-  family: 'Familia',
-  roommates: 'Compañeros de cuarto',
-  business: 'Negocio',
-  other: 'Otro',
-};
 
 const ROLE_LABELS: Record<string, string> = {
   owner: 'Dueño',
@@ -29,7 +23,7 @@ export default async function SpaceDetailPage({ params }: { params: Promise<{ id
   } = await supabase.auth.getUser();
 
   const [{ data: space }, { data: members }] = await Promise.all([
-    supabase.from('collab_spaces').select('id, name, kind').eq('id', id).maybeSingle(),
+    supabase.from('collab_spaces').select('id, name, kind, kind_id').eq('id', id).maybeSingle(),
     supabase
       .from('collab_members')
       .select('id, user_id, invited_email, role, status')
@@ -38,6 +32,9 @@ export default async function SpaceDetailPage({ params }: { params: Promise<{ id
   ]);
 
   if (!space) notFound();
+
+  // El tipo es del catálogo del dueño del espacio; los miembros lo leen por id.
+  const kindLabels = await fetchCatalogLabelsByIds(supabase, [space.kind_id]);
 
   const activeUserIds = (members ?? []).filter((m) => m.user_id).map((m) => m.user_id as string);
   const { data: memberProfiles } =
@@ -57,7 +54,7 @@ export default async function SpaceDetailPage({ params }: { params: Promise<{ id
         </div>
         <div>
           <h1 className="font-display text-2xl">{space.name}</h1>
-          <p className="text-sm text-muted-foreground">{KIND_LABELS[space.kind] ?? space.kind}</p>
+          <p className="text-sm text-muted-foreground">{typeLabel(kindLabels, space.kind_id, space.kind, SPACE_KIND_BEHAVIOR_LABELS)}</p>
         </div>
       </div>
 

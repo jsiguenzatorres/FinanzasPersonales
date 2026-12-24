@@ -17,13 +17,14 @@ describe('CATALOG_UI', () => {
     }
   });
 
-  it('se apoyan en un valor interno los tipos de ingreso, de meta, de activo y de deuda, las categorías de viaje y las modalidades de entrega', () => {
+  it('se apoyan en un valor interno los tipos de ingreso, de meta, de activo y de deuda, las categorías de viaje, los tipos de espacio y las modalidades de entrega', () => {
     expect(kinds.filter((k) => CATALOG_UI[k as keyof typeof CATALOG_UI].behavior).sort()).toEqual([
       'asset_type',
       'goal_type',
       'income_type',
       'liability_type',
       'loan_delivery_mode',
+      'space_kind',
       'trip_expense_category',
     ]);
   });
@@ -39,6 +40,7 @@ describe('CATALOG_UI', () => {
       'asset_type',
       'liability_type',
       'trip_expense_category',
+      'space_kind',
     ])
       expect(isManagedKind(kind)).toBe(true);
     expect(isManagedKind('otro')).toBe(false);

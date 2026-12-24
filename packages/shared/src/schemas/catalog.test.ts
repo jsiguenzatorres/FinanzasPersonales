@@ -6,6 +6,7 @@ import {
   GOAL_BEHAVIOR_LABELS,
   INCOME_BEHAVIOR_LABELS,
   LIABILITY_BEHAVIOR_LABELS,
+  SPACE_KIND_BEHAVIOR_LABELS,
   TRIP_EXPENSE_BEHAVIOR_LABELS,
   catalogItemCreateSchema,
   catalogItemRenameSchema,
@@ -15,6 +16,7 @@ import { incomeTypeSchema } from './income';
 import { goalTypeSchema } from './goal';
 import { assetTypeSchema, liabilityTypeSchema } from './net-worth';
 import { tripExpenseCategorySchema, tripExpenseCreateSchema } from './trip';
+import { collabKinds, createSpaceSchema } from './collab';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -221,6 +223,45 @@ describe('categorías de gasto de viaje', () => {
       false,
     );
     expect(tripExpenseCreateSchema.safeParse({ ...base, category: 'inventada' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('tipos de espacio compartido', () => {
+  it('necesita decir en qué tipo interno se apoya, y solo acepta los de la base', () => {
+    const kind = 'space_kind';
+    expect(catalogItemCreateSchema.safeParse({ kind, label: 'Grupo de viaje' }).success).toBe(
+      false,
+    );
+    expect(
+      catalogItemCreateSchema.safeParse({ kind, label: 'Grupo de viaje', behavior: 'enemigos' })
+        .success,
+    ).toBe(false);
+    const ok = catalogItemCreateSchema.safeParse({
+      kind,
+      label: ' Grupo de viaje ',
+      behavior: 'other',
+    });
+    expect(ok.success && ok.data).toEqual({ kind, label: 'Grupo de viaje', behavior: 'other' });
+  });
+
+  it('los nombres de los tipos internos cubren los del enum y solo ellos', () => {
+    expect(Object.keys(SPACE_KIND_BEHAVIOR_LABELS).sort()).toEqual([...collabKinds].sort());
+  });
+
+  it('el espacio acepta el tipo del catálogo (opcional) junto al valor interno', () => {
+    expect(createSpaceSchema.safeParse({ name: 'Familia Pérez', kind: 'family' }).success).toBe(
+      true,
+    );
+    expect(
+      createSpaceSchema.safeParse({ name: 'Familia Pérez', kind: 'family', kind_id: ID }).success,
+    ).toBe(true);
+    expect(
+      createSpaceSchema.safeParse({ name: 'Familia Pérez', kind: 'family', kind_id: 'no-es-uuid' })
+        .success,
+    ).toBe(false);
+    expect(createSpaceSchema.safeParse({ name: 'Familia Pérez', kind: 'enemigos' }).success).toBe(
       false,
     );
   });

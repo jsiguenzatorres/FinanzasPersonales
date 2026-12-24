@@ -1005,6 +1005,7 @@ export type Database = {
           description: string | null
           id: string
           kind: Database["public"]["Enums"]["collab_kind"]
+          kind_id: string | null
           name: string
           owner_id: string
           updated_at: string
@@ -1017,6 +1018,7 @@ export type Database = {
           description?: string | null
           id?: string
           kind: Database["public"]["Enums"]["collab_kind"]
+          kind_id?: string | null
           name: string
           owner_id: string
           updated_at?: string
@@ -1028,6 +1030,7 @@ export type Database = {
           description?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["collab_kind"]
+          kind_id?: string | null
           name?: string
           owner_id?: string
           updated_at?: string
@@ -1039,6 +1042,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "collab_spaces_kind_id_fkey"
+            columns: ["kind_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "collab_spaces_owner_id_fkey"
