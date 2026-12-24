@@ -8,6 +8,7 @@ import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
+import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
 export async function classifyExpenseCategory(input: {
   merchant_name?: string;
@@ -23,12 +24,13 @@ export async function classifyExpenseCategory(input: {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [{ data: categoryRows }, hiddenCategoryIds] = await Promise.all([
+  const [{ data: categoryRows }, hiddenCategoryIds, ownNames] = await Promise.all([
     supabase.from('categories').select('id, name, parent_id').is('archived_at', null).not('parent_id', 'is', null),
     fetchHiddenCategoryIds(supabase),
+    fetchCategoryNameOverrides(supabase),
   ]);
-  // La IA solo puede elegir entre las categorías que el usuario no ocultó.
-  const categories = withoutHidden(categoryRows ?? [], hiddenCategoryIds);
+  // La IA solo puede elegir entre las categorías que el usuario no ocultó, con los nombres que él les puso.
+  const categories = applyCategoryNames(withoutHidden(categoryRows ?? [], hiddenCategoryIds), ownNames);
 
   if (categories.length === 0) return null;
 

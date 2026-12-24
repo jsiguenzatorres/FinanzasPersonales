@@ -446,7 +446,14 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     existente ofrece **combinar** (pasa lo asociado al otro y archiva este).
   - **Elementos del sistema** (las categorías predefinidas, que son filas compartidas): no se modifican; el usuario las
     **renombra solo para él** con una tabla de ajustes por usuario (`user_category_overrides`: usuario, categoría, nombre) y la
-    app muestra ese nombre. **Requiere migración**. Hoy solo se pueden ocultar y renombrar las propias.
+    app muestra ese nombre. La tabla ya existe (migración `…100700`, aplicada con el paquete del 2026-12-23).
+    ✅ **Hecho (2026-12-24, rama `feat/renombrar-categorias-del-sistema`, sin migración nueva):** en Configuración → Categorías de
+    gasto, cada categoría o grupo predefinido tiene «Renombrar» (solo cambia para ese usuario) y, si ya lo renombró, «Volver a …». Escribir
+    el nombre original equivale a restaurarlo. El nombre no puede repetir el de otra categoría hermana **tal como el usuario la ve**
+    (también al crear o renombrar las propias). El nombre propio se muestra en gastos (lista, detalle, nuevo, editar), presupuesto
+    (detalle, nuevo, editar), suscripciones (nueva, editar), el selector de grupos de «Agregar categoría», la sugerencia de Neto y la
+    búsqueda del asistente FINN. Se lee con `lib/categories/names.ts` (`applyCategoryNames`, `fetchCategoryNameOverrides`): cualquier
+    pantalla nueva que muestre el nombre de una categoría debe pasar por ahí.
   - **Alta desde el formulario:** ✅ hecho (2026-12-23, **sin migración**) para las categorías de gasto. «Agregar categoría» en el
     selector de gastos y suscripciones (nuevo y editar) elige el grupo o crea uno nuevo, y en el presupuesto crea un grupo nuevo; todo
     sin salir de la pantalla ni perder lo escrito, y deja la categoría ya seleccionada. Un grupo nuevo se crea con una subcategoría del
@@ -460,7 +467,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     que lo que se agregó, renombró u ocultó ya aparece. Componente `components/manage-link.tsx`; lo agregado desde el propio
     formulario se suma sin repetirse (`lib/merge-by-id.ts`). El selector de contactos también ofrece «Administrar contactos».
   - **Suscripciones** (la captura del pedido): «Categoría» usa las categorías de gasto, así que ya se puede ocultar o agregar
-    desde Configuración, pero no desde el formulario ni renombrar las predefinidas (p. ej. «Videojuegos / Hobbies»).
+    desde Configuración (y desde el formulario), y renombrar las predefinidas solo para el usuario (p. ej. «Videojuegos / Hobbies»).
     «Frecuencia» **no** pasa a catálogo: cada valor decide cómo se calcula el próximo cobro y el gasto mensual equivalente
     (ver «No deben ser configurables»).
 

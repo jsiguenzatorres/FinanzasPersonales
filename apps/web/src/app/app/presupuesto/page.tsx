@@ -4,6 +4,7 @@ import { PieChart, Target } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteBudgetAction } from '@/lib/budgets/actions';
 import { SpendingByCategoryChart } from '@/components/spending-by-category-chart';
+import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
 const STATUS_COLOR: Record<string, string> = {
   on_track: 'bg-ff-green',
@@ -61,16 +62,17 @@ export default async function BudgetPage() {
     );
   }
 
-  const [{ data: budgetCategories }, { data: allCategories }] = await Promise.all([
+  const [{ data: budgetCategories }, { data: allCategories }, names] = await Promise.all([
     supabase
       .from('budget_categories')
       .select('*')
       .eq('budget_id', budget.id)
       .order('allocated_amount', { ascending: false }),
     supabase.from('categories').select('id, name, icon, color'),
+    fetchCategoryNameOverrides(supabase),
   ]);
 
-  const categoryMap = new Map((allCategories ?? []).map((c) => [c.id, c]));
+  const categoryMap = new Map(applyCategoryNames(allCategories ?? [], names).map((c) => [c.id, c]));
   const categories = budgetCategories ?? [];
 
   const totalSpent = categories.reduce((sum, c) => sum + c.spent_amount, 0);

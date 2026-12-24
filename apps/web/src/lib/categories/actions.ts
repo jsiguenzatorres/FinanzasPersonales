@@ -4,18 +4,22 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import {
   categoryCreateSchema,
+  categoryNameOverrideSchema,
+  categoryNameRestoreSchema,
   categoryQuickCreateSchema,
   categoryUpdateSchema,
   categoryVisibilitySchema,
   type CategoryCreateInput,
 } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { hasDuplicateName, planVisibilityChange, type CategoryNode } from './rules';
+import { hasDuplicateName, planVisibilityChange, sameName, type CategoryNode } from './rules';
+import { withCategoryNames } from './names';
 import type { QuickCategoryResult } from './quick-types';
 
 /**
- * Configuración → Categorías de gasto. Las categorías del sistema (user_id null) no se editan: el usuario las oculta
- * con una fila en `user_hidden_categories`. Las propias (is_system false) se crean, renombran y archivan.
+ * Configuración → Categorías de gasto. Las categorías del sistema (user_id null) son de todos y no se editan: el usuario
+ * las oculta con una fila en `user_hidden_categories` o las renombra solo para él con una fila en
+ * `user_category_overrides`. Las propias (is_system false) se crean, renombran y archivan.
  * La seguridad la da RLS (`categories_modify_own`, `uhc_owner`); aquí además se filtra por user_id por prudencia.
  */
 const PAGE = '/app/configuracion/categorias';
@@ -41,10 +45,11 @@ async function currentUser() {
 
 type Supabase = Awaited<ReturnType<typeof currentUser>>['supabase'];
 
+/** Las hermanas con el nombre que el usuario ve (si renombró una del sistema, cuenta el suyo, no el original). */
 async function siblingsOf(supabase: Supabase, parentId: string | null) {
   const base = supabase.from('categories').select('id, name');
   const { data } = await (parentId ? base.eq('parent_id', parentId) : base.is('parent_id', null));
-  return data ?? [];
+  return withCategoryNames(supabase, data ?? []);
 }
 
 type InsertResult =
@@ -189,6 +194,80 @@ export async function updateCategoryAction(formData: FormData) {
   if (error) fail('No se pudo guardar el cambio.');
 
   done('Categoría actualizada.');
+}
+
+/**
+ * Renombrar para mí una categoría del sistema. Guarda una fila en `user_category_overrides` (la categoría compartida
+ * no cambia para nadie más). Si el nombre nuevo es el original, equivale a restaurarlo.
+ */
+export async function renameCategoryForMeAction(formData: FormData) {
+  const parsed = categoryNameOverrideSchema.safeParse({
+    category_id: formData.get('category_id'),
+    name: formData.get('name'),
+  });
+  if (!parsed.success) fail(parsed.error.issues[0]?.message ?? 'Datos inválidos.');
+
+  const { supabase, user } = await currentUser();
+  const { category_id, name } = parsed.data;
+
+  const { data: target } = await supabase
+    .from('categories')
+    .select(`${NODE_COLUMNS}, name`)
+    .eq('id', category_id)
+    .maybeSingle();
+  if (!target) fail('No encontré esa categoría.');
+  if (!target.is_system) fail('Esa categoría es tuya: renómbrala con «Editar».');
+
+  if (hasDuplicateName(await siblingsOf(supabase, target.parent_id), name, category_id)) {
+    fail('Ya existe una categoría con ese nombre en ese grupo.');
+  }
+
+  if (sameName(target.name, name)) {
+    // Escribir el nombre original deja la categoría como venía: no hace falta guardar nada.
+    const { error } = await supabase
+      .from('user_category_overrides')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('category_id', category_id);
+    if (error) fail('No se pudo guardar el cambio.');
+    done('Nombre original restaurado.');
+  }
+
+  const { error } = await supabase
+    .from('user_category_overrides')
+    .upsert({ user_id: user.id, category_id, name }, { onConflict: 'user_id,category_id' });
+  if (error) fail('No se pudo guardar el cambio.');
+
+  done('Listo. Solo tú ves el nombre nuevo; tus gastos anteriores conservan su categoría.');
+}
+
+/** Volver al nombre original de una categoría del sistema que el usuario había renombrado. */
+export async function restoreCategoryNameAction(formData: FormData) {
+  const parsed = categoryNameRestoreSchema.safeParse({ category_id: formData.get('category_id') });
+  if (!parsed.success) fail(parsed.error.issues[0]?.message ?? 'Datos inválidos.');
+
+  const { supabase, user } = await currentUser();
+  const { category_id } = parsed.data;
+
+  // Si otra categoría hermana ya usa el nombre original, volver a él dejaría dos iguales.
+  const { data: target } = await supabase
+    .from('categories')
+    .select(`${NODE_COLUMNS}, name`)
+    .eq('id', category_id)
+    .maybeSingle();
+  if (!target) fail('No encontré esa categoría.');
+  if (hasDuplicateName(await siblingsOf(supabase, target.parent_id), target.name, category_id)) {
+    fail(`Ya tienes otra categoría llamada «${target.name}» en ese grupo. Cámbiale el nombre primero.`);
+  }
+
+  const { error } = await supabase
+    .from('user_category_overrides')
+    .delete()
+    .eq('user_id', user.id)
+    .eq('category_id', category_id);
+  if (error) fail('No se pudo restaurar el nombre.');
+
+  done('Nombre original restaurado.');
 }
 
 export async function setCategoryVisibilityAction(formData: FormData) {

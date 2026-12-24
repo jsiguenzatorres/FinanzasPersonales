@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
+import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
 export default async function EditBudgetPage({
   params,
@@ -13,7 +14,7 @@ export default async function EditBudgetPage({
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: budget }, { data: budgetCategories }, { data: allCategories }, spaces, hiddenCategoryIds] =
+  const [{ data: budget }, { data: budgetCategories }, { data: storedCategories }, spaces, hiddenCategoryIds, names] =
     await Promise.all([
       supabase.from('budgets').select('*').eq('id', id).single(),
       supabase.from('budget_categories').select('category_id, allocated_amount').eq('budget_id', id),
@@ -21,9 +22,13 @@ export default async function EditBudgetPage({
       supabase.from('categories').select('id, name, icon, parent_id, archived_at'),
       getMySpaces(),
       fetchHiddenCategoryIds(supabase),
+      fetchCategoryNameOverrides(supabase),
     ]);
 
   if (!budget) notFound();
+
+  // Con el nombre que el usuario ve (si renombró alguna del sistema).
+  const allCategories = applyCategoryNames(storedCategories ?? [], names);
 
   // Un grupo oculto o archivado que ya tiene monto en este presupuesto se sigue ofreciendo: si desapareciera del
   // formulario, al guardar se perdería su asignación.

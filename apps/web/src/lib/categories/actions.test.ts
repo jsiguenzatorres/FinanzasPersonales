@@ -68,8 +68,14 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
 
-const { createCategoryAction, createCategoryQuickAction, updateCategoryAction, setCategoryVisibilityAction } =
-  await import('./actions');
+const {
+  createCategoryAction,
+  createCategoryQuickAction,
+  updateCategoryAction,
+  setCategoryVisibilityAction,
+  renameCategoryForMeAction,
+  restoreCategoryNameAction,
+} = await import('./actions');
 
 const USER_ID = '22222222-2222-2222-2222-222222222222';
 const GROUP_ID = '33333333-3333-3333-3333-333333333333';
@@ -441,6 +447,146 @@ describe('createCategoryQuickAction (alta desde los formularios)', () => {
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: null } });
     const result = await createCategoryQuickAction({ name: 'Algo', money_class: 'need' });
     expect(result).toMatchObject({ ok: false });
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('renameCategoryForMeAction', () => {
+  const ORIGINAL = 'Videojuegos / Hobbies';
+
+  /** La categoría del sistema elegida, sus hermanas y los nombres propios que el usuario ya tiene. */
+  function escenario(opts: { siblings?: { id: string; name: string }[]; overrides?: { category_id: string; name: string }[] } = {}) {
+    resolver = (call, single) => {
+      if (call.table === 'user_category_overrides' && call.op === 'select') return { data: opts.overrides ?? [], error: null };
+      if (single) return { data: { ...sistema(SUB_ID, GROUP_ID), name: ORIGINAL }, error: null };
+      if (call.op === 'select') {
+        return { data: opts.siblings ?? [{ id: SUB_ID, name: ORIGINAL }, { id: 'otra', name: 'Cine' }], error: null };
+      }
+      return { data: null, error: null };
+    };
+  }
+
+  it('guarda el nombre propio del usuario sin tocar la categoría compartida', async () => {
+    escenario();
+    const url = await captureRedirect(() =>
+      renameCategoryForMeAction(formData({ category_id: SUB_ID, name: '  Juegos y pasatiempos ' })),
+    );
+    expect(url).toContain('message=Listo. Solo tú ves el nombre nuevo');
+    const [write] = writes();
+    expect(write?.table).toBe('user_category_overrides');
+    expect(write?.op).toBe('upsert');
+    expect(write?.payload).toEqual({ user_id: USER_ID, category_id: SUB_ID, name: 'Juegos y pasatiempos' });
+    expect(write?.options).toEqual({ onConflict: 'user_id,category_id' });
+    expect(writes().some((c) => c.table === 'categories')).toBe(false);
+  });
+
+  it('una categoría propia no se renombra por aquí', async () => {
+    resolver = (_call, single) => (single ? { data: { ...propia(OWN_ID, GROUP_ID), name: 'Gas' }, error: null } : { data: [], error: null });
+    const url = await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: OWN_ID, name: 'Otro' })));
+    expect(url).toContain('?error=Esa categoría es tuya');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('rechaza un nombre que ya usa otra categoría del grupo, sin tildes ni mayúsculas', async () => {
+    escenario();
+    const url = await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: SUB_ID, name: 'cine' })));
+    expect(url).toContain('?error=Ya existe una categoría con ese nombre en ese grupo.');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('compara contra el nombre que el usuario ve, no contra el original de las hermanas', async () => {
+    // «Cine» ya fue renombrada por el usuario como «Películas»: «Cine» queda libre y «Películas» no.
+    escenario({ overrides: [{ category_id: 'otra', name: 'Películas' }] });
+    expect(
+      await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: SUB_ID, name: 'peliculas' }))),
+    ).toContain('?error=Ya existe una categoría con ese nombre');
+    expect(writes()).toHaveLength(0);
+
+    escenario({ overrides: [{ category_id: 'otra', name: 'Películas' }] });
+    expect(
+      await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: SUB_ID, name: 'Cine' }))),
+    ).toContain('message=Listo.');
+    expect(writes()[0]?.op).toBe('upsert');
+  });
+
+  it('escribir el nombre original restaura la categoría en vez de guardar un duplicado', async () => {
+    escenario({ overrides: [{ category_id: SUB_ID, name: 'Juegos y pasatiempos' }] });
+    const url = await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: SUB_ID, name: 'videojuegos / hobbies' })));
+    expect(url).toContain('message=Nombre original restaurado.');
+    const [write] = writes();
+    expect(write?.op).toBe('delete');
+    expect(write?.table).toBe('user_category_overrides');
+    expect(write?.filters).toContainEqual(['eq', 'user_id', USER_ID]);
+    expect(write?.filters).toContainEqual(['eq', 'category_id', SUB_ID]);
+  });
+
+  it('valida el nombre antes de tocar la base', async () => {
+    expect(await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: SUB_ID, name: '   ' })))).toContain(
+      '?error=Ingresa un nombre',
+    );
+    expect(
+      await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: 'no-es-uuid', name: 'Algo' }))),
+    ).toContain('?error=');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('una categoría que no existe o no se ve se rechaza', async () => {
+    resolver = () => ({ data: null, error: null });
+    const url = await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: SUB_ID, name: 'Algo' })));
+    expect(url).toContain('?error=No encontré esa categoría.');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('si la base falla muestra un mensaje genérico, no el error técnico', async () => {
+    escenario();
+    const base = resolver;
+    resolver = (call, single) =>
+      call.op === 'upsert' ? { data: null, error: { message: 'violates check constraint chk_override_name' } } : base(call, single);
+    const url = await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: SUB_ID, name: 'Algo' })));
+    expect(url).toContain('?error=No se pudo guardar el cambio.');
+    expect(url).not.toContain('chk_override_name');
+  });
+
+  it('sin sesión manda al login', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    expect(await captureRedirect(() => renameCategoryForMeAction(formData({ category_id: SUB_ID, name: 'Algo' })))).toBe('/login');
+  });
+});
+
+describe('restoreCategoryNameAction', () => {
+  it('borra el nombre propio del usuario y la categoría vuelve a su nombre original', async () => {
+    resolver = (call, single) => {
+      if (single) return { data: { ...sistema(SUB_ID, GROUP_ID), name: 'Videojuegos / Hobbies' }, error: null };
+      if (call.table === 'user_category_overrides' && call.op === 'select') return { data: [{ category_id: SUB_ID, name: 'Juegos' }], error: null };
+      if (call.op === 'select') return { data: [{ id: SUB_ID, name: 'Videojuegos / Hobbies' }, { id: 'otra', name: 'Cine' }], error: null };
+      return { data: null, error: null };
+    };
+    const url = await captureRedirect(() => restoreCategoryNameAction(formData({ category_id: SUB_ID })));
+    expect(url).toContain('message=Nombre original restaurado.');
+    const [write] = writes();
+    expect(write?.op).toBe('delete');
+    expect(write?.table).toBe('user_category_overrides');
+    expect(write?.filters).toContainEqual(['eq', 'user_id', USER_ID]);
+    expect(write?.filters).toContainEqual(['eq', 'category_id', SUB_ID]);
+  });
+
+  it('no restaura si otra categoría del grupo ya usa ese nombre original', async () => {
+    resolver = (call, single) => {
+      if (single) return { data: { ...sistema(SUB_ID, GROUP_ID), name: 'Cine' }, error: null };
+      if (call.table === 'user_category_overrides' && call.op === 'select') return { data: [{ category_id: SUB_ID, name: 'Películas' }], error: null };
+      if (call.op === 'select') return { data: [{ id: SUB_ID, name: 'Cine' }, { id: OWN_SUB_ID, name: 'Cine' }], error: null };
+      return { data: null, error: null };
+    };
+    const url = await captureRedirect(() => restoreCategoryNameAction(formData({ category_id: SUB_ID })));
+    expect(url).toContain('?error=Ya tienes otra categoría llamada');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('una categoría que no existe se rechaza y un id inválido no toca la base', async () => {
+    resolver = () => ({ data: null, error: null });
+    expect(await captureRedirect(() => restoreCategoryNameAction(formData({ category_id: SUB_ID })))).toContain('?error=No encontré esa categoría.');
+    calls.length = 0;
+    expect(await captureRedirect(() => restoreCategoryNameAction(formData({ category_id: 'x' })))).toContain('?error=');
     expect(calls).toHaveLength(0);
   });
 });

@@ -44,6 +44,20 @@ export const categoryUpdateSchema = z.object({
 
 export type CategoryUpdateInput = z.infer<typeof categoryUpdateSchema>;
 
+/**
+ * Renombrar para el usuario una categoría del sistema (compartida por todos): solo cambia lo que ÉL ve
+ * (`user_category_overrides`). Las propias se renombran con `categoryUpdateSchema`.
+ */
+export const categoryNameOverrideSchema = z.object({
+  category_id: uuidSchema,
+  name: categoryNameSchema,
+});
+
+export type CategoryNameOverrideInput = z.infer<typeof categoryNameOverrideSchema>;
+
+/** Volver al nombre original de una categoría del sistema que el usuario había renombrado. */
+export const categoryNameRestoreSchema = z.object({ category_id: uuidSchema });
+
 export const categoryVisibilitySchema = z.object({
   category_id: uuidSchema,
   visible: z.boolean(),
