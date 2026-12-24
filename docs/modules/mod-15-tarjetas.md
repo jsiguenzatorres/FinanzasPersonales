@@ -338,11 +338,12 @@ FlowScore (transversal) usa esto como uno de los componentes.
 - UI muestra "Última actualización: hace X días" con recordatorio para actualizar.
 - Fase 2: reglas por categoría (ej. "cashback 3% en supermercados") calculan automáticamente.
 
-### 5.7 Compras a cuotas con intereses — DISEÑO (2026-12-24, sin implementar)
+### 5.7 Compras a cuotas con intereses — DISEÑO E IMPLEMENTACIÓN (2026-12-24, pasos 1 a 3 hechos)
 
 > **Estado (2026-12-24):** diseño + **paso 1 hecho** (la matemática pura, en `packages/shared/src/utils/installments.ts`, sin
-> migración y sin efecto en pantalla) + **paso 2 escrito y probado en local** (migración `20261224150000_cc_installment_interest`,
-> **sin aplicar a la base remota**: espera aprobación y respaldo). Pasos 3 a 5 pendientes. Los supuestos S1–S4 se confirman con una compra real (ver «Cómo
+> migración y sin efecto en pantalla) + **paso 2 hecho** (migración `20261224150000_cc_installment_interest`, **aplicada a la base
+> remota** el 2026-12-24 con aprobación y respaldo) + **paso 3 hecho** (alta, vista previa, registro al leer y pantallas; ver abajo).
+> Pasos 4 y 5 pendientes. Los supuestos S1–S4 se confirman con una compra real (ver «Cómo
 > validar los supuestos»). Cada paso que toque la base remota necesita aprobación y respaldo.
 
 **Qué es.** Una compra con tarjeta de crédito que el banco financia con una tasa mayor a 0: reserva el **capital** completo en el
@@ -416,7 +417,7 @@ cuota 2: capital $91.26 + interés $22.21; cuota 12: capital $111.27 + interés 
 
 **Pasos y modelo sugerido (regla: diseñar con el fuerte, ejecutar con el barato).**
 1. ✅ **Hecho (2026-12-24, PR 30). Matemática y reglas puras, sin migración** — *Sonnet*: `installmentSchedule`, `planProgress` ampliado, `planInterest`, `effectiveAnnualRate`. Pruebas: el ejemplo de arriba; **contraste con `computeAmortization`** (280 combinaciones de capital, tasa y cuotas dan los mismos centavos en cada cuota); con tasa 0 es idéntico a `splitInstallments`; el capital siempre suma exacto; y el invariante «exigible = cuotas ya facturadas» cuando el interés facturado está en el saldo. Dos precisiones: la tasa mensual se calcula con el mismo orden de operaciones que los préstamos (si no, 1200 al 12.5 % en 18 cuotas da $122.23 en vez de $122.24: un empate de redondeo); y con un capital tan chico que no alcanza para tantas cuotas, las últimas salen en 0 (el alta ya rechaza cuotas menores a $0.01).
-2. ✅ **Escrito y probado en local (2026-12-24), pendiente de aplicar a la base remota. Migración + función de registro + pruebas pgTAP** — *Opus/Fable* revisa el diseño de dinero e idempotencia; *Sonnet* escribe la migración y las pruebas. Aprobación y respaldo antes de aplicar a la base remota; mezclar el código solo después.
+2. ✅ **Hecho y aplicado a la base remota (2026-12-24, PR 31). Migración + función de registro + pruebas pgTAP** — *Opus/Fable* revisa el diseño de dinero e idempotencia; *Sonnet* escribe la migración y las pruebas. Aprobación y respaldo antes de aplicar a la base remota; mezclar el código solo después.
    - `chk_plan_amounts` se relaja **solo** con tasa > 0 (cuota × cuotas ≥ capital); con tasa 0 sigue como antes.
    - **Hallazgo:** `chk_tx_account_or_card` exigía cuenta a todo lo que no fuera `cc_charge`/`cc_cash_advance`, así que un `interest_paid` solo
      de la tarjeta se rechazaba. Ahora se acepta un `interest_paid` con `card_id` y sin `account_id` (con cuenta, el disparador de saldos
@@ -430,7 +431,29 @@ cuota 2: capital $91.26 + interés $22.21; cuota 12: capital $111.27 + interés 
      registrar **antes** de marcar un plan como completado. Un plan cancelado devuelve 0; uno sin tasa se rechaza.
    - Pruebas: `supabase/tests/database/cuotas_con_interes.test.sql` (49 comprobaciones: idempotencia, todo o nada, fin de mes y año bisiesto,
      efecto en la deuda de la tarjeta, aislamiento entre usuarios, sin sesión, guardas).
-3. **Alta, vista previa y lectura** — *Sonnet*: formulario con intereses, creación del plan, registro al leer, pantallas de Tarjetas y detalle.
+3. ✅ **Hecho (2026-12-24). Alta, vista previa y lectura** — *Sonnet*: formulario con intereses, creación del plan, registro al leer, pantallas de Tarjetas y detalle.
+   - **Formulario** (`installment-fields.tsx`, el mismo en gastos con tarjeta y préstamo familiar con tarjeta): «Pagar en cuotas» con
+     opción *Sin intereses / Con intereses*; con intereses pide la tasa anual (%) y el monto de la compra es el **capital**. La vista
+     previa (`lib/installments/preview.ts`) muestra al instante la cuota, la primera cuota partida en capital e interés, los intereses
+     totales, el total a pagar y la tasa efectiva anual, con el aviso de que son supuestos (S1–S3) y el banco puede variar unos centavos.
+   - **Alta** (`create.ts`): la tasa va de 0 a 100 %, mayor a 0 con la opción «con intereses»; la cuota guardada sale de `financedTerms`
+     (la de `installmentSchedule`, subida un centavo si el redondeo no cubriera el capital, porque la base exige cuota × cuotas ≥ capital).
+   - **Registro al leer** (`lib/installments/interest.ts`): `postDueInterest` se llama **antes de leer los saldos** de Tarjetas, pago de
+     tarjeta, calendario, panel y contexto de Neto. Lee qué cuotas ya están registradas, calcula con la tabla de cuotas las que faltan
+     (cuotas facturadas, es decir, cuyo corte ya llegó, hoy en UTC) y llama a `post_installment_interest`; si no falta ninguna, no escribe.
+     Nunca lanza: si falla, esa lectura muestra el saldo un corte atrás.
+   - **Completar un plan** (`settleFinishedPlans`): un plan con intereses solo pasa a `completed` después de registrar el interés de todas sus
+     cuotas; si no se pudo, sigue activo y se reintenta (nunca queda un plan terminado con intereses sin cargar).
+   - **Exigible a una fecha futura** (`dueNow(saldo, planes, fecha, registradoHasta)`): suma el interés de las cuotas que se facturan entre
+     hoy y esa fecha y que aún no están en el saldo; lo usan el calendario («Pago de la tarjeta») y las alertas de vencimiento.
+   - **Pantallas:** Tarjetas («Compras a cuotas»: tasa, capital por facturar e intereses facturados/por facturar), resumen del gasto y del
+     préstamo, y el texto de editar un gasto a cuotas. Un plan con intereses **no se edita** todavía (paso 4): se puede cancelar.
+   - **Pruebas:** shared 161, web 705; y una comprobación local de punta a punta (`interestflow`, 16 comprobaciones) donde el código de la
+     app arma los intereses y la base real los acepta: deuda = capital + intereses, exigible = lo facturado, repetir o leer a la vez no
+     duplica, y la cuota guardada cumple la restricción en 237 combinaciones de capital, tasa y cuotas.
+   - **Límites conocidos:** el supuesto S1–S4 sigue sin confirmarse con un estado de cuenta real; el interés se registra cuando alguien abre
+     la app tras el corte (no hay tarea programada), así que el patrimonio de otra pantalla puede mostrar el saldo un corte atrás hasta la
+     siguiente lectura; y el interés queda fechado en el corte, no el día en que se registra.
 4. **Editar, cancelar y reglas de borde** — *Sonnet*, con revisión de *Opus* de los casos que mueven dinero (cancelar con intereses registrados, anular la compra).
 5. **Mejoras** — *Sonnet/Haiku*: comisión de apertura y seguro (`fee` al comprar), interés del primer periodo, «cuota real del banco» que reemplaza la calculada, liquidación anticipada, y tomar el interés de los estados de cuenta (`cc_statements`) cuando existan.
 

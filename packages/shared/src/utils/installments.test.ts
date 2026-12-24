@@ -4,6 +4,7 @@ import {
   billingDate,
   dueNow,
   effectiveAnnualRate,
+  financedTerms,
   installmentSchedule,
   type InstallmentPlanLike,
   pendingToBill,
@@ -12,6 +13,7 @@ import {
   planStatusAt,
   proposedFirstBillingDate,
   splitInstallments,
+  upcomingInterest,
 } from './installments';
 import { installmentPlanInputSchema } from '../schemas/installment';
 
@@ -561,5 +563,100 @@ describe('planInterest', () => {
 
   it('sin intereses todo es 0', () => {
     expect(planInterest(plan(), '2027-02-20')).toEqual({ billed: 0, pending: 0, total: 0 });
+  });
+});
+
+describe('financedTerms', () => {
+  it('es la tabla de siempre cuando la cuota calculada ya cubre el capital', () => {
+    expect(financedTerms(1200, 24, 12)).toEqual(installmentSchedule(1200, 24, 12));
+    expect(financedTerms(1200, 24, 12).installment_amount).toBe(113.47);
+  });
+
+  it('con una tasa minúscula sube la cuota un centavo para que cuota × cuotas cubra el capital', () => {
+    // 100 en 3 cuotas al 0.01 %: la cuota calculada sale 33.33 y 33.33 × 3 = 99.99 no cubre el capital.
+    expect(installmentSchedule(100, 0.01, 3).installment_amount).toBe(33.33);
+    const terms = financedTerms(100, 0.01, 3);
+    expect(terms.installment_amount).toBe(33.34);
+    expect(terms.installment_amount * 3).toBeGreaterThanOrEqual(100);
+    // La tabla sigue cuadrando: el capital de todas las filas suma exacto el capital.
+    expect(Math.round(terms.rows.reduce((sum, row) => sum + row.capital, 0) * 100) / 100).toBe(100);
+  });
+
+  it('la cuota que se guarda cumple lo que la base exige en toda una cuadrícula de capitales, tasas y cuotas', () => {
+    for (const capital of [0.5, 9.99, 100, 333.33, 1200, 5000.01])
+      for (const rate of [0.01, 0.1, 1, 12, 24, 60, 100])
+        for (const count of [2, 3, 6, 12, 36, 60]) {
+          const terms = financedTerms(capital, rate, count);
+          expect(Math.round(terms.installment_amount * count * 100)).toBeGreaterThanOrEqual(
+            Math.round(capital * 100),
+          );
+        }
+  });
+});
+
+describe('upcomingInterest y dueNow con el interés que aún no se registra', () => {
+  const conInteres = (over: Partial<InstallmentPlanLike> = {}): InstallmentPlanLike =>
+    plan({
+      total_amount: 1200,
+      installments_count: 12,
+      installment_amount: 113.47,
+      interest_rate_annual: 24,
+      first_billing_date: '2027-01-15',
+      ...over,
+    });
+
+  it('suma el interés de las cuotas que se facturan después de lo ya registrado y hasta la fecha', () => {
+    const p = conInteres();
+    // Registrado hasta el 20 de enero (cuota 1). Hasta el 20 de marzo se facturan las cuotas 2 y 3: 22.21 + 20.39.
+    expect(upcomingInterest([p], '2027-01-20', '2027-03-20')).toBe(42.6);
+    // Si lo registrado ya llega a esa fecha, no hay nada pendiente de registrar.
+    expect(upcomingInterest([p], '2027-03-20', '2027-03-20')).toBe(0);
+    expect(upcomingInterest([p], '2027-04-01', '2027-03-20')).toBe(0);
+  });
+
+  it('un corte que cae justo el día ya registrado no se cuenta otra vez, y el de la fecha final sí', () => {
+    const p = conInteres();
+    expect(upcomingInterest([p], '2027-01-15', '2027-02-15')).toBe(22.21);
+  });
+
+  it('ignora los planes sin intereses y los que no están activos', () => {
+    expect(upcomingInterest([plan()], '2027-01-01', '2030-01-01')).toBe(0);
+    expect(
+      upcomingInterest([conInteres({ status: 'cancelled' })], '2027-01-01', '2030-01-01'),
+    ).toBe(0);
+  });
+
+  it('para un pago futuro, lo exigible incluye el interés de las cuotas que se facturarán antes', () => {
+    const p = conInteres();
+    // Hoy (20 de enero) el saldo ya trae el interés de la cuota 1: 1200 + 24. Para el pago del 20 de marzo se habrán
+    // facturado 3 cuotas: lo exigible es 3 × 113.47 aunque el interés de las cuotas 2 y 3 aún no se registre.
+    expect(dueNow(1224, [p], '2027-01-20')).toBe(113.47);
+    expect(dueNow(1224, [p], '2027-03-20', '2027-01-20')).toBe(340.41);
+    // Sin decir hasta cuándo está registrado, se supone que todo lo anterior ya está en el saldo (como siempre).
+    expect(dueNow(1224, [p], '2027-03-20')).toBe(297.81);
+  });
+});
+
+describe('installmentPlanInputSchema con tasa', () => {
+  const ok = { installments_count: 12, first_billing_date: '2027-01-15' };
+
+  it('la tasa es opcional: sin ella son cuotas sin intereses', () => {
+    const parsed = installmentPlanInputSchema.safeParse(ok);
+    expect(parsed.success && parsed.data.interest_rate_annual).toBeUndefined();
+  });
+
+  it('acepta una tasa entre 0 y 100 y la conserva', () => {
+    for (const rate of [0, 0.01, 24, 59.99, 100]) {
+      const parsed = installmentPlanInputSchema.safeParse({ ...ok, interest_rate_annual: rate });
+      expect(parsed.success && parsed.data.interest_rate_annual).toBe(rate);
+    }
+  });
+
+  it('rechaza una tasa negativa, mayor a 100 o que no es número', () => {
+    for (const rate of [-1, 100.01, 500, Number.NaN]) {
+      expect(
+        installmentPlanInputSchema.safeParse({ ...ok, interest_rate_annual: rate }).success,
+      ).toBe(false);
+    }
   });
 });

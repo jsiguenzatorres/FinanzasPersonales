@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { installmentUpdateFor, readInstallmentPlanChanges } from './edit';
 import { planStatusAt } from '@flowfinance/shared/utils';
 import { fetchPlanById, todayIso } from './queries';
+import { planHasInterest } from './interest';
 
 /**
  * Cancela el plan de cuotas de una compra sin borrar la compra: el banco dejó de financiarla y todo el saldo se
@@ -45,6 +46,16 @@ export async function updateInstallmentPlanAction(formData: FormData) {
   const plan = await fetchPlanById(supabase, planId);
   if (!plan || plan.status === 'cancelled') {
     redirect('/app/tarjetas?error=' + encodeURIComponent('Ese plan de cuotas ya no está activo.'));
+  }
+
+  // Un plan con intereses ya tiene su tabla de cuotas e intereses registrados al facturar: por ahora no se edita.
+  if (planHasInterest(plan)) {
+    redirect(
+      '/app/tarjetas?error=' +
+        encodeURIComponent(
+          'Las cuotas con intereses todavía no se pueden editar. Si el banco dejó de financiar la compra, cancela las cuotas.',
+        ),
+    );
   }
 
   // El primer corte no puede ser anterior a la compra: se lee la fecha de la compra del propio plan.

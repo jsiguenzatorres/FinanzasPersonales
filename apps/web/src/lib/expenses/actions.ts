@@ -75,13 +75,13 @@ export async function createExpenseAction(formData: FormData) {
     redirect('/app/gastos/nuevo?error=' + encodeURIComponent(movement.error));
   }
 
-  // Cuotas sin intereses: solo una compra con tarjeta de crédito (cargo a la tarjeta) se paga en cuotas.
+  // Cuotas (con o sin intereses): solo una compra con tarjeta de crédito (cargo a la tarjeta) se paga en cuotas.
   const installments = readInstallmentForm(formData, parsed.data.transaction_date);
   if (!installments.ok) redirect('/app/gastos/nuevo?error=' + encodeURIComponent(installments.error));
   if (installments.plan && movement.kind !== 'cc_charge') {
     redirect(
       '/app/gastos/nuevo?error=' +
-        encodeURIComponent('Las cuotas sin intereses solo aplican a compras con tarjeta de crédito.'),
+        encodeURIComponent('Las cuotas solo aplican a compras con tarjeta de crédito.'),
     );
   }
 

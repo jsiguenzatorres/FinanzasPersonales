@@ -52,6 +52,8 @@ interface CardOption {
 export interface ExpenseInstallmentPlan {
   count: number;
   amount: string;
+  /** Tasa anual en % si el plan lleva intereses; 0 o sin ella, sin intereses. */
+  rate?: number;
 }
 
 interface CurrencyOption {
@@ -410,8 +412,8 @@ export function ExpenseForm({
           )}
           {installmentPlan && (
             <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-              Esta compra se paga en {installmentPlan.count} cuotas de {installmentPlan.amount} sin
-              intereses. El monto, la moneda y la tarjeta no se pueden cambiar; si te equivocaste,
+              Esta compra se paga en {installmentPlan.count} cuotas de {installmentPlan.amount}{' '}
+              {installmentPlan.rate ? `al ${installmentPlan.rate} % anual` : 'sin intereses'}. El monto, la moneda y la tarjeta no se pueden cambiar; si te equivocaste,
               elimínala y regístrala de nuevo.
             </p>
           )}

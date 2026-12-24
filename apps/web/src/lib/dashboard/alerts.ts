@@ -109,6 +109,7 @@ export async function computeDashboardAlerts(
         card.current_balance,
         plansByCard.get(card.id) ?? [],
         addDaysIso(todayStr, daysUntilDue),
+        todayStr,
       );
       if (daysUntilDue <= 3 && owedByDueDate > 0) {
         alerts.push({

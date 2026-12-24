@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { dueNow, pendingToBill } from '@flowfinance/shared/utils';
 import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
+import { postDueInterest } from '@/lib/installments/interest';
 
 export interface FinnContextSnapshot {
   liquidity: { total_balance: number };
@@ -47,6 +48,8 @@ export async function buildFinnContext(
   startOfMonth.setDate(1);
   const startStr = startOfMonth.toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);
+  // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos.
+  await postDueInterest(supabase, today);
 
   const [
     { data: accounts },

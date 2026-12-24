@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchActivePlans, settleFinishedPlans, type InstallmentPlan } from './queries';
 
+// El registro del interés tiene sus propias pruebas (interest.test.ts): aquí solo importa cuándo se llama y qué se hace con el resultado.
+const postInterestMock = vi.fn(async (..._args: unknown[]) => new Set<string>());
+vi.mock('./interest', () => ({
+  postInterestForPlans: (...args: unknown[]) => postInterestMock(...args),
+}));
+
 const updateMock = vi.fn();
 const inCalls: Array<[string, unknown]> = [];
 const eqCalls: Array<[string, unknown]> = [];
@@ -125,6 +131,56 @@ describe('settleFinishedPlans', () => {
     const result = await settleFinishedPlans(supabase, [cancelado], '2027-01-20');
     expect(updateMock).not.toHaveBeenCalled();
     expect(result).toEqual([cancelado]);
+  });
+});
+
+describe('settleFinishedPlans con intereses', () => {
+  // 15 oct, 15 nov y 15 dic de 2026: a 2027-01-20 ya se facturaron todas.
+  const terminadoConInteres = () =>
+    plan('con-interes', {
+      total_amount: 900,
+      installment_amount: 306,
+      interest_rate_annual: 12,
+      first_billing_date: '2026-10-15',
+    });
+
+  it('antes de completar un plan con intereses registra el interés de todas sus cuotas', async () => {
+    const terminado = terminadoConInteres();
+    const result = await settleFinishedPlans(supabase, [terminado, plan('vigente')], '2027-01-20');
+    expect(postInterestMock).toHaveBeenCalledTimes(1);
+    expect(postInterestMock).toHaveBeenCalledWith(supabase, [terminado], '2027-01-20');
+    // El registro ocurre antes de marcar el plan como completado.
+    expect(postInterestMock.mock.invocationCallOrder[0]!).toBeLessThan(
+      updateMock.mock.invocationCallOrder[0]!,
+    );
+    expect(updateMock).toHaveBeenCalledWith({ status: 'completed' });
+    expect(inCalls).toContainEqual(['id', ['con-interes']]);
+    expect(result.map((p) => p.id)).toEqual(['vigente']);
+  });
+
+  it('si no se pudo registrar el interés, el plan sigue activo y se reintenta en la próxima lectura', async () => {
+    postInterestMock.mockResolvedValueOnce(new Set(['con-interes']));
+    const terminado = terminadoConInteres();
+    const result = await settleFinishedPlans(supabase, [terminado], '2027-01-20');
+    expect(updateMock).not.toHaveBeenCalled();
+    expect(result).toEqual([terminado]);
+  });
+
+  it('un fallo en un plan no frena a los demás terminados', async () => {
+    postInterestMock.mockResolvedValueOnce(new Set(['con-interes']));
+    const sinInteres = plan('sin-interes', { first_billing_date: '2026-10-15' });
+    const result = await settleFinishedPlans(
+      supabase,
+      [terminadoConInteres(), sinInteres],
+      '2027-01-20',
+    );
+    expect(inCalls).toContainEqual(['id', ['sin-interes']]);
+    expect(result.map((p) => p.id)).toEqual(['con-interes']);
+  });
+
+  it('no registra nada si ningún plan terminó', async () => {
+    await settleFinishedPlans(supabase, [plan('vigente')], '2027-01-20');
+    expect(postInterestMock).not.toHaveBeenCalled();
   });
 });
 

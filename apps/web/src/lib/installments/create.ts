@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { installmentPlanInputSchema, type InstallmentPlanInput } from '@flowfinance/shared/schemas';
-import { splitInstallments } from '@flowfinance/shared/utils';
+import { financedTerms, splitInstallments } from '@flowfinance/shared/utils';
 import { isRealIsoDate } from './edit';
 
 type Client = SupabaseClient<Database>;
@@ -15,9 +15,11 @@ export const INSTALLMENT_SAVE_ERROR =
   'No se pudo guardar el plan de cuotas. No se registró la compra: inténtalo de nuevo.';
 
 /**
- * Lee del formulario si la compra con tarjeta de crédito se paga en cuotas sin intereses
- * (`installments_enabled`, `installments_count`, `first_billing_date`). Sin la casilla marcada no hay plan.
- * El primer corte no puede ser anterior a la compra.
+ * Lee del formulario si la compra con tarjeta de crédito se paga en cuotas (`installments_enabled`,
+ * `installments_count`, `first_billing_date`). Sin la casilla marcada no hay plan. Si se eligió «con intereses»
+ * (`installments_kind` = `interest`) también pide la tasa anual (`interest_rate_annual`, en %, mayor a 0); sin esa
+ * opción las cuotas son sin intereses y cualquier tasa que llegue se ignora. El primer corte no puede ser anterior a
+ * la compra.
  */
 export function readInstallmentForm(
   formData: FormData,
@@ -25,9 +27,12 @@ export function readInstallmentForm(
 ): InstallmentFormResult {
   if (formData.get('installments_enabled') !== 'on') return { ok: true, plan: null };
 
+  const withInterest = formData.get('installments_kind') === 'interest';
+  const rawRate = String(formData.get('interest_rate_annual') ?? '').trim();
   const parsed = installmentPlanInputSchema.safeParse({
     installments_count: Number(formData.get('installments_count')),
     first_billing_date: formData.get('first_billing_date'),
+    interest_rate_annual: withInterest ? (rawRate === '' ? Number.NaN : Number(rawRate)) : 0,
   });
   if (!parsed.success) {
     return {
@@ -41,12 +46,17 @@ export function readInstallmentForm(
   if (parsed.data.first_billing_date < purchaseDate) {
     return { ok: false, error: 'El primer corte de las cuotas no puede ser anterior a la compra.' };
   }
+  if (withInterest && !((parsed.data.interest_rate_annual ?? 0) > 0)) {
+    return { ok: false, error: 'Indica la tasa anual de las cuotas con intereses (mayor a 0).' };
+  }
   return { ok: true, plan: parsed.data };
 }
 
 /**
  * Guarda el acuerdo de cuotas de una compra ya registrada con tarjeta de crédito. Solo se guarda el acuerdo: el cargo
  * (por el total) ya subió el saldo de la tarjeta y las cuotas facturadas se calculan después a partir de los cortes.
+ * Con intereses, `total` es el CAPITAL (lo que se cargó) y se guarda la cuota nivelada (capital + interés) con la
+ * tasa; el interés de cada cuota entra a la tarjeta cuando el banco la factura (ver `postInterestForPlans`).
  * Si falla, quien llama deshace la compra.
  */
 export async function createInstallmentPlan(
@@ -60,10 +70,11 @@ export async function createInstallmentPlan(
     plan: InstallmentPlanInput;
   },
 ): Promise<InstallmentCreateResult> {
-  const { installment_amount, last_amount } = splitInstallments(
-    args.total,
-    args.plan.installments_count,
-  );
+  const rate = args.plan.interest_rate_annual ?? 0;
+  const { installment_amount, last_amount } =
+    rate > 0
+      ? financedTerms(args.total, rate, args.plan.installments_count)
+      : splitInstallments(args.total, args.plan.installments_count);
   if (!(installment_amount >= 0.01 && last_amount >= 0.01)) {
     return { ok: false, error: 'El monto es muy pequeño para repartirlo en tantas cuotas.' };
   }
@@ -76,7 +87,7 @@ export async function createInstallmentPlan(
     total_amount: args.total,
     installments_count: args.plan.installments_count,
     installment_amount,
-    interest_rate_annual: 0,
+    interest_rate_annual: rate,
     first_billing_date: args.plan.first_billing_date,
     status: 'active',
   });
