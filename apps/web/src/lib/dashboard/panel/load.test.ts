@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readAllPages, todayIn } from './load';
+import { readAllPages } from '@/lib/read-all-pages';
+import { todayIn } from './load';
 
 describe('readAllPages', () => {
   it('sigue pidiendo hasta la última página, sin perder ni repetir filas', async () => {

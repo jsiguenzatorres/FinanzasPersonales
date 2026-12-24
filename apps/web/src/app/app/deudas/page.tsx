@@ -2,6 +2,14 @@ import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { TrendingDown, Flame, CheckCircle2 } from 'lucide-react';
 import { LIABILITY_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
+import { ownershipOf, scopedAmount } from '@flowfinance/shared/utils';
+import {
+  OwnershipBadge,
+  OwnershipSummary,
+  ScopeTabs,
+} from '@/components/debts/ownership';
+import { loadDebtOwnership, splitsByCurrency } from '@/lib/debts/ownership';
+import { parseScope } from '@/lib/debts/scope';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 
@@ -16,9 +24,10 @@ const STATUS_LABELS: Record<string, string> = {
 export default async function DebtsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ message?: string }>;
+  searchParams: Promise<{ message?: string; de?: string }>;
 }) {
-  const { message } = await searchParams;
+  const { message, de } = await searchParams;
+  const scope = parseScope(de);
   const supabase = await createSupabaseServerClient();
   const { data: debts } = await supabase
     .from('debts')
@@ -26,15 +35,29 @@ export default async function DebtsPage({
     .is('deleted_at', null)
     .order('status', { ascending: true })
     .order('payoff_priority', { ascending: true, nullsFirst: false });
-  const debtTypeLabels = await fetchCatalogLabels(supabase, 'liability_type');
+  const [debtTypeLabels, ownership] = await Promise.all([
+    fetchCatalogLabels(supabase, 'liability_type'),
+    loadDebtOwnership(supabase),
+  ]);
 
   const active = (debts ?? []).filter((d) => d.status === 'active');
-  const totalOwed = active.reduce((sum, d) => sum + d.current_balance, 0);
+  const splits = new Map((debts ?? []).map((d) => [d.id, ownership.debt(d)]));
+  const totals = splitsByCurrency(
+    active.map((d) => ({ currency: d.currency, split: splits.get(d.id)! })),
+  );
+  const hasFamily = totals.some(({ split }) => split.family > 0);
+  // Una deuda compartida aparece en las dos vistas, en cada una con su parte.
+  const shown = (debts ?? []).filter(
+    (d) =>
+      scope === 'all' ||
+      ownershipOf(splits.get(d.id)!) === 'mixed' ||
+      ownershipOf(splits.get(d.id)!) === scope,
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl">Deudas Propias</h1>
+        <h1 className="font-display text-2xl">Deudas</h1>
         <Button asChild>
           <Link href="/app/deudas/nueva">+ Nueva deuda</Link>
         </Button>
@@ -48,15 +71,14 @@ export default async function DebtsPage({
       )}
 
       {active.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Card className="animate-fade-in-up border-t-[3px] border-t-ff-red">
-            <CardContent className="py-4">
-              <p className="text-xs text-muted-foreground">Total que debes</p>
-              <p className="font-mono text-xl text-ff-red">
-                {new Intl.NumberFormat('es-SV', { style: 'currency', currency: 'USD' }).format(totalOwed)}
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+          <OwnershipSummary title="Total que debes" groups={totals} complete={ownership.complete}>
+            {!hasFamily && ownership.complete && (
+              <p className="text-xs text-muted-foreground">
+                ¿Alguna es para un familiar o amigo? Ábrela y vincula su préstamo para verla aparte.
               </p>
-            </CardContent>
-          </Card>
+            )}
+          </OwnershipSummary>
           <Card className="animate-fade-in-up border-t-[3px] border-t-ff-orange" style={{ animationDelay: '40ms' }}>
             <CardContent className="flex items-center justify-between py-4">
               <div>
@@ -70,6 +92,8 @@ export default async function DebtsPage({
           </Card>
         </div>
       )}
+
+      {(hasFamily || scope !== 'all') && <ScopeTabs path="/app/deudas" scope={scope} />}
 
       {!debts || debts.length === 0 ? (
         <Card>
@@ -86,9 +110,16 @@ export default async function DebtsPage({
             </Button>
           </CardContent>
         </Card>
+      ) : shown.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          {scope === 'family'
+            ? 'No tienes deudas adquiridas para familiares o amigos.'
+            : 'No tienes deudas propias.'}
+        </p>
       ) : (
         <div className="animate-fade-in-up overflow-hidden rounded-xl border border-border bg-card">
-          {debts.map((debt, i) => {
+          {shown.map((debt, i) => {
+            const split = splits.get(debt.id)!;
             const fmt = (n: number) =>
               new Intl.NumberFormat('es-SV', { style: 'currency', currency: debt.currency }).format(n);
             const isNext = debt.payoff_priority === 1 && debt.status === 'active';
@@ -125,11 +156,14 @@ export default async function DebtsPage({
                     {debt.credit_reference ? ` (ref. ${debt.credit_reference})` : ''} ·{' '}
                     {typeLabel(debtTypeLabels, debt.liability_type_id, debt.type, LIABILITY_BEHAVIOR_LABELS)} · {debt.interest_rate_annual}% anual
                   </p>
+                  <OwnershipBadge split={split} />
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-mono text-sm">{fmt(debt.current_balance)}</p>
+                  <p className="font-mono text-sm">{fmt(scopedAmount(split, scope))}</p>
                   <p className="text-xs text-muted-foreground">
-                    {STATUS_LABELS[debt.status] ?? debt.status} · de {fmt(debt.original_amount)}
+                    {scope !== 'all' && ownershipOf(split) === 'mixed'
+                      ? `parte de ${fmt(debt.current_balance)}`
+                      : `${STATUS_LABELS[debt.status] ?? debt.status} · de ${fmt(debt.original_amount)}`}
                   </p>
                 </div>
               </Link>

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   Button,
   Card,
@@ -32,7 +33,16 @@ export default async function ManualLiabilitiesPage() {
 
   return (
     <div className="mx-auto max-w-md space-y-6">
-      <h1 className="font-display text-2xl">Pasivos manuales</h1>
+      <div>
+        <h1 className="font-display text-2xl">Pasivos manuales</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Cuentan como deuda propia. Si lo adquiriste para un familiar o amigo, regístralo en{' '}
+          <Link href="/app/deudas/nueva" className="underline">
+            Deudas
+          </Link>{' '}
+          y vincula su préstamo: así lo verás aparte.
+        </p>
+      </div>
 
       <Card className="animate-fade-in-up">
         <CardHeader>

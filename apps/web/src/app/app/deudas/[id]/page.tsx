@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
 import { TrendingDown } from 'lucide-react';
 import { LIABILITY_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
+import { ownershipOf, splitLike } from '@flowfinance/shared/utils';
+import { OwnershipBadge, SplitBar, SplitLine } from '@/components/debts/ownership';
+import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 import {
@@ -37,7 +40,7 @@ export default async function DebtDetailPage({
   if (!debt) notFound();
   const debtTypeLabels = await fetchCatalogLabels(supabase, 'liability_type');
 
-  const [{ data: payments }, { data: fundedLoans }, { data: activeLoans }] = await Promise.all([
+  const [{ data: payments }, { data: fundedLoans }, { data: activeLoans }, ownership] = await Promise.all([
     supabase
       .from('debt_payments')
       .select('*')
@@ -54,7 +57,9 @@ export default async function DebtDetailPage({
       .from('family_loans')
       .select('id, person_name, balance, original_amount, currency, status, funded_by_debt_id')
       .eq('status', 'active'),
+    loadDebtOwnership(supabase),
   ]);
+  const split = ownership.debt(debt);
   const pending = pendingByCurrency(fundedLoans ?? []);
   const candidates = debt.status === 'active' ? linkableLoans(activeLoans ?? [], id) : [];
   // Nombre del otro crédito que hoy financia a cada candidato, para que se vea qué se está cambiando.
@@ -107,6 +112,24 @@ export default async function DebtDetailPage({
             <div className="h-full bg-ff-green" style={{ width: `${Math.min(paidPct, 100)}%` }} />
           </div>
           <p className="text-right text-xs text-muted-foreground">{paidPct.toFixed(0)}% pagado</p>
+
+          {ownershipOf(split) !== 'own' && (
+            <div className="space-y-2 rounded-lg bg-muted/60 px-3 py-2.5">
+              <OwnershipBadge split={split} />
+              <SplitBar split={split} />
+              <SplitLine split={split} currency={debt.currency} />
+              {debt.monthly_payment !== null && debt.monthly_payment > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  De la cuota de {fmt(debt.monthly_payment)}, a familiares les corresponden{' '}
+                  {fmt(splitLike(split, debt.monthly_payment).family)}.
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Es de ellos lo que todavía te deben. Si ya te pagaron y aún no lo abonas aquí, esa parte
+                cuenta como tuya.
+              </p>
+            </div>
+          )}
 
           {debt.next_payment_date && (
             <p className="text-sm text-muted-foreground">

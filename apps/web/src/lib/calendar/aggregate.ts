@@ -1,6 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
-import { dueNow, nextOccurrenceOfDayOfMonth } from '@flowfinance/shared/utils';
+import {
+  dueNow,
+  nextOccurrenceOfDayOfMonth,
+  splitLike,
+  type DebtScope,
+  type DebtSplit,
+} from '@flowfinance/shared/utils';
+import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
 
@@ -21,6 +28,24 @@ export interface CalendarEvent {
   amount: number | null;
   currency: string;
   href: string;
+  /** En los pagos de tarjetas y créditos: qué parte es propia y cuál de familiares. */
+  split?: DebtSplit;
+}
+
+/**
+ * Los eventos de una vista. En «familiares» quedan su parte de los pagos y lo que ellos deben devolver; en «propias»,
+ * todo lo demás, con los pagos compartidos reducidos a la parte del usuario.
+ */
+export function scopeEvents(events: readonly CalendarEvent[], scope: DebtScope): CalendarEvent[] {
+  if (scope === 'all') return [...events];
+  return events.flatMap((event) => {
+    if (event.type === 'family_loan') return scope === 'family' ? [event] : [];
+    if (!event.split) return scope === 'own' ? [event] : [];
+    const amount = scope === 'own' ? event.split.own : event.split.family;
+    if (event.split.family === 0) return scope === 'own' ? [event] : [];
+    // Sin monto conocido, el reparto solo dice de quién es el pago.
+    return amount > 0 ? [{ ...event, amount: event.amount === null ? null : amount }] : [];
+  });
 }
 
 const WINDOW_DAYS = 60;
@@ -53,6 +78,7 @@ export async function getUpcomingCalendarEvents(
     { data: familyLoans },
     { data: goals },
     installmentPlans,
+    ownership,
   ] = await Promise.all([
     supabase
       .from('income_entries')
@@ -83,7 +109,9 @@ export async function getUpcomingCalendarEvents(
       .lte('next_charge_date', windowEndStr),
     supabase
       .from('debts')
-      .select('id, name, next_payment_date, next_payment_amount, currency')
+      .select(
+        'id, name, next_payment_date, next_payment_amount, currency, current_balance, original_amount',
+      )
       .eq('user_id', userId)
       .eq('status', 'active')
       .is('deleted_at', null)
@@ -112,6 +140,7 @@ export async function getUpcomingCalendarEvents(
       .lte('target_date', windowEndStr),
     // Compras a cuotas sin intereses: el banco solo cobra las cuotas ya facturadas.
     fetchActivePlans(supabase),
+    loadDebtOwnership(supabase, todayStr),
   ]);
   const plansByCard = groupPlansByCard(installmentPlans);
 
@@ -159,6 +188,7 @@ export async function getUpcomingCalendarEvents(
       amount: amountDue,
       currency: card.currency,
       href: '/app/tarjetas',
+      split: ownership.cardDue(card, amountDue, dueDate),
     });
   }
 
@@ -181,6 +211,11 @@ export async function getUpcomingCalendarEvents(
       amount: debt.next_payment_amount,
       currency: debt.currency,
       href: `/app/deudas/${debt.id}`,
+      // Sin monto del próximo pago se usa el reparto del saldo: alcanza para saber de quién es.
+      split:
+        debt.next_payment_amount === null
+          ? ownership.debt(debt)
+          : splitLike(ownership.debt(debt), debt.next_payment_amount),
     });
   }
 

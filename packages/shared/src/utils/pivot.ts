@@ -20,6 +20,8 @@ export interface Fact {
   payment: string;
   merchant: string;
   space: string;
+  /** Para quién fue: el usuario o el familiar a quien se lo prestó. */
+  person: string;
   /** Texto con el que se reconoce el movimiento en la lista de detalle. */
   label: string;
 }
@@ -31,6 +33,7 @@ export const FACT_DIMENSIONS = [
   'payment',
   'merchant',
   'space',
+  'person',
   'flow',
   'weekday',
 ] as const;

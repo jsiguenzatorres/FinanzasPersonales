@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { GoalForm } from '../../nueva/goal-form';
+import { loadDebtOverview } from '@/lib/debts/overview';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { withAccountLabels } from '@/lib/accounts/account-code';
@@ -27,11 +28,14 @@ export default async function EditGoalPage({
   const currentTypeId =
     goal.goal_type_id ?? goalTypes.find((t) => t.behavior === goal.type)?.id ?? '';
 
+  const { total: debt } = await loadDebtOverview(supabase, goal.user_id, goal.currency);
+
   return (
     <div className="mx-auto max-w-lg">
       <GoalForm
         accounts={withAccountLabels(accounts)}
         currency={goal.currency}
+        debt={debt}
         spaces={spaces}
         goalTypes={goalTypes}
         initialValues={{

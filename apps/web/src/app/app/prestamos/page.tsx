@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { HandCoins, AlertTriangle } from 'lucide-react';
+import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { portalUrlLabel } from '@/lib/portal/portal-url';
 
@@ -12,14 +13,40 @@ const STATUS_LABELS: Record<string, string> = {
 
 export default async function FamilyLoansPage() {
   const supabase = await createSupabaseServerClient();
-  const { data: loans } = await supabase
-    .from('family_loans')
-    .select('*')
-    .order('status', { ascending: true })
-    .order('delivery_date', { ascending: false });
+  const [{ data: loans }, ownership, { data: cards }, { data: debts }] = await Promise.all([
+    supabase
+      .from('family_loans')
+      .select('*')
+      .order('status', { ascending: true })
+      .order('delivery_date', { ascending: false }),
+    loadDebtOwnership(supabase),
+    supabase.from('credit_cards').select('id, bank_name, card_name'),
+    supabase.from('debts').select('id, name'),
+  ]);
+  const cardNames = new Map((cards ?? []).map((c) => [c.id, `${c.bank_name} ${c.card_name}`]));
+  const debtNames = new Map((debts ?? []).map((d) => [d.id, d.name]));
+  /** Con qué se hizo el préstamo: si fue con tarjeta o crédito, el usuario también lo debe. */
+  const fundedWith = (loanId: string) => {
+    const funding = ownership.funding(loanId);
+    if (funding.type === 'card') return `Con tarjeta ${cardNames.get(funding.id) ?? ''}`.trim();
+    if (funding.type === 'debt') return `Con el crédito ${debtNames.get(funding.id) ?? ''}`.trim();
+    return 'Con tu dinero';
+  };
 
   const active = (loans ?? []).filter((l) => l.status === 'active');
-  const totalPending = active.reduce((sum, l) => sum + l.balance, 0);
+  // Por moneda y según de dónde salió el dinero.
+  const fmtMoney = (n: number, currency: string) =>
+    new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(n);
+  const totalsBy = (keep: (loan: (typeof active)[number]) => boolean) => {
+    const totals = new Map<string, number>();
+    for (const l of active.filter(keep)) totals.set(l.currency, (totals.get(l.currency) ?? 0) + l.balance);
+    return [...totals].map(([currency, amount]) => fmtMoney(amount, currency)).join(' + ');
+  };
+  const sources = [
+    { label: 'Con tarjetas de crédito', total: totalsBy((l) => ownership.funding(l.id).type === 'card') },
+    { label: 'Con créditos', total: totalsBy((l) => ownership.funding(l.id).type === 'debt') },
+    { label: 'Con tu dinero', total: totalsBy((l) => ownership.funding(l.id).type === 'cash') },
+  ].filter((source) => source.total !== '');
   const overdue = active.filter((l) => {
     if (!l.agreed_payment_date) return false;
     return new Date(l.agreed_payment_date) < new Date();
@@ -27,9 +54,9 @@ export default async function FamilyLoansPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Préstamos Familiares</h1>
-        <Button asChild>
+        <Button asChild className="shrink-0">
           <Link href="/app/prestamos/nuevo">+ Nuevo préstamo</Link>
         </Button>
       </div>
@@ -40,8 +67,18 @@ export default async function FamilyLoansPage() {
             <CardContent className="py-4">
               <p className="text-xs text-muted-foreground">Total pendiente</p>
               <p className="font-mono text-xl text-ff-yellow">
-                {new Intl.NumberFormat('es-SV', { style: 'currency', currency: 'USD' }).format(totalPending)}
+                {totalsBy(() => true)}
               </p>
+              {ownership.complete && (
+                <ul className="mt-3 space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+                  {sources.map((source) => (
+                    <li key={source.label} className="flex justify-between gap-3">
+                      <span>{source.label}</span>
+                      <span className="font-mono text-foreground">{source.total}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CardContent>
           </Card>
           <Card
@@ -105,6 +142,9 @@ export default async function FamilyLoansPage() {
                       </span>
                     )}
                   </p>
+                  {loan.status === 'active' && ownership.complete && (
+                    <p className="truncate text-xs text-muted-foreground">{fundedWith(loan.id)}</p>
+                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-mono text-sm">

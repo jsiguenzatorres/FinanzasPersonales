@@ -1,4 +1,5 @@
 import { GoalForm } from './goal-form';
+import { loadDebtOverview } from '@/lib/debts/overview';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
@@ -22,11 +23,15 @@ export default async function NewGoalPage() {
     fetchCatalogOptions(supabase, 'goal_type'),
   ]);
 
+  const currency = profile?.currency_default ?? 'USD';
+  const { total: debt } = await loadDebtOverview(supabase, user!.id, currency);
+
   return (
     <div className="mx-auto max-w-lg">
       <GoalForm
         accounts={withAccountLabels(accounts)}
-        currency={profile?.currency_default ?? 'USD'}
+        currency={currency}
+        debt={debt}
         spaces={spaces}
         goalTypes={goalTypes}
       />

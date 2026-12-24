@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
-import { simulateDebtPayoff, type DebtPayoffInput } from '@flowfinance/shared/utils';
+import { simulateDebtPayoff, type DebtPayoffInput, type DebtScope } from '@flowfinance/shared/utils';
+import { mergeOrder } from '@/lib/debts/rules';
 import { confirmDebtStrategyAction } from '@/lib/debts/strategy';
 
 interface DebtForSimulator extends DebtPayoffInput {
@@ -10,7 +11,23 @@ interface DebtForSimulator extends DebtPayoffInput {
   currency: string;
 }
 
-export function StrategySimulator({ debts }: { debts: DebtForSimulator[] }) {
+const FREEDOM: Record<DebtScope, string> = {
+  all: 'Libre de deudas en',
+  own: 'Libre de tus deudas propias en',
+  family: 'Deudas de familiares saldadas en',
+};
+
+export function StrategySimulator({
+  debts,
+  allDebts,
+  scope,
+}: {
+  /** Las que se simulan, ya con la parte que corresponde a la vista. */
+  debts: DebtForSimulator[];
+  /** Todas las activas: al confirmar una vista, las demás van después en el orden de ataque. */
+  allDebts: DebtForSimulator[];
+  scope: DebtScope;
+}) {
   const [extra, setExtra] = useState('0');
   const extraMonthly = Number(extra) || 0;
 
@@ -33,7 +50,7 @@ export function StrategySimulator({ debts }: { debts: DebtForSimulator[] }) {
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
-                Libre de deudas en <span className="font-mono text-ff-green">{result.months_to_freedom} meses</span>
+                {FREEDOM[scope]} <span className="font-mono text-ff-green">{result.months_to_freedom} meses</span>
               </p>
               <p className="text-sm text-muted-foreground">
                 Interés total pagado: <span className="font-mono text-ff-red">{fmt(result.total_interest_paid)}</span>
@@ -48,10 +65,15 @@ export function StrategySimulator({ debts }: { debts: DebtForSimulator[] }) {
               </div>
               <form action={confirmDebtStrategyAction}>
                 <input type="hidden" name="strategy" value={strategy} />
-                <input type="hidden" name="order" value={result.order.join(',')} />
+                <input type="hidden" name="order" value={mergeOrder(result.order, simulateDebtPayoff(allDebts, extraMonthly, strategy).order).join(',')} />
                 <Button type="submit" size="sm" className="w-full">
                   Confirmar esta estrategia
                 </Button>
+                {scope !== 'all' && allDebts.length > debts.length && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Las demás deudas quedan después de estas en el orden de ataque.
+                  </p>
+                )}
               </form>
             </>
           )}

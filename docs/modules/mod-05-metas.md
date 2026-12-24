@@ -87,3 +87,4 @@ No existe hoy un trigger que mantenga `goals.current_amount` — hay que agregar
 1. ✅ **Aporte automático "de verdad"** — diseño de §3 tal cual, con el límite de 100% entre metas activas y cada aporte visible/reversible en el historial.
 2. ✅ **Tarjeta de dashboard condicional** — mismo patrón que "Préstamos activos": solo aparece si hay al menos una meta activa.
 3. ✅ **`get_goals` se agrega en este mismo corte** — mismo patrón que `get_family_loans`.
+4. ✅ **Metas de pagar deudas (2026-12-24)** — el formulario ofrece como monto objetivo las deudas propias, las de familiares o todas. Solo llena el monto: la meta no guarda la elección (`mod-16-deudas-propias.md` §5.5).

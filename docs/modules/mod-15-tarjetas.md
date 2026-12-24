@@ -568,6 +568,8 @@ Response 201:
 └───────────────────────────────────┘
 ```
 
+La lista separa la deuda propia de la adquirida para familiares o amigos, también en el próximo pago y en las cuotas (regla en `mod-16-deudas-propias.md` §5).
+
 ### 7.3 Detalle · tab Resumen
 - Utilización con anillo de progreso
 - Ciclo actual (días restantes)

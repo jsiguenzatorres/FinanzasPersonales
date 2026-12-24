@@ -130,7 +130,7 @@ export const FINN_TOOLS: FunctionDeclaration[] = [
   {
     name: 'get_debts',
     description:
-      'Obtiene las deudas propias del usuario (préstamos personales, hipoteca, auto, estudiantil — NO tarjetas de crédito, esas van con get_account_balances/tarjetas): saldo, tasa, próximo pago, y la estrategia de pago (bola de nieve o avalancha) si ya la confirmó.',
+      'Obtiene las deudas del usuario (préstamos personales, hipoteca, auto, estudiantil — NO tarjetas de crédito, esas van con get_account_balances/tarjetas): saldo, tasa, próximo pago, y la estrategia de pago (bola de nieve o avalancha) si ya la confirmó. Cada una separa own_balance (deuda propia) de family_balance (adquirida para familiares o amigos que todavía se la deben al usuario, con el detalle en for_people); los totales también vienen separados.',
     parameters: {
       type: Type.OBJECT,
       properties: {

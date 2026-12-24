@@ -92,7 +92,7 @@ Todos los valores convertidos a `users.currency_default` (USD para SV) usando `g
 }
 ```
 
-**Pasivos:**
+**Pasivos** (la página los reparte además entre propios y de familiares, ver `mod-16-deudas-propias.md` §5):
 ```json
 {
   "credit_cards":   valor,  // credit_cards.current_balance

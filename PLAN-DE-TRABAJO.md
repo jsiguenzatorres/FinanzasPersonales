@@ -611,6 +611,10 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   cambian de período juntos (semana a año, o fechas propias), pensado para el celular. Reemplaza a «Flujo del mes» y corrige que los gastos
   no incluían las compras con tarjeta de crédito. Diseño y reglas en `docs/modules/mod-01-dashboard.md` §2.2.
   - **Pendiente:** vistas guardadas con nombre (**Sonnet**); sumas en SQL si hay usuarios con más de unos 10,000 movimientos (**Opus**).
+- ✅ **Hecho (2026-12-24, sin migración): deudas propias y para familiares o amigos separadas** en inicio, deudas, estrategia, tarjetas,
+  gastos, calendario, patrimonio, metas, préstamos, alertas y Neto. Regla y pantallas en `docs/modules/mod-16-deudas-propias.md` §5.
+  - **Pendiente (con migración):** marcar pasivos manuales como «para familiar» (**Sonnet**); guardar en la meta de qué deudas se trata
+    (diseño **Opus**, ejecución **Sonnet**).
 - Realtime subscriptions de Supabase para actualizar al instante
 
 ### MOD-03 — Presupuesto híbrido

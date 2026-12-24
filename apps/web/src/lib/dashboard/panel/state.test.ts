@@ -22,6 +22,7 @@ describe('estado en la dirección', () => {
 
   it('ida y vuelta conserva todo', () => {
     const state: PanelState = {
+      scope: 'all',
       period: periodOf('2025-05-01', 'fourmonth'),
       grain: 'month',
       measure: 'net',

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { loadDebtOwnership } from '@/lib/debts/ownership';
 import type { Database } from '@flowfinance/shared/types';
 
 function resolvePeriod(period: string): { start: string; end: string } {
@@ -296,7 +297,7 @@ export async function executeFinnTool(
       let query = supabase
         .from('debts')
         .select(
-          'name, creditor, type, current_balance, currency, interest_rate_annual, next_payment_date, next_payment_amount, strategy, payoff_priority, status',
+          'id, name, creditor, type, current_balance, original_amount, currency, interest_rate_annual, next_payment_date, next_payment_amount, strategy, payoff_priority, status',
         )
         .eq('user_id', userId)
         .is('deleted_at', null)
@@ -310,7 +311,12 @@ export async function executeFinnTool(
       }
 
       const { data } = await query;
-      const debts = data ?? [];
+      const ownership = await loadDebtOwnership(supabase);
+      const debts = (data ?? []).map(({ id, ...d }) => {
+        const split = ownership.debt({ id, ...d });
+        return { ...d, own_balance: split.own, family_balance: split.family, for_people: split.people };
+      });
+      const activeDebts = debts.filter((d) => d.status === 'active');
       const today = new Date().toISOString().slice(0, 10);
 
       return {
@@ -318,7 +324,11 @@ export async function executeFinnTool(
           ...d,
           is_overdue: d.status === 'active' && !!d.next_payment_date && d.next_payment_date < today,
         })),
-        total_owed: debts.filter((d) => d.status === 'active').reduce((sum, d) => sum + d.current_balance, 0),
+        total_owed: activeDebts.reduce((sum, d) => sum + d.current_balance, 0),
+        total_own: activeDebts.reduce((sum, d) => sum + d.own_balance, 0),
+        total_for_family: activeDebts.reduce((sum, d) => sum + d.family_balance, 0),
+        // Falso: no se pudieron leer los préstamos y todo aparece como propio sin saberlo.
+        ownership_known: ownership.complete,
       };
     }
 

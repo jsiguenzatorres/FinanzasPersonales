@@ -62,7 +62,56 @@ Página aparte (`/app/deudas/estrategia`) que corre esta simulación con los sal
 
 `debts.current_balance` (WHERE `status = 'active'`) se suma a `v_net_worth_current` como un **nuevo bucket de pasivo** (`personal_debts`, distinto de `credit_cards`/`overdrafts`/`manual` que ya existen) — es dinero que el usuario debe, reduce su patrimonio neto.
 
-## 5. Campos (ya existen, sin cambios de esquema)
+## 5. Deudas propias y adquiridas para familiares o amigos (2026-12-24, sin migración)
+
+El usuario usa sus tarjetas y créditos también para otras personas. La app separa **lo propio** de **lo adquirido para familiares o amigos** en reportes, metas y filtros, para cualquier tipo de deuda.
+
+### 5.1 La regla
+> De una deuda es **de familiares** lo que la persona **todavía le debe al usuario**, sin pasar de lo que **sigue pendiente** de esa compra o de ese crédito. **Lo demás es propio.** Una deuda sin préstamo familiar vinculado es propia.
+
+Propio + familiares siempre es igual al total (se suma en centavos).
+
+| Deuda | Cómo se sabe para quién es | Parte de familiares |
+|---|---|---|
+| Crédito o préstamo (`debts`) | `family_loans.funded_by_debt_id` | Cada préstamo responde por su proporción (`monto del préstamo / monto original del crédito`) del saldo, con tope en lo que la persona debe |
+| Tarjeta | `family_loans.transaction_id` → compra → tarjeta | Lo pendiente de esa compra × la parte prestada (`linked_amount`), con tope en lo que la persona debe |
+| Compra a cuotas | La misma compra | Capital pendiente × la parte prestada, con el mismo tope |
+| Próximo pago de la tarjeta | La misma compra | Lo que debe la persona se asigna primero a las cuotas sin facturar; solo el resto entra al pago |
+| Pasivo manual y sobregiro | No hay vínculo | Siempre propio |
+
+### 5.2 Casos que conviene conocer
+- **La persona ya pagó, pero el usuario aún no abona al banco:** esa parte pasa a ser propia. El dinero ya lo tiene el usuario.
+- **Pagos a la tarjeta:** el banco no dice qué compra cubre cada pago. Se supone que cubren primero las compras más antiguas; las cuotas sin facturar siempre siguen pendientes.
+- **Préstamo con compra y crédito a la vez:** cuenta solo en el crédito, para no restarlo dos veces.
+- **Moneda distinta** entre el préstamo y la deuda: no se descuenta.
+- **No se pudieron leer los préstamos:** la pantalla lo avisa; nunca muestra todo como propio en silencio.
+
+### 5.3 Dónde se ve
+
+| Pantalla | Qué separa |
+|---|---|
+| Inicio | Panel de movimientos (Propio / Familiares o amigos / Todo, y variable «Persona») y resumen de lo que se debe |
+| Deudas, detalle y estrategia | Totales, por persona, filtro y simulación solo de esa parte |
+| Tarjetas | Deuda, próximo pago y compras a cuotas |
+| Gastos y calendario | Filtro; el calendario muestra solo la parte elegida de cada pago |
+| Patrimonio | «De quién es lo que debes», por tipo de deuda |
+| Metas | Monto objetivo con las propias, las de familiares o todas; reporte si hay una meta de pagar deudas |
+| Préstamos | Con qué se financió cada uno: tarjeta, crédito o dinero propio |
+| Alertas y Neto | Cuánto del pago o del saldo es de familiares |
+
+El filtro de las páginas va en la dirección: `?de=propias` o `?de=familiares`.
+
+En **estrategia**, de una deuda compartida se simula solo la parte elegida del saldo y de la cuota. Al confirmar, las demás deudas activas quedan después en el orden de ataque.
+
+### 5.4 Cómo está hecho
+- Motor puro y probado: `packages/shared/src/utils/debt-ownership.ts`.
+- Carga y armado: `apps/web/src/lib/debts/` (`ownership`, `overview`, `scope`). Componentes: `apps/web/src/components/debts/`.
+
+### 5.5 Pendiente (necesita migración y visto bueno)
+- Marcar un pasivo manual como «para familiar» — **Sonnet**.
+- Guardar en la meta si es de deudas propias o de familiares, para que su avance se calcule solo — diseño **Opus**, ejecución **Sonnet**.
+
+## 6. Campos (ya existen, sin cambios de esquema)
 
 | Campo | Tipo | Notas |
 |---|---|---|
@@ -75,7 +124,7 @@ Página aparte (`/app/deudas/estrategia`) que corre esta simulación con los sal
 | `strategy` | enum `debt_strategy` | `snowball, avalanche, custom` — se escribe al confirmar el simulador |
 | `payoff_priority` | smallint | orden calculado por el simulador |
 
-## 6. Decisiones cerradas (2026-07-20)
+## 7. Decisiones cerradas (2026-07-20)
 
 1. ✅ **Tarjetas fuera de este módulo** — solo aclaración en la UI, sin bloqueo a nivel de base de datos.
 2. ✅ **Estimación automática de interés/capital** — saldo × tasa anual / 12.

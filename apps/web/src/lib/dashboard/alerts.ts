@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { dueNow } from '@flowfinance/shared/utils';
+import { peopleLabel } from '@/lib/debts/scope';
+import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { computePersonalExpenseTotal } from '@/lib/expenses/personal-spend';
 import { addDaysIso, fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 
@@ -80,12 +82,16 @@ export async function computeDashboardAlerts(
   // ─── Tarjetas de crédito ──────────────────────────────────────────────
   const { data: cards } = await supabase
     .from('credit_cards')
-    .select('id, bank_name, card_name, utilization_pct, payment_due_day, current_balance')
+    .select('id, bank_name, card_name, utilization_pct, payment_due_day, current_balance, currency')
     .eq('user_id', userId)
     .eq('status', 'active')
     // Solo las de crédito tienen utilización y fecha de pago; la de débito no debe nada.
     .eq('card_type', 'credit');
-  const plansByCard = groupPlansByCard(await fetchActivePlans(supabase));
+  const [activePlans, ownership] = await Promise.all([
+    fetchActivePlans(supabase),
+    loadDebtOwnership(supabase, todayStr),
+  ]);
+  const plansByCard = groupPlansByCard(activePlans);
 
   for (const card of cards ?? []) {
     const utilization = card.utilization_pct ?? 0;
@@ -112,9 +118,14 @@ export async function computeDashboardAlerts(
         todayStr,
       );
       if (daysUntilDue <= 3 && owedByDueDate > 0) {
+        const { family } = ownership.cardDue(card, owedByDueDate, addDaysIso(todayStr, daysUntilDue));
+        const familyNote =
+          family > 0
+            ? ` (${new Intl.NumberFormat('es-SV', { style: 'currency', currency: card.currency }).format(family)} de familiares)`
+            : '';
         alerts.push({
           severity: daysUntilDue <= 1 ? 'critical' : 'warning',
-          title: `${card.bank_name} ${card.card_name} vence en ${daysUntilDue} día${daysUntilDue === 1 ? '' : 's'}`,
+          title: `${card.bank_name} ${card.card_name} vence en ${daysUntilDue} día${daysUntilDue === 1 ? '' : 's'}${familyNote}`,
           actionLabel: 'Registrar pago',
           actionHref: '/app/tarjetas',
         });
@@ -185,7 +196,7 @@ export async function computeDashboardAlerts(
   inThreeDaysDebts.setDate(inThreeDaysDebts.getDate() + 3);
   const { data: dueDebts } = await supabase
     .from('debts')
-    .select('name, next_payment_date')
+    .select('id, name, next_payment_date, current_balance, original_amount, currency')
     .eq('user_id', userId)
     .eq('status', 'active')
     .is('deleted_at', null)
@@ -193,12 +204,13 @@ export async function computeDashboardAlerts(
     .lte('next_payment_date', inThreeDaysDebts.toISOString().slice(0, 10));
 
   if (dueDebts && dueDebts.length > 0) {
+    const people = peopleLabel(ownership.debt(dueDebts[0]!));
     const anyOverdue = dueDebts.some((d) => d.next_payment_date! < todayStr);
     alerts.push({
       severity: anyOverdue ? 'critical' : 'warning',
       title:
         dueDebts.length === 1
-          ? `Pago de "${dueDebts[0]!.name}" ${dueDebts[0]!.next_payment_date! < todayStr ? 'vencido' : 'próximo'}`
+          ? `Pago de "${dueDebts[0]!.name}"${people ? ` (${people.toLowerCase().slice(0, 1)}${people.slice(1)})` : ''} ${dueDebts[0]!.next_payment_date! < todayStr ? 'vencido' : 'próximo'}`
           : `${dueDebts.length} pagos de deudas vencidos o próximos`,
       actionLabel: 'Ver deudas',
       actionHref: '/app/deudas',

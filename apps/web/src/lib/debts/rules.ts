@@ -10,6 +10,11 @@ export function debtOptionLabel(debt: Pick<DebtOption, 'name' | 'creditor' | 're
   return `${debt.name} — ${debt.creditor}${reference}`;
 }
 
+/** Pone primero el orden elegido y, detrás, las demás deudas en el suyo, sin repetir ninguna. */
+export function mergeOrder(first: readonly string[], rest: readonly string[]): string[] {
+  return [...new Set([...first, ...rest])];
+}
+
 interface FundedLoan {
   balance: number;
   currency: string;
