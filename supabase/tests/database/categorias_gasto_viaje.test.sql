@@ -104,6 +104,10 @@ select throws_ok(
   $$ insert into public.catalog_items (user_id, kind, label, behavior)
      values ('a0a00000-0000-4000-8000-000000000001', 'trip_expense_category', 'Propinas', 'food') $$,
   '23505', null, 'No se repite el nombre de una categoría de viaje (ni con otro comportamiento)');
+-- «Propinas» quedó sin uso al cambiar el gasto 2 a «transport»: un gasto nuevo vuelve a usarla.
+insert into public.trip_expenses (id, user_id, trip_id, category, category_id, description, amount_local, currency_local, expense_date) values
+  ('95000000-0000-4000-8000-000000000003', 'a0a00000-0000-4000-8000-000000000001', '94000000-0000-4000-8000-000000000001',
+   'other', 'ca000000-0000-4000-8000-0000000000c1', 'Otra propina', 5, 'USD', '2026-12-23');
 select throws_ok(
   $$ delete from public.catalog_items where id = 'ca000000-0000-4000-8000-0000000000c1' $$,
   '23503', null, 'Una categoría de viaje en uso no se puede borrar (se archiva)');
