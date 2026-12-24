@@ -5,6 +5,8 @@ import type { CatalogOption } from '@flowfinance/shared/schemas';
 
 // El selector importa el alta rápida (base de datos): aquí solo se comprueba lo que dibuja.
 vi.mock('@/lib/catalogs/actions', () => ({ createCatalogItemQuickAction: vi.fn() }));
+// El enlace de administrar pide el router para refrescar al volver.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const { CatalogSelect } = await import('./catalog-select');
 
@@ -62,6 +64,30 @@ describe('CatalogSelect', () => {
     expect(html({ kind: 'income_type', name: 'income_type_id', label: 'Tipo', options })).toContain(
       'Agregar tipo de ingreso',
     );
+  });
+
+  it('ofrece administrar el catálogo en otra pestaña, con el nombre y la ruta de cada uno', () => {
+    const casos = [
+      ['bank', 'Administrar bancos', '/app/configuracion/bancos'],
+      ['income_type', 'Administrar tipos de ingreso', '/app/configuracion/tipos-de-ingreso'],
+      [
+        'loan_category',
+        'Administrar categorías de destino',
+        '/app/configuracion/categorias-de-prestamo',
+      ],
+      [
+        'loan_delivery_mode',
+        'Administrar modalidades de entrega',
+        '/app/configuracion/modalidades-de-entrega',
+      ],
+      ['relationship', 'Administrar parentescos', '/app/configuracion/parentescos'],
+    ] as const;
+    for (const [kind, texto, ruta] of casos) {
+      const salida = html({ kind, name: 'campo', label: 'Campo', options });
+      expect(salida).toContain(texto);
+      expect(salida).toContain(`href="${ruta}"`);
+      expect(salida).toContain('target="_blank"');
+    }
   });
 
   it('sin opciones avisa y lleva a Configuración', () => {

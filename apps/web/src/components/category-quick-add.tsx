@@ -5,6 +5,7 @@ import { Button, Input, Label } from '@flowfinance/ui';
 import { Plus } from 'lucide-react';
 import { CATEGORY_NAME_MAX_LENGTH } from '@flowfinance/shared/schemas';
 import { createCategoryQuickAction } from '@/lib/categories/actions';
+import { ManageLink } from '@/components/manage-link';
 import { MONEY_CLASSES } from '@/lib/categories/money-classes';
 import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
 
@@ -20,6 +21,8 @@ const FIELD_CLASS =
  *
  * - `subcategory`: elige el grupo donde va, o «Grupo nuevo» (crea el grupo y la categoría con el mismo nombre).
  * - `group`: el presupuesto reparte por grupo, así que siempre crea un grupo nuevo (con su primera categoría adentro).
+ *
+ * Junto al botón va «Administrar categorías»: la pantalla de Configuración (renombrar, ocultar) en otra pestaña.
  */
 export function CategoryQuickAdd({
   mode,
@@ -87,14 +90,17 @@ export function CategoryQuickAdd({
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1 text-sm text-ff-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        {triggerLabel}
-      </button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1 text-sm text-ff-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {triggerLabel}
+        </button>
+        <ManageLink href="/app/configuracion/categorias" label="Administrar categorías" />
+      </div>
     );
   }
 

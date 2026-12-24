@@ -451,7 +451,14 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     selector de gastos y suscripciones (nuevo y editar) elige el grupo o crea uno nuevo, y en el presupuesto crea un grupo nuevo; todo
     sin salir de la pantalla ni perder lo escrito, y deja la categoría ya seleccionada. Un grupo nuevo se crea con una subcategoría del
     mismo nombre, porque los gastos solo se registran en subcategorías. Componente reutilizable `components/category-quick-add.tsx`
-    y acción `createCategoryQuickAction`. Pendiente: un enlace «Administrar categorías» desde esos formularios.
+    y acción `createCategoryQuickAction`.
+  - **Administrar desde el formulario:** ✅ hecho (2026-12-24, rama `feat/administrar-desde-formularios`, **sin migración**). Junto a
+    «Agregar…» de cada selector hay un enlace «Administrar …» a su pantalla de Configuración: «Administrar categorías» en gastos,
+    suscripciones y presupuesto, y «Administrar bancos / tipos de ingreso / categorías de destino / modalidades de entrega /
+    parentescos» en los selectores de catálogo (cuentas, tarjetas, ingresos, préstamos, contactos). Se abre en **otra pestaña** para no
+    perder lo escrito, y al volver a la pestaña del formulario se refrescan las listas (`router.refresh()` conserva lo escrito), así
+    que lo que se agregó, renombró u ocultó ya aparece. Componente `components/manage-link.tsx`; lo agregado desde el propio
+    formulario se suma sin repetirse (`lib/merge-by-id.ts`). El selector de contactos también ofrece «Administrar contactos».
   - **Suscripciones** (la captura del pedido): «Categoría» usa las categorías de gasto, así que ya se puede ocultar o agregar
     desde Configuración, pero no desde el formulario ni renombrar las predefinidas (p. ej. «Videojuegos / Hobbies»).
     «Frecuencia» **no** pasa a catálogo: cada valor decide cómo se calcula el próximo cobro y el gasto mensual equivalente
