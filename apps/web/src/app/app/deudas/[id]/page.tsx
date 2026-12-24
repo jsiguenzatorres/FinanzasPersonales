@@ -3,9 +3,14 @@ import { notFound } from 'next/navigation';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
 import { TrendingDown } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { deleteDebtAction, createDebtPaymentAction } from '@/lib/debts/actions';
+import {
+  deleteDebtAction,
+  createDebtPaymentAction,
+  linkLoanToDebtAction,
+  unlinkLoanFromDebtAction,
+} from '@/lib/debts/actions';
 import { ConfettiBurst } from '@/components/confetti-burst';
-import { pendingByCurrency } from '@/lib/debts/rules';
+import { linkableLoans, pendingByCurrency } from '@/lib/debts/rules';
 
 const TYPE_LABELS: Record<string, string> = {
   personal_loan: 'Préstamo personal',
@@ -37,7 +42,7 @@ export default async function DebtDetailPage({
   const { data: debt } = await supabase.from('debts').select('*').eq('id', id).single();
   if (!debt) notFound();
 
-  const [{ data: payments }, { data: fundedLoans }] = await Promise.all([
+  const [{ data: payments }, { data: fundedLoans }, { data: activeLoans }] = await Promise.all([
     supabase
       .from('debt_payments')
       .select('*')
@@ -49,8 +54,20 @@ export default async function DebtDetailPage({
       .select('id, person_name, balance, original_amount, currency, status')
       .eq('funded_by_debt_id', id)
       .order('delivery_date', { ascending: false }),
+    // Préstamos activos que se pueden vincular a esta deuda (los que hoy usan otro crédito también: pasan a este).
+    supabase
+      .from('family_loans')
+      .select('id, person_name, balance, original_amount, currency, status, funded_by_debt_id')
+      .eq('status', 'active'),
   ]);
   const pending = pendingByCurrency(fundedLoans ?? []);
+  const candidates = debt.status === 'active' ? linkableLoans(activeLoans ?? [], id) : [];
+  // Nombre del otro crédito que hoy financia a cada candidato, para que se vea qué se está cambiando.
+  const otherDebtIds = [...new Set(candidates.map((l) => l.funded_by_debt_id).filter((d): d is string => !!d))];
+  const { data: otherDebts } = otherDebtIds.length
+    ? await supabase.from('debts').select('id, name').in('id', otherDebtIds)
+    : { data: [] as { id: string; name: string }[] };
+  const otherDebtName = new Map((otherDebts ?? []).map((d) => [d.id, d.name]));
   const money = (n: number, currency: string) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(n);
 
@@ -151,7 +168,7 @@ export default async function DebtDetailPage({
         </Card>
       )}
 
-      {fundedLoans && fundedLoans.length > 0 && (
+      {((fundedLoans && fundedLoans.length > 0) || candidates.length > 0) && (
         <Card>
           <CardContent className="space-y-2 py-5">
             <p className="text-sm font-medium">Préstamos familiares financiados con esta deuda</p>
@@ -159,26 +176,37 @@ export default async function DebtDetailPage({
               Pediste este crédito para prestarlo. Tu patrimonio no cambia: la deuda y lo que te deben ya
               se cuentan cada uno por su lado.
             </p>
-            {fundedLoans.map((l) => (
-              <Link
-                key={l.id}
-                href={`/app/prestamos/${l.id}`}
-                className="flex items-center justify-between text-sm hover:underline"
-              >
-                <span>
-                  {l.person_name}
-                  {l.status !== 'active' && (
-                    <span className="text-muted-foreground">
-                      {' '}
-                      · {l.status === 'paid' ? 'pagado' : 'incobrable'}
-                    </span>
-                  )}
-                </span>
-                <span className="font-mono text-ff-yellow">
-                  {money(l.balance, l.currency)}{' '}
-                  <span className="text-xs text-muted-foreground">de {money(l.original_amount, l.currency)}</span>
-                </span>
-              </Link>
+            {(fundedLoans ?? []).map((l) => (
+              <div key={l.id} className="flex items-center justify-between gap-2 text-sm">
+                <Link href={`/app/prestamos/${l.id}`} className="flex flex-1 items-center justify-between hover:underline">
+                  <span>
+                    {l.person_name}
+                    {l.status !== 'active' && (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        · {l.status === 'paid' ? 'pagado' : 'incobrable'}
+                      </span>
+                    )}
+                  </span>
+                  <span className="font-mono text-ff-yellow">
+                    {money(l.balance, l.currency)}{' '}
+                    <span className="text-xs text-muted-foreground">de {money(l.original_amount, l.currency)}</span>
+                  </span>
+                </Link>
+                <form action={unlinkLoanFromDebtAction}>
+                  <input type="hidden" name="debt_id" value={id} />
+                  <input type="hidden" name="loan_id" value={l.id} />
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs text-muted-foreground"
+                    aria-label={`Quitar a ${l.person_name} de este crédito`}
+                  >
+                    Quitar
+                  </Button>
+                </form>
+              </div>
             ))}
             {pending.length > 0 && (
               <p className="border-t border-border pt-2 text-sm">
@@ -187,6 +215,38 @@ export default async function DebtDetailPage({
                   {pending.map((p) => money(p.amount, p.currency)).join(' + ')}
                 </span>
               </p>
+            )}
+
+            {candidates.length > 0 && (
+              <form action={linkLoanToDebtAction} className="space-y-2 border-t border-border pt-3">
+                <input type="hidden" name="debt_id" value={id} />
+                <Label htmlFor="loan_id">Vincular un préstamo a este crédito</Label>
+                <select
+                  id="loan_id"
+                  name="loan_id"
+                  required
+                  defaultValue=""
+                  className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="" disabled>
+                    Elige un préstamo
+                  </option>
+                  {candidates.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.person_name} · {money(l.balance, l.currency)}
+                      {l.funded_by_debt_id
+                        ? ` · hoy con «${otherDebtName.get(l.funded_by_debt_id) ?? 'otro crédito'}»`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Si el préstamo ya estaba vinculado a otro crédito, pasa a este.
+                </p>
+                <Button type="submit" variant="outline" size="sm">
+                  Vincular préstamo
+                </Button>
+              </form>
             )}
           </CardContent>
         </Card>

@@ -25,6 +25,12 @@ vi.mock('@/lib/contacts/queries', () => ({
   resolveContact: (...args: unknown[]) => resolveContactMock(...args),
 }));
 
+// El crédito al que se vincula un préstamo: cada prueba dice si existe y está activo.
+const resolveDebtMock = vi.fn<(...args: unknown[]) => Promise<{ id: string } | null>>();
+vi.mock('@/lib/debts/queries', () => ({
+  resolveDebt: (...args: unknown[]) => resolveDebtMock(...args),
+}));
+
 // `insert` se puede esperar directamente (alta normal) o encadenar con `.select().single()` (alta rápida).
 const singleMock = vi.fn();
 const insertMock = vi.fn((payload: Record<string, unknown>) => {
@@ -53,7 +59,13 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
 
-const { createDebtAction, createDebtQuickAction, editDebtAction } = await import('./actions');
+const {
+  createDebtAction,
+  createDebtQuickAction,
+  editDebtAction,
+  linkLoanToDebtAction,
+  unlinkLoanFromDebtAction,
+} = await import('./actions');
 
 const USER_ID = '22222222-2222-4222-8222-222222222222';
 const CONTACT_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -92,6 +104,7 @@ beforeEach(() => {
   resolveContactMock.mockResolvedValue(null);
   currentDebt.mockResolvedValue({ data: { contact_id: null } });
   updateEq.mockResolvedValue({ error: null });
+  resolveDebtMock.mockResolvedValue(null);
   singleMock.mockResolvedValue({
     data: {
       id: DEBT_ID,
@@ -290,5 +303,111 @@ describe('deuda existente: acreedor del directorio de contactos', () => {
         credit_reference: 'REF-9',
       }),
     );
+  });
+});
+
+describe('vincular préstamos a un crédito desde la deuda', () => {
+  const LOAN_ID = '55555555-5555-4555-8555-555555555555';
+  const back = `/app/deudas/${DEBT_ID}`;
+  const eqCalls: Array<[string, unknown]> = [];
+  const selectResult = vi.fn();
+  // update(...).eq(...).eq(...) se puede esperar solo (quitar) o seguir con .select() (vincular).
+  const chain: {
+    eq: (column: string, value: unknown) => typeof chain;
+    select: () => Promise<unknown>;
+    then: (resolve: (v: unknown) => unknown) => Promise<unknown>;
+  } = {
+    eq: (column, value) => {
+      eqCalls.push([column, value]);
+      return chain;
+    },
+    select: () => Promise.resolve(selectResult()),
+    then: (resolve) => Promise.resolve(selectResult()).then(resolve),
+  };
+  const form = (fields: Record<string, string>) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    return fd;
+  };
+
+  beforeEach(() => {
+    eqCalls.length = 0;
+    updateEq.mockImplementation((column: string, value: unknown) => chain.eq(column, value));
+    resolveDebtMock.mockResolvedValue({ id: DEBT_ID });
+    selectResult.mockReturnValue({ data: [{ id: LOAN_ID }], error: null });
+  });
+
+  it('vincula el préstamo al crédito (activo) y vuelve a la deuda', async () => {
+    const url = await redirectOf(() =>
+      linkLoanToDebtAction(form({ debt_id: DEBT_ID, loan_id: LOAN_ID })),
+    );
+    expect(url).toBe(back);
+    expect(resolveDebtMock).toHaveBeenCalledWith(mockSupabase, DEBT_ID);
+    expect(updateMock).toHaveBeenCalledWith({ funded_by_debt_id: DEBT_ID });
+    expect(eqCalls).toContainEqual(['id', LOAN_ID]);
+    expect(eqCalls).toContainEqual(['status', 'active']);
+  });
+
+  it('sin elegir un préstamo avisa y no toca nada', async () => {
+    const url = await redirectOf(() => linkLoanToDebtAction(form({ debt_id: DEBT_ID })));
+    expect(url).toContain(`${back}?error=`);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('a un crédito que no existe, no es tuyo o ya no está activo no se vincula nada', async () => {
+    resolveDebtMock.mockResolvedValue(null);
+    const url = await redirectOf(() =>
+      linkLoanToDebtAction(form({ debt_id: DEBT_ID, loan_id: LOAN_ID })),
+    );
+    expect(url).toContain(`${back}?error=`);
+    expect(decodeURIComponent(url)).toContain('crédito activo');
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('un préstamo que no existe, es ajeno o ya no está activo no cambia y se avisa', async () => {
+    selectResult.mockReturnValue({ data: [], error: null });
+    const url = await redirectOf(() =>
+      linkLoanToDebtAction(form({ debt_id: DEBT_ID, loan_id: LOAN_ID })),
+    );
+    expect(url).toContain(`${back}?error=`);
+    expect(decodeURIComponent(url)).toContain('ya no está activo');
+  });
+
+  it('si la base falla, vuelve a la deuda con el aviso', async () => {
+    selectResult.mockReturnValue({ data: null, error: { message: 'falla de la base' } });
+    const url = await redirectOf(() =>
+      linkLoanToDebtAction(form({ debt_id: DEBT_ID, loan_id: LOAN_ID })),
+    );
+    expect(decodeURIComponent(url)).toContain('falla de la base');
+  });
+
+  it('sin crédito no hace nada', async () => {
+    await linkLoanToDebtAction(form({ loan_id: LOAN_ID }));
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('quita el vínculo solo si el préstamo sigue financiado con este crédito', async () => {
+    selectResult.mockReturnValue({ error: null });
+    const url = await redirectOf(() =>
+      unlinkLoanFromDebtAction(form({ debt_id: DEBT_ID, loan_id: LOAN_ID })),
+    );
+    expect(url).toBe(back);
+    expect(updateMock).toHaveBeenCalledWith({ funded_by_debt_id: null });
+    expect(eqCalls).toContainEqual(['id', LOAN_ID]);
+    expect(eqCalls).toContainEqual(['funded_by_debt_id', DEBT_ID]);
+  });
+
+  it('quitar sin los dos datos no hace nada', async () => {
+    await unlinkLoanFromDebtAction(form({ debt_id: DEBT_ID }));
+    await unlinkLoanFromDebtAction(form({ loan_id: LOAN_ID }));
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('si la base falla al quitar, vuelve a la deuda con el aviso', async () => {
+    selectResult.mockReturnValue({ error: { message: 'falla de la base' } });
+    const url = await redirectOf(() =>
+      unlinkLoanFromDebtAction(form({ debt_id: DEBT_ID, loan_id: LOAN_ID })),
+    );
+    expect(decodeURIComponent(url)).toContain('falla de la base');
   });
 });
