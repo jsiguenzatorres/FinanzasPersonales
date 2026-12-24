@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { tripCreateSchema, tripUpdateSchema, tripExpenseCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveCatalogItem } from '@/lib/catalogs/queries';
 
 function parseTripForm(formData: FormData) {
   return {
@@ -115,9 +116,22 @@ export async function createTripExpenseAction(formData: FormData) {
   const tripId = formData.get('trip_id');
   if (typeof tripId !== 'string') return;
 
+  const supabase = await createSupabaseServerClient();
+
+  // La categoría sale del catálogo del usuario; `category` (valor interno) se deduce de su comportamiento.
+  const categoryId = formData.get('category_id');
+  const category =
+    typeof categoryId === 'string' && categoryId
+      ? await resolveCatalogItem(supabase, 'trip_expense_category', categoryId)
+      : null;
+  if (!category) {
+    redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent('Elige la categoría del gasto.'));
+  }
+
   const parsed = tripExpenseCreateSchema.safeParse({
     trip_id: tripId,
-    category: formData.get('category'),
+    category: category.behavior,
+    category_id: category.id,
     description: formData.get('description'),
     amount_local: Number(formData.get('amount_local')),
     currency_local: formData.get('currency_local'),
@@ -130,7 +144,6 @@ export async function createTripExpenseAction(formData: FormData) {
     redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -141,6 +154,7 @@ export async function createTripExpenseAction(formData: FormData) {
     user_id: user.id,
     trip_id: parsed.data.trip_id,
     category: parsed.data.category,
+    category_id: category.id,
     description: parsed.data.description,
     amount_local: parsed.data.amount_local,
     currency_local: parsed.data.currency_local,

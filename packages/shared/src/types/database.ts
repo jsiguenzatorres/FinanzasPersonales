@@ -3838,6 +3838,7 @@ export type Database = {
           amount_home: number | null
           amount_local: number
           category: Database["public"]["Enums"]["trip_expense_category"]
+          category_id: string | null
           created_at: string
           currency_home: string | null
           currency_local: string
@@ -3857,6 +3858,7 @@ export type Database = {
           amount_home?: number | null
           amount_local: number
           category: Database["public"]["Enums"]["trip_expense_category"]
+          category_id?: string | null
           created_at?: string
           currency_home?: string | null
           currency_local: string
@@ -3875,6 +3877,7 @@ export type Database = {
           amount_home?: number | null
           amount_local?: number
           category?: Database["public"]["Enums"]["trip_expense_category"]
+          category_id?: string | null
           created_at?: string
           currency_home?: string | null
           currency_local?: string
@@ -3890,6 +3893,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "trip_expenses_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "trip_expenses_currency_home_fkey"
             columns: ["currency_home"]

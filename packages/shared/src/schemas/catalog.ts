@@ -3,6 +3,7 @@ import { incomeTypeSchema } from './income';
 import { deliveryMethodSchema } from './family-loan';
 import { goalTypeSchema } from './goal';
 import { assetTypeSchema, liabilityTypeSchema } from './net-worth';
+import { tripExpenseCategorySchema } from './trip';
 import { uuidSchema } from './common';
 
 /**
@@ -15,6 +16,7 @@ import { uuidSchema } from './common';
  *  · relationship: parentesco de los contactos (esposo/a, hermano/a, amigo/a…).
  *  · goal_type, asset_type, liability_type: tipos de meta, de activo manual y de deuda o pasivo manual (las deudas y los
  *    pasivos comparten el mismo). Cada uno se apoya en un valor interno del enum de la base (`behavior`).
+ *  · trip_expense_category: categorías de los gastos de un viaje (transporte, hospedaje…), también con valor interno.
  */
 export const CATALOG_KINDS = [
   'bank',
@@ -25,6 +27,7 @@ export const CATALOG_KINDS = [
   'goal_type',
   'asset_type',
   'liability_type',
+  'trip_expense_category',
 ] as const;
 
 export const catalogKindSchema = z.enum(CATALOG_KINDS);
@@ -93,6 +96,21 @@ export const LIABILITY_BEHAVIOR_LABELS: Record<
   other: 'Otra',
 };
 
+/** Categorías de gasto de viaje internas y cómo se llaman: sobre cuál se apoya una categoría propia. */
+export const TRIP_EXPENSE_BEHAVIOR_LABELS: Record<
+  z.infer<typeof tripExpenseCategorySchema>,
+  string
+> = {
+  transport: 'Transporte',
+  lodging: 'Hospedaje',
+  food: 'Comida',
+  activities: 'Actividades',
+  shopping: 'Compras',
+  fees: 'Trámites',
+  insurance: 'Seguro',
+  other: 'Otro',
+};
+
 /**
  * Modalidades de entrega internas y cómo se llaman: sobre cuál se apoya una modalidad propia. De ese valor
  * depende la lógica del préstamo (compra o retiro con tarjeta piden la tarjeta; el retiro avisa de su costo).
@@ -133,13 +151,18 @@ export const catalogItemCreateSchema = z
       behavior: assetTypeSchema.exclude(['cash', 'investment']),
     }),
     z.object({
+      kind: z.literal('trip_expense_category'),
+      label: catalogLabelSchema,
+      behavior: tripExpenseCategorySchema,
+    }),
+    z.object({
       kind: z.literal('liability_type'),
       label: catalogLabelSchema,
       behavior: liabilityTypeSchema.exclude(['credit_card']),
     }),
   ])
   .describe(
-    'Bancos, tipos de ingreso, de meta, de activo y de deuda, categoría y modalidad de entrega de préstamos, y parentescos',
+    'Bancos, tipos de ingreso, de meta, de activo y de deuda, categorías de gasto de viaje, categoría y modalidad de entrega de préstamos, y parentescos',
   );
 
 export type CatalogItemCreateInput = z.infer<typeof catalogItemCreateSchema>;
