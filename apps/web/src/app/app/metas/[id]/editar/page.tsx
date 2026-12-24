@@ -3,6 +3,7 @@ import { GoalForm } from '../../nueva/goal-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { withAccountLabels } from '@/lib/accounts/account-code';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 
 export default async function EditGoalPage({
   params,
@@ -20,12 +21,19 @@ export default async function EditGoalPage({
 
   if (!goal) notFound();
 
+  // Los tipos del usuario más el que la meta ya tiene (aunque esté oculto). Si la meta no trae su tipo del catálogo,
+  // se propone el que corresponde a su valor interno; si tampoco hay, el formulario ofrece dejarlo como está.
+  const goalTypes = await fetchCatalogOptions(supabase, 'goal_type', goal.goal_type_id);
+  const currentTypeId =
+    goal.goal_type_id ?? goalTypes.find((t) => t.behavior === goal.type)?.id ?? '';
+
   return (
     <div className="mx-auto max-w-lg">
       <GoalForm
         accounts={withAccountLabels(accounts)}
         currency={goal.currency}
         spaces={spaces}
+        goalTypes={goalTypes}
         initialValues={{
           id: goal.id,
           name: goal.name,
@@ -38,6 +46,7 @@ export default async function EditGoalPage({
           priority: goal.priority ? String(goal.priority) : '5',
           status: goal.status,
           collab_space_id: goal.collab_space_id ?? undefined,
+          goal_type_id: currentTypeId,
         }}
       />
     </div>

@@ -35,6 +35,8 @@ export interface GoalInitialValues {
   priority: string;
   status: string;
   collab_space_id?: string;
+  /** Tipo del catálogo con el que ya está la meta; vacío si no se puede saber (entonces no se cambia). */
+  goal_type_id?: string;
 }
 
 export function GoalForm({
@@ -47,7 +49,7 @@ export function GoalForm({
   accounts: AccountOption[];
   currency: string;
   spaces: MySpace[];
-  /** Tipos de meta del usuario (solo al crear: el tipo no cambia al editar). */
+  /** Tipos de meta del usuario; al editar incluyen el que la meta ya tiene, aunque esté oculto. */
   goalTypes?: CatalogOption[];
   initialValues?: GoalInitialValues;
 }) {
@@ -81,15 +83,16 @@ export function GoalForm({
             />
           </div>
 
-          {!isEditing && (
-            <CatalogSelect
-              kind="goal_type"
-              name="goal_type_id"
-              label="Tipo"
-              options={goalTypes}
-              required
-            />
-          )}
+          <CatalogSelect
+            kind="goal_type"
+            name="goal_type_id"
+            label="Tipo"
+            options={goalTypes}
+            defaultValue={initialValues?.goal_type_id}
+            // Una meta sin tipo reconocible no debe cambiar de tipo sin querer solo por guardar: se ofrece «dejar como está».
+            emptyLabel={isEditing && !initialValues?.goal_type_id ? 'Dejar como está' : undefined}
+            required={!isEditing || !!initialValues?.goal_type_id}
+          />
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">

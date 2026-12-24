@@ -395,7 +395,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   y **tipos de deuda/pasivo** (las deudas y los pasivos manuales comparten un solo catálogo, porque usan el mismo enum). Es el mismo
   paso «expandir» de los tipos de ingreso: el enum se queda y un trigger lo mantiene coherente con el tipo elegido (`goal_type_id`,
   `asset_type_id`, `liability_type_id`). Un tipo propio se apoya en un valor interno («Se parece a…»); ninguna lógica ni reporte
-  depende de esos valores, solo son etiquetas. Al editar una meta todavía no se puede cambiar su tipo (igual que antes).
+  depende de esos valores, solo son etiquetas. Al editar una meta ya se puede cambiar su tipo (PR 26, sin migración: la acción lo resuelve contra el catálogo del usuario y acepta el que la meta ya tenía aunque esté oculto; un formulario abierto antes del cambio no lo trae y entonces no se toca). Modelo: **Sonnet**.
   ✅ Hechos (PR 23; **la migración `20261224120000` se aplicó a la base remota el 2026-12-24**, con aprobación y copia previa):
   **categorías de gasto de viaje** (`trip_expense_category`, columna `trip_expenses.category_id`; mismo paso «expandir» y mismo
   trigger `sync_enum_catalog`; 8 por usuario, y una propia se apoya en una interna).
@@ -406,8 +406,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   espacios a los que pertenecen (renombrarlo se ve en todos, sin exponer el resto del catálogo), y una guarda nueva
   (`enforce_collab_kind_owner`) impide que un miembro use ese tipo en un espacio propio. Cambia además `sync_enum_catalog` para leer el
   dueño de `owner_id` cuando la tabla no tiene `user_id`.
-  ✅ Preparados (rama `feat/catalogo-preferencias-viaje`; **trae la migración `20261224140000`, que se aplica a la base remota solo con
-  aprobación**; la app nueva lee los elementos que siembra, así que no se despliega antes): **preferencias de viaje**
+  ✅ Hechos (PR 25; **la migración `20261224140000` se aplicó a la base remota el 2026-12-24**, con aprobación y copia previa):
+  **preferencias de viaje**
   (`trip_preference`, 8 por usuario, **sin columna ni enum nuevos**: una preferencia solo vive dentro del itinerario ya generado,
   `trips.ai_itinerary`). Diseño: el **nombre del elemento es la frase que lee Neto** (sin campo aparte ni comportamiento), así que renombrar
   o agregar una preferencia cambia lo que se le pide al modelo; los nombres sembrados son las frases que ya se le enviaban («Naturaleza y aire
