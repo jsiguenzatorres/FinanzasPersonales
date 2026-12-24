@@ -5,6 +5,7 @@ import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { cardOptionLabel } from '@/lib/credit-cards/movement';
 import { fetchHiddenCategoryIds, fetchVisibleGroups, includeCurrentCategory } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
+import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 import { fetchPlanForTransaction } from '@/lib/installments/queries';
 import { withAccountLabels } from '@/lib/accounts/account-code';
 
@@ -17,7 +18,7 @@ export default async function EditExpensePage({
   const supabase = await createSupabaseServerClient();
   const hiddenIdsPromise = fetchHiddenCategoryIds(supabase);
 
-  const [{ data: expense }, { data: categoryRows }, { data: accounts }, { data: currencies }, { data: cards }, spaces, hiddenCategoryIds, categoryGroups] =
+  const [{ data: expense }, { data: categoryRows }, { data: accounts }, { data: currencies }, { data: cards }, spaces, hiddenCategoryIds, categoryGroups, names] =
     await Promise.all([
       supabase.from('transactions').select('*').eq('id', id).is('deleted_at', null).single(),
       supabase
@@ -39,6 +40,7 @@ export default async function EditExpensePage({
       getMySpaces(),
       hiddenIdsPromise,
       hiddenIdsPromise.then((ids) => fetchVisibleGroups(supabase, ids)),
+      fetchCategoryNameOverrides(supabase),
     ]);
 
   if (!expense) notFound();
@@ -63,9 +65,9 @@ export default async function EditExpensePage({
       ? await supabase.from('categories').select('id, name').in('id', parentIds)
       : { data: [] as { id: string; name: string }[] };
 
-  const parentMap = new Map((parents ?? []).map((p) => [p.id, p.name]));
+  const parentMap = new Map(applyCategoryNames(parents ?? [], names).map((p) => [p.id, p.name]));
 
-  const categories = (rawCategories ?? []).map((c) => ({
+  const categories = applyCategoryNames(rawCategories ?? [], names).map((c) => ({
     id: c.id,
     name: c.name,
     groupName: (c.parent_id && parentMap.get(c.parent_id)) || 'Otros',

@@ -79,3 +79,26 @@ describe('fetchVisibleGroups', () => {
     expect(await fetchVisibleGroups(fakeClient({}).client, new Set())).toEqual([]);
   });
 });
+
+describe('nombres propios del usuario', () => {
+  it('la categoría actual que se vuelve a ofrecer sale con el nombre que el usuario le puso', async () => {
+    const oculta = { id: 'gas', name: 'Gas', parent_id: 'hogar' };
+    const { client } = fakeClient({
+      categories: oculta,
+      user_category_overrides: [{ category_id: 'gas', name: 'Gas del hogar' }],
+    });
+    expect(await includeCurrentCategory(client, [CAFE], 'gas')).toEqual([CAFE, { ...oculta, name: 'Gas del hogar' }]);
+  });
+
+  it('los grupos que se ofrecen al agregar una categoría salen con el nombre que el usuario les puso', async () => {
+    const { client } = fakeClient({
+      categories: [
+        { id: 'comida', name: 'Comida', icon: '🍽️' },
+        { id: 'hogar', name: 'Hogar', icon: '🏠' },
+      ],
+      user_category_overrides: [{ category_id: 'comida', name: 'Alimentos' }],
+    });
+    const grupos = await fetchVisibleGroups(client, new Set());
+    expect(grupos.map((g) => g.name)).toEqual(['Alimentos', 'Hogar']);
+  });
+});

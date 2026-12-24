@@ -3,11 +3,12 @@ import { Button, Card, CardContent } from '@flowfinance/ui';
 import { Receipt, Trash2 } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteExpenseAction } from '@/lib/expenses/actions';
+import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
 export default async function ExpensesPage() {
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: expenses }, { data: categories }] = await Promise.all([
+  const [{ data: expenses }, { data: categories }, names] = await Promise.all([
     supabase
       .from('transactions')
       .select('id, amount, currency, merchant_name, description, transaction_date, category_id')
@@ -16,9 +17,10 @@ export default async function ExpensesPage() {
       .order('transaction_date', { ascending: false })
       .order('created_at', { ascending: false }),
     supabase.from('categories').select('id, name'),
+    fetchCategoryNameOverrides(supabase),
   ]);
 
-  const categoryMap = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const categoryMap = new Map(applyCategoryNames(categories ?? [], names).map((c) => [c.id, c.name]));
 
   const grouped: Record<string, NonNullable<typeof expenses>> = {};
   for (const e of expenses ?? []) {

@@ -59,6 +59,11 @@ function normalize(name: string): string {
     .toLowerCase();
 }
 
+/** ¿Son el mismo nombre? Sin distinguir mayúsculas, tildes ni espacios de más. */
+export function sameName(a: string, b: string): boolean {
+  return normalize(a) === normalize(b);
+}
+
 /** ¿Ya hay una categoría con ese nombre entre las hermanas? Sin distinguir mayúsculas, tildes ni espacios de más. */
 export function hasDuplicateName(siblings: { id: string; name: string }[], name: string, ignoreId?: string): boolean {
   const wanted = normalize(name);

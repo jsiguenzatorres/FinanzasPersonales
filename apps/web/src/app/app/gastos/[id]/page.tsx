@@ -7,6 +7,7 @@ import { listAttachments } from '@/lib/attachments/actions';
 import { AttachmentsSection } from '@/components/attachments-section';
 import { InstallmentSummary } from '@/components/installment-summary';
 import { fetchPlanForTransaction, todayIso } from '@/lib/installments/queries';
+import { withCategoryNames } from '@/lib/categories/names';
 
 export default async function ExpenseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,10 +22,10 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
 
   if (!expense) notFound();
 
-  const [{ data: category }, attachments, { data: linkedLoan }, plan] = await Promise.all([
+  const [{ data: categoryRow }, attachments, { data: linkedLoan }, plan] = await Promise.all([
     expense.category_id
-      ? supabase.from('categories').select('name').eq('id', expense.category_id).single()
-      : Promise.resolve({ data: null as { name: string } | null }),
+      ? supabase.from('categories').select('id, name').eq('id', expense.category_id).single()
+      : Promise.resolve({ data: null as { id: string; name: string } | null }),
     listAttachments('transaction', id),
     supabase
       .from('family_loans')
@@ -33,6 +34,8 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
       .maybeSingle(),
     fetchPlanForTransaction(supabase, id),
   ]);
+  // El nombre que el usuario le puso a la categoría (si es del sistema y la renombró).
+  const [category] = categoryRow ? await withCategoryNames(supabase, [categoryRow]) : [];
   const { data: planCard } = plan
     ? await supabase
         .from('credit_cards')

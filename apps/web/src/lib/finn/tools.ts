@@ -48,17 +48,29 @@ export async function executeFinnTool(
       const period = String(args.period ?? 'current_month');
       const { start, end } = resolvePeriod(period);
 
-      const { data: categories } = await supabase
-        .from('categories')
-        .select('id')
+      // Si el usuario le puso su propio nombre a una categoría del sistema, se busca primero ese nombre;
+      // si no, el de la categoría.
+      const { data: renamed } = await supabase
+        .from('user_category_overrides')
+        .select('category_id')
+        .eq('user_id', userId)
         .ilike('name', categoryName)
         .limit(1);
 
-      if (!categories || categories.length === 0) {
+      let categoryId = renamed?.[0]?.category_id;
+      if (!categoryId) {
+        const { data: categories } = await supabase
+          .from('categories')
+          .select('id')
+          .ilike('name', categoryName)
+          .limit(1);
+        categoryId = categories?.[0]?.id;
+      }
+
+      if (!categoryId) {
         return { error: `No encontré la categoría "${categoryName}"` };
       }
 
-      const categoryId = categories[0]!.id;
       const { data: txs } = await supabase
         .from('transactions')
         .select('amount')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasDuplicateName, planVisibilityChange, withoutHidden, type CategoryNode } from './rules';
+import { hasDuplicateName, planVisibilityChange, sameName, withoutHidden, type CategoryNode } from './rules';
 
 const nodo = (id: string, parent_id: string | null, is_system: boolean): CategoryNode => ({
   id,
@@ -78,5 +78,16 @@ describe('hasDuplicateName', () => {
   it('al renombrar se ignora la propia categoría', () => {
     expect(hasDuplicateName(hermanas, 'Restaurantes', '1')).toBe(false);
     expect(hasDuplicateName(hermanas, 'Restaurantes', '2')).toBe(true);
+  });
+});
+
+describe('sameName', () => {
+  it('ignora mayúsculas, tildes y espacios de más', () => {
+    expect(sameName('Cafeterías', '  cafeterias ')).toBe(true);
+    expect(sameName('Videojuegos  / Hobbies', 'videojuegos / hobbies')).toBe(true);
+  });
+
+  it('distingue nombres distintos', () => {
+    expect(sameName('Cine', 'Cines')).toBe(false);
   });
 });

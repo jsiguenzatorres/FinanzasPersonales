@@ -2,13 +2,14 @@ import { SubscriptionForm } from './subscription-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchHiddenCategoryIds, fetchVisibleGroups } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
+import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
 export default async function NewSubscriptionPage() {
   const supabase = await createSupabaseServerClient();
 
   const hiddenIdsPromise = fetchHiddenCategoryIds(supabase);
 
-  const [{ data: categories }, hiddenCategoryIds, categoryGroups] = await Promise.all([
+  const [{ data: categories }, hiddenCategoryIds, categoryGroups, names] = await Promise.all([
     supabase
       .from('categories')
       .select('id, name')
@@ -17,12 +18,13 @@ export default async function NewSubscriptionPage() {
       .order('name'),
     hiddenIdsPromise,
     hiddenIdsPromise.then((ids) => fetchVisibleGroups(supabase, ids)),
+    fetchCategoryNameOverrides(supabase),
   ]);
 
   return (
     <div className="mx-auto max-w-lg">
       <SubscriptionForm
-        categories={withoutHidden(categories ?? [], hiddenCategoryIds)}
+        categories={applyCategoryNames(withoutHidden(categories ?? [], hiddenCategoryIds), names)}
         categoryGroups={categoryGroups}
       />
     </div>

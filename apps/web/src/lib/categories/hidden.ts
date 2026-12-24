@@ -1,6 +1,7 @@
 import type { createSupabaseServerClient } from '@/lib/supabase/server';
 import { withoutHidden } from './rules';
 import type { GroupRef } from './quick-types';
+import { withCategoryNames } from './names';
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -33,7 +34,7 @@ export async function includeCurrentCategory(
 ): Promise<CategoryOption[]> {
   if (!currentId || options.some((option) => option.id === currentId)) return options;
   const { data } = await supabase.from('categories').select('id, name, parent_id').eq('id', currentId).maybeSingle();
-  return data ? [...options, data] : options;
+  return data ? [...options, ...(await withCategoryNames(supabase, [data]))] : options;
 }
 
 /**
@@ -51,5 +52,5 @@ export async function fetchVisibleGroups(
     .is('archived_at', null)
     .order('sort_order')
     .order('name');
-  return withoutHidden(data ?? [], hiddenIds);
+  return withCategoryNames(supabase, withoutHidden(data ?? [], hiddenIds));
 }

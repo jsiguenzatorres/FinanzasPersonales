@@ -4,6 +4,7 @@ import { ChevronLeft, Eye, EyeOff, Pencil, Tags } from 'lucide-react';
 import { CATEGORY_NAME_MAX_LENGTH } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { SubmitButton } from '@/components/submit-button';
+import { RenameForMe } from './rename-for-me';
 import { MONEY_CLASSES, MONEY_CLASS_LABELS } from '@/lib/categories/money-classes';
 import {
   createCategoryAction,
@@ -23,6 +24,8 @@ interface CategoryRow {
   is_system: boolean;
   archived_at: string | null;
   sort_order: number;
+  /** Solo si el usuario renombró esta categoría del sistema: el nombre original (`name` ya trae el suyo). */
+  original_name: string | null;
 }
 
 function VisibilityButton({ id, hidden, label }: { id: string; hidden: boolean; label: string }) {
@@ -93,11 +96,16 @@ function CategoryLine({ category, groupHidden }: { category: CategoryRow; groupH
           <p className="text-xs text-muted-foreground">
             {MONEY_CLASS_LABELS[category.money_class] ?? category.money_class}
             {category.is_system ? '' : ' · Propia'}
+            {category.original_name ? ` · Original: ${category.original_name}` : ''}
             {hidden ? ' · Oculta' : ''}
           </p>
         </div>
         <div className="flex items-center gap-1">
-          {!category.is_system && <EditCategory category={category} />}
+          {category.is_system ? (
+            <RenameForMe id={category.id} name={category.name} originalName={category.original_name} />
+          ) : (
+            <EditCategory category={category} />
+          )}
           <VisibilityButton id={category.id} hidden={hidden} label={category.name} />
         </div>
       </div>
@@ -108,21 +116,29 @@ function CategoryLine({ category, groupHidden }: { category: CategoryRow; groupH
 export default async function CategoriesSettingsPage() {
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: rows }, { data: hiddenRows }] = await Promise.all([
+  const [{ data: rows }, { data: hiddenRows }, { data: renamedRows }] = await Promise.all([
     supabase
       .from('categories')
       .select('id, parent_id, name, icon, money_class, is_system, archived_at, sort_order')
       .order('sort_order')
       .order('name'),
     supabase.from('user_hidden_categories').select('category_id'),
+    supabase.from('user_category_overrides').select('category_id, name'),
   ]);
 
   const hiddenSystem = new Set((hiddenRows ?? []).map((r) => r.category_id));
+  // Los nombres que el usuario le puso a las categorías del sistema: se muestran ellos y se guarda el original aparte.
+  const renamed = new Map((renamedRows ?? []).map((r) => [r.category_id, r.name]));
   // Una categoría del sistema se oculta con una fila aparte; una propia, archivándola. Aquí las dos se ven igual.
-  const categories: CategoryRow[] = (rows ?? []).map((c) => ({
-    ...c,
-    archived_at: c.is_system && hiddenSystem.has(c.id) ? 'oculta' : c.archived_at,
-  }));
+  const categories: CategoryRow[] = (rows ?? []).map((c) => {
+    const own = c.is_system ? renamed.get(c.id) : undefined;
+    return {
+      ...c,
+      name: own ?? c.name,
+      original_name: own === undefined ? null : c.name,
+      archived_at: c.is_system && hiddenSystem.has(c.id) ? 'oculta' : c.archived_at,
+    };
+  });
 
   const groups = categories.filter((c) => !c.parent_id);
   const childrenOf = (id: string) => categories.filter((c) => c.parent_id === id);
@@ -140,8 +156,9 @@ export default async function CategoriesSettingsPage() {
         </Link>
         <h1 className="font-display text-2xl">Categorías de gasto</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Agrega las tuyas, renómbralas y oculta las que no usas. Ocultar no borra nada: tus gastos anteriores conservan su
-          categoría y puedes volver a mostrarla cuando quieras.
+          Agrega las tuyas, renombra las que quieras (las predefinidas cambian solo para ti) y oculta las que no usas.
+          Ni renombrar ni ocultar borran nada: tus gastos anteriores conservan su categoría y puedes volver atrás cuando
+          quieras.
         </p>
       </div>
 
@@ -224,11 +241,16 @@ export default async function CategoriesSettingsPage() {
                     <p className="text-xs text-muted-foreground">
                       {children.length} {children.length === 1 ? 'categoría' : 'categorías'}
                       {group.is_system ? '' : ' · Grupo propio'}
+                      {group.original_name ? ` · Original: ${group.original_name}` : ''}
                       {groupHidden ? ' · Oculto' : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
-                    {!group.is_system && <EditCategory category={group} />}
+                    {group.is_system ? (
+                      <RenameForMe id={group.id} name={group.name} originalName={group.original_name} />
+                    ) : (
+                      <EditCategory category={group} />
+                    )}
                     <VisibilityButton id={group.id} hidden={groupHidden} label={group.name} />
                   </div>
                 </div>

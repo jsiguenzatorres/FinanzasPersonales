@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
+import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
 export default async function NewBudgetPage() {
   const supabase = await createSupabaseServerClient();
@@ -10,10 +11,13 @@ export default async function NewBudgetPage() {
 
   // Se leen todas (incluso archivadas) para que el gasto de subcategorías ocultas siga sumando a su grupo;
   // solo se ofrecen para presupuestar los grupos que el usuario no ocultó.
-  const [{ data: allCategories }, hiddenCategoryIds] = await Promise.all([
+  const [{ data: storedCategories }, hiddenCategoryIds, names] = await Promise.all([
     supabase.from('categories').select('id, name, icon, parent_id, archived_at'),
     fetchHiddenCategoryIds(supabase),
+    fetchCategoryNameOverrides(supabase),
   ]);
+  // Con el nombre que el usuario ve (si renombró alguna del sistema).
+  const allCategories = applyCategoryNames(storedCategories ?? [], names);
 
   const unavailableIds = new Set([
     ...hiddenCategoryIds,
