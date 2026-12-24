@@ -289,6 +289,11 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       3) alta con vista previa y lectura (**Sonnet**); 4) editar/cancelar y casos de borde (**Sonnet** + revisión de **Opus**);
       5) comisión, primer periodo, «cuota real del banco», liquidación anticipada (**Sonnet/Haiku**). Antes del paso 2 conviene
       validar los supuestos con una compra real a cuotas con interés (monto, tasa, cuotas y la primera cuota del estado de cuenta).
+    - ✅ **Hecho (2026-12-24, PR 30, sin migración): paso 1 de las cuotas con interés** — la matemática pura
+      (`installmentSchedule`, `planProgress` con tasa, `planInterest`, `effectiveAnnualRate`), contrastada con los préstamos
+      (280 combinaciones, mismos centavos) y sin cambios para planes sin intereses; aún no se ve en ninguna pantalla ni se guarda nada.
+      Siguiente: paso 2 (migración + función de registro + pgTAP), que solo se aplica a la base con aprobación y respaldo, y antes
+      conviene validar los supuestos con una compra real (monto, tasa, cuotas y la primera cuota del estado de cuenta).
     - **Pendiente:** usar los estados de cuenta (`cc_statements`) para el interés y los cortes cuando existan.
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
