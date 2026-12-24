@@ -32,6 +32,7 @@ export function CatalogSelect({
   defaultValue,
   required = false,
   emptyLabel,
+  value: controlledValue,
   onChange,
 }: {
   kind: ManagedKind;
@@ -42,6 +43,11 @@ export function CatalogSelect({
   required?: boolean;
   /** Texto de la opción vacía, p. ej. «Sin banco». Sin esto, hay que elegir uno. */
   emptyLabel?: string;
+  /**
+   * Para que la pantalla elija por el usuario (p. ej. una sugerencia de Neto): si se da, manda sobre lo elegido a mano
+   * y la pantalla lo cambia desde `onChange`. Sin esto el selector lleva su propia cuenta, a partir de `defaultValue`.
+   */
+  value?: string;
   /** Avisa de la opción elegida (null si se eligió «ninguno»), también cuando se acaba de crear una. */
   onChange?: (option: CatalogOption | null) => void;
 }) {
@@ -51,7 +57,8 @@ export function CatalogSelect({
   // Lo agregado desde este formulario; la lista que se ve es la del servidor más esto (que puede cambiar al refrescar).
   const [added, setAdded] = useState<CatalogOption[]>([]);
   const items = mergeById(options, added);
-  const [value, setValue] = useState(defaultValue ?? (emptyLabel ? '' : (options[0]?.id ?? '')));
+  const [ownValue, setValue] = useState(defaultValue ?? (emptyLabel ? '' : (options[0]?.id ?? '')));
+  const value = controlledValue ?? ownValue;
 
   const [open, setOpen] = useState(false);
   const [newLabel, setNewLabel] = useState('');

@@ -382,8 +382,14 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   «Agregar tipo de ingreso» dentro de los formularios de cuentas, tarjetas e ingresos; la lista y el detalle de ingresos muestran el
   nombre que el usuario le puso al tipo. Un tipo propio se apoya en uno de los 8 valores internos («Se cuenta como…»), así que los
   reportes por tipo siguen cuadrando. El clasificador de Neto (`buildClassifyIncomePrompt`) acepta los tipos del usuario
-  (`user_types`) y `resolveUserIncomeType` devuelve el elegido; aún no hay pantalla que lo llame. Sin migración nueva (la base ya
-  estaba aplicada). ✅ También la **categoría de destino** y la **modalidad de entrega** de los préstamos (rama
+  (`user_types`) y `resolveUserIncomeType` devuelve el elegido. ✅ Ya hay pantalla que lo llame (PR 27, sin migración): el
+  formulario de ingresos (crear y editar) tiene el botón «✨ Sugerir tipo con IA», que ejecuta la acción de servidor
+  `classifyIncomeType` (`lib/income/classify.ts`): Neto elige SOLO entre los tipos activos del usuario, el elegido queda
+  seleccionado, se muestra con su confianza y su razón, y el usuario puede cambiarlo; si el modelo nombra algo fuera de la lista no se
+  sugiere nada. Es un botón (no automático al escribir) para que la IA y su costo se usen solo cuando el usuario lo pide, igual que la
+  sugerencia de categoría de gastos. Modelo: **Sonnet**. Quedan fuera, por decisión de diseño pendiente (**Opus/Fable** si se aborda):
+  el límite diario por plan de la especificación (§7.4, hoy no existe en ningún flujo de IA) y guardar las correcciones del usuario
+  para medir qué tan bueno es el clasificador (§7.3). Sin migración nueva (la base ya estaba aplicada). ✅ También la **categoría de destino** y la **modalidad de entrega** de los préstamos (rama
   `feat/catalogos-prestamos`). ✅ También el **directorio de contactos** y los **parentescos** (rama `feat/contactos`).
   ✅ También el **vínculo préstamo–crédito** y la **referencia del crédito** (rama `feat/vinculo-prestamo-credito`, sin migración nueva).
   ✅ También las **cuotas sin intereses** (rama `feat/cuotas-sin-intereses`, sin migración nueva) y **elegir o cambiar el contacto al
