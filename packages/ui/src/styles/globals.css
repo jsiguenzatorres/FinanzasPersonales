@@ -39,6 +39,11 @@
     --ff-yellow: 42 64% 34%;
     --ff-orange: 30 68% 41%;
     --ff-purple: 272 30% 42%;
+
+    /* Series de los gráficos del panel (gasto / ingreso). No son verde y rojo a propósito: con daltonismo
+       esos dos se confunden. Validados sobre --card en ambos modos. */
+    --panel-expense: #b65a35;
+    --panel-income: #257de0;
   }
 
   .dark {
@@ -64,6 +69,9 @@
     --ff-yellow: 42 55% 55%;
     --ff-orange: 30 60% 56%;
     --ff-purple: 272 35% 62%;
+
+    --panel-expense: #ce6a46;
+    --panel-income: #338ced;
   }
 }
 

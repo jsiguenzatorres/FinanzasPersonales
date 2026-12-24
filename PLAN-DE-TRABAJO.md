@@ -307,8 +307,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     - ✅ **Hecho (2026-12-24, sin migración): paso 4 de las cuotas con interés — editar, cancelar y eliminar la compra (**Sonnet**, con revisión
       independiente de los casos que mueven dinero).** Un plan con intereses se edita (cuotas, primer corte y tasa) solo mientras no se haya
       registrado su primer interés; cancelar registra antes el interés ya facturado y lo conserva; eliminar la compra quita también sus
-      intereses registrados (la deuda de la tarjeta baja capital e intereses y, al registrarla de nuevo, no se duplica). **Siguiente (paso 5,
-      cada punto con tu visto bueno):** comisión/seguro, interés del primer periodo, «cuota real del banco», liquidación anticipada y un
+      intereses registrados (la deuda de la tarjeta baja capital e intereses y, al registrarla de nuevo, no se duplica). **Paso 5, aplazado por el
+      usuario (2026-12-24), cada punto con su visto bueno:** comisión/seguro, interés del primer periodo, «cuota real del banco», liquidación anticipada y un
       candado en la base para cerrar la ventana de milisegundos entre revisar y guardar una edición (migración).
     - **Pendiente:** usar los estados de cuenta (`cc_statements`) para el interés y los cortes cuando existan.
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
@@ -607,6 +607,10 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
 - 8 widgets personalizables (drag & drop con `dnd-kit`)
 - Patrimonio neto live, flujo del mes, alertas, metas, presupuesto, liquidez, FINN brief, FlowScore
 - KPIs visibles directamente
+- ✅ **Hecho (2026-12-24, sin migración): panel de movimientos en el inicio** — KPIs, viñetas, gráficos y resumen que se filtran, agrupan y
+  cambian de período juntos (semana a año, o fechas propias), pensado para el celular. Reemplaza a «Flujo del mes» y corrige que los gastos
+  no incluían las compras con tarjeta de crédito. Diseño y reglas en `docs/modules/mod-01-dashboard.md` §2.2.
+  - **Pendiente:** vistas guardadas con nombre (**Sonnet**); sumas en SQL si hay usuarios con más de unos 10,000 movimientos (**Opus**).
 - Realtime subscriptions de Supabase para actualizar al instante
 
 ### MOD-03 — Presupuesto híbrido

@@ -5,3 +5,5 @@ export * from './amortization';
 export * from './debt-payoff';
 export * from './next-occurrence';
 export * from './installments';
+export * from './periods';
+export * from './pivot';
