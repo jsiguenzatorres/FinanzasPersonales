@@ -10,6 +10,8 @@ import { createDebtAction, editDebtAction } from '@/lib/debts/actions';
 
 export interface DebtInitialValues {
   id: string;
+  /** Acreedor del directorio al que está vinculada la deuda; vacío si se escribió a mano. */
+  contact_id: string;
   name: string;
   creditor: string;
   type: string;
@@ -41,14 +43,17 @@ export function DebtForm({
   relationships = [],
 }: {
   initialValues?: DebtInitialValues;
-  /** Acreedores guardados en el directorio de contactos; solo al crear una deuda. */
+  /** Acreedores guardados en el directorio de contactos. */
   contacts?: ContactOption[];
   /** Parentescos del usuario, para agregar un contacto sin salir del formulario. */
   relationships?: CatalogOption[];
 }) {
   const isEditing = !!initialValues;
   // Acreedor elegido del directorio: su nombre se muestra y el servidor lo lee del contacto; sin él se escribe a mano.
-  const [contact, setContact] = useState<ContactOption | null>(null);
+  // Al editar arranca con el contacto al que la deuda ya está vinculada.
+  const [contact, setContact] = useState<ContactOption | null>(
+    contacts.find((c) => c.id === initialValues?.contact_id) ?? null,
+  );
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -73,14 +78,13 @@ export function DebtForm({
             <Input id="name" name="name" required placeholder="Préstamo Banco Agrícola" defaultValue={initialValues?.name} />
           </div>
 
-          {!isEditing && (
-            <ContactSelect
-              role="creditor"
-              contacts={contacts}
-              relationships={relationships}
-              onChange={setContact}
-            />
-          )}
+          <ContactSelect
+            role="creditor"
+            contacts={contacts}
+            relationships={relationships}
+            defaultValue={initialValues?.contact_id ?? ''}
+            onChange={setContact}
+          />
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">

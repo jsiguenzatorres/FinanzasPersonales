@@ -45,18 +45,21 @@ export function ContactSelect({
   role,
   contacts,
   relationships,
+  defaultValue = '',
   onChange,
 }: {
   role: ContactRole;
   contacts: ContactOption[];
   relationships: CatalogOption[];
+  /** Contacto que ya está elegido al abrir el formulario (al editar un registro vinculado); vacío = a mano. */
+  defaultValue?: string;
   /** Avisa del contacto elegido (null si se eligió escribir a mano), también cuando se acaba de crear uno. */
   onChange: (contact: ContactOption | null) => void;
 }) {
   const uid = useId();
   const text = ROLE_TEXT[role];
   const [items, setItems] = useState<ContactOption[]>(contacts);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(defaultValue);
 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');

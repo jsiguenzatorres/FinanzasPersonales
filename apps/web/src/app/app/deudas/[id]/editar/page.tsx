@@ -1,5 +1,7 @@
 import { notFound } from 'next/navigation';
 import { DebtForm } from '../../nueva/debt-form';
+import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { fetchContactOptions } from '@/lib/contacts/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export default async function EditDebtPage({
@@ -13,10 +15,18 @@ export default async function EditDebtPage({
   const { data: debt } = await supabase.from('debts').select('*').eq('id', id).single();
   if (!debt) notFound();
 
+  const [contacts, relationships] = await Promise.all([
+    fetchContactOptions(supabase, 'creditor', debt.contact_id),
+    fetchCatalogOptions(supabase, 'relationship'),
+  ]);
+
   return (
     <div className="mx-auto max-w-lg">
       <DebtForm
+        contacts={contacts}
+        relationships={relationships}
         initialValues={{
+          contact_id: debt.contact_id ?? '',
           id: debt.id,
           name: debt.name,
           creditor: debt.creditor,

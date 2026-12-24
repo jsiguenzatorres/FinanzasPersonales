@@ -142,7 +142,32 @@ export async function editDebtAction(formData: FormData) {
   const debtId = formData.get('debt_id');
   if (typeof debtId !== 'string') return;
 
-  const raw = { ...parseDebtForm(formData), status: formData.get('status') || undefined };
+  const supabase = await createSupabaseServerClient();
+
+  // Si eligió un acreedor del directorio, el nombre sale del contacto (no de lo que llegue escrito); sin contacto se
+  // guarda el escrito a mano y la deuda queda sin vincular. Se acepta el contacto que la deuda ya tenía aunque se
+  // haya archivado después.
+  const contactId = formText(formData.get('contact_id'));
+  let contact: Awaited<ReturnType<typeof resolveContact>> = null;
+  if (contactId) {
+    const { data: current } = await supabase
+      .from('debts')
+      .select('contact_id')
+      .eq('id', debtId)
+      .maybeSingle();
+    contact = await resolveContact(supabase, contactId, 'creditor', current?.contact_id);
+    if (!contact) {
+      redirect(
+        `/app/deudas/${debtId}/editar?error=` + encodeURIComponent(contactErrorMessage('creditor')),
+      );
+    }
+  }
+
+  const raw = {
+    ...parseDebtForm(formData),
+    ...(contact ? { creditor: contact.name } : {}),
+    status: formData.get('status') || undefined,
+  };
   const parsed = debtUpdateSchema.safeParse(raw);
 
   if (!parsed.success) {
@@ -150,12 +175,12 @@ export async function editDebtAction(formData: FormData) {
     redirect(`/app/deudas/${debtId}/editar?error=` + encodeURIComponent(message));
   }
 
-  const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from('debts')
     .update({
       name: parsed.data.name,
       creditor: parsed.data.creditor,
+      contact_id: contact?.id ?? null,
       type: parsed.data.type,
       original_amount: parsed.data.original_amount,
       current_balance: parsed.data.current_balance,

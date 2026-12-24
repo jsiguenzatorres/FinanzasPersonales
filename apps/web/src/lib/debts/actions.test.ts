@@ -34,15 +34,26 @@ const insertMock = vi.fn((payload: Record<string, unknown>) => {
     then: (resolve: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve),
   };
 });
+// Edición: lectura del contacto actual (select...eq...maybeSingle) y cambio (update...eq).
+const currentDebt = vi.fn();
+const updateEq = vi.fn();
+const updateMock = vi.fn((payload: Record<string, unknown>) => {
+  void payload;
+  return { eq: updateEq };
+});
 const mockSupabase = {
   auth: { getUser: vi.fn() },
-  from: vi.fn(() => ({ insert: insertMock })),
+  from: vi.fn(() => ({
+    insert: insertMock,
+    update: updateMock,
+    select: () => ({ eq: () => ({ maybeSingle: currentDebt }) }),
+  })),
 };
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
 
-const { createDebtAction, createDebtQuickAction } = await import('./actions');
+const { createDebtAction, createDebtQuickAction, editDebtAction } = await import('./actions');
 
 const USER_ID = '22222222-2222-4222-8222-222222222222';
 const CONTACT_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -79,6 +90,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
   resolveContactMock.mockResolvedValue(null);
+  currentDebt.mockResolvedValue({ data: { contact_id: null } });
+  updateEq.mockResolvedValue({ error: null });
   singleMock.mockResolvedValue({
     data: {
       id: DEBT_ID,
@@ -199,5 +212,83 @@ describe('alta rápida de un crédito desde un préstamo', () => {
     singleMock.mockResolvedValue({ data: null, error: { message: 'detalle interno' } });
     const result = await createDebtQuickAction(quick);
     expect(result).toEqual({ ok: false, error: 'No se pudo guardar. Inténtalo de nuevo.' });
+  });
+});
+
+describe('deuda existente: acreedor del directorio de contactos', () => {
+  const OLD_CONTACT = 'abababab-abab-4bab-8bab-abababababab';
+  const cooperativa = {
+    id: CONTACT_ID,
+    name: 'Cooperativa Ejemplo',
+    email: null,
+    phone: null,
+    relationship: null,
+  };
+  const edicion = (extra: Record<string, string> = {}) => {
+    const fd = deuda({ debt_id: DEBT_ID, ...extra });
+    return fd;
+  };
+
+  it('al elegir otro contacto, el acreedor sale del contacto y la deuda se vincula a él', async () => {
+    resolveContactMock.mockResolvedValue(cooperativa);
+    const url = await redirectOf(() => editDebtAction(edicion({ contact_id: CONTACT_ID })));
+    expect(url).toBe(`/app/deudas/${DEBT_ID}`);
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ creditor: 'Cooperativa Ejemplo', contact_id: CONTACT_ID }),
+    );
+  });
+
+  it('acepta el contacto que la deuda ya tenía aunque se haya archivado', async () => {
+    currentDebt.mockResolvedValue({ data: { contact_id: CONTACT_ID } });
+    resolveContactMock.mockResolvedValue(cooperativa);
+    await redirectOf(() => editDebtAction(edicion({ contact_id: CONTACT_ID })));
+    expect(resolveContactMock).toHaveBeenCalledWith(
+      mockSupabase,
+      CONTACT_ID,
+      'creditor',
+      CONTACT_ID,
+    );
+  });
+
+  it('un contacto distinto del que tenía se valida como nuevo', async () => {
+    currentDebt.mockResolvedValue({ data: { contact_id: OLD_CONTACT } });
+    resolveContactMock.mockResolvedValue(cooperativa);
+    await redirectOf(() => editDebtAction(edicion({ contact_id: CONTACT_ID })));
+    expect(resolveContactMock).toHaveBeenCalledWith(
+      mockSupabase,
+      CONTACT_ID,
+      'creditor',
+      OLD_CONTACT,
+    );
+  });
+
+  it('un contacto que no existe, está oculto o no es acreedor vuelve al formulario sin guardar', async () => {
+    const url = await redirectOf(() => editDebtAction(edicion({ contact_id: CONTACT_ID })));
+    expect(url).toContain(`/app/deudas/${DEBT_ID}/editar?error=`);
+    expect(decodeURIComponent(url)).toContain('contacto elegido');
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('al pasar a «a mano» desvincula la deuda y guarda el acreedor escrito', async () => {
+    currentDebt.mockResolvedValue({ data: { contact_id: CONTACT_ID } });
+    await redirectOf(() => editDebtAction(edicion()));
+    expect(resolveContactMock).not.toHaveBeenCalled();
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ creditor: 'Escrito a mano', contact_id: null }),
+    );
+  });
+
+  it('el resto de la deuda se guarda igual (nombre, saldo, referencia)', async () => {
+    resolveContactMock.mockResolvedValue(cooperativa);
+    await redirectOf(() =>
+      editDebtAction(edicion({ contact_id: CONTACT_ID, credit_reference: 'REF-9' })),
+    );
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Préstamo de ejemplo',
+        current_balance: 800,
+        credit_reference: 'REF-9',
+      }),
+    );
   });
 });

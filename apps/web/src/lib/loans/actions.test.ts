@@ -628,3 +628,99 @@ describe('préstamo con compra con tarjeta a cuotas sin intereses', () => {
     expect(planUpdate).not.toHaveBeenCalled();
   });
 });
+
+describe('préstamo existente: deudor del directorio de contactos', () => {
+  const OLD_CONTACT = 'abababab-abab-4bab-8bab-abababababab';
+  const contacto = {
+    id: CONTACT_ID,
+    name: 'Contacto Ejemplo',
+    email: 'contacto@ejemplo.com',
+    phone: null,
+    relationship: 'Hermano/a',
+  };
+  const edicion = (extra: Record<string, string> = {}) =>
+    formData({
+      loan_id: LOAN_ID,
+      person_name: 'Escrito a mano',
+      relationship: 'Amigo',
+      person_email: 'mano@ejemplo.com',
+      reminders_enabled: 'on',
+      category_id: CAT_ALIMENTOS,
+      ...extra,
+    });
+
+  it('al elegir otro contacto, nombre, relación y correo salen del contacto y el préstamo se vincula a él', async () => {
+    resolveContactMock.mockResolvedValue(contacto);
+    const url = await redirectOf(() => editFamilyLoanAction(edicion({ contact_id: CONTACT_ID })));
+    expect(url).toBe(`/app/prestamos/${LOAN_ID}`);
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        person_name: 'Contacto Ejemplo',
+        relationship: 'Hermano/a',
+        person_email: 'contacto@ejemplo.com',
+        contact_id: CONTACT_ID,
+      }),
+    );
+  });
+
+  it('acepta el contacto que el préstamo ya tenía aunque se haya archivado', async () => {
+    currentLoan.mockResolvedValue({
+      data: { category_id: CAT_ALIMENTOS, funded_by_debt_id: null, contact_id: CONTACT_ID },
+    });
+    resolveContactMock.mockResolvedValue(contacto);
+    await redirectOf(() => editFamilyLoanAction(edicion({ contact_id: CONTACT_ID })));
+    expect(resolveContactMock).toHaveBeenCalledWith(mockSupabase, CONTACT_ID, 'debtor', CONTACT_ID);
+  });
+
+  it('un contacto distinto del que tenía se valida como nuevo: debe estar activo y ser deudor', async () => {
+    currentLoan.mockResolvedValue({
+      data: { category_id: CAT_ALIMENTOS, funded_by_debt_id: null, contact_id: OLD_CONTACT },
+    });
+    resolveContactMock.mockResolvedValue(contacto);
+    await redirectOf(() => editFamilyLoanAction(edicion({ contact_id: CONTACT_ID })));
+    expect(resolveContactMock).toHaveBeenCalledWith(
+      mockSupabase,
+      CONTACT_ID,
+      'debtor',
+      OLD_CONTACT,
+    );
+  });
+
+  it('un contacto que no existe, está oculto o no es deudor vuelve al formulario sin guardar', async () => {
+    const url = await redirectOf(() => editFamilyLoanAction(edicion({ contact_id: CONTACT_ID })));
+    expect(url).toContain(`/app/prestamos/${LOAN_ID}/editar?error=`);
+    expect(decodeURIComponent(url)).toContain('contacto elegido');
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('al pasar a «a mano» desvincula el préstamo y guarda lo escrito', async () => {
+    currentLoan.mockResolvedValue({
+      data: { category_id: CAT_ALIMENTOS, funded_by_debt_id: null, contact_id: CONTACT_ID },
+    });
+    await redirectOf(() => editFamilyLoanAction(edicion()));
+    expect(resolveContactMock).not.toHaveBeenCalled();
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        person_name: 'Escrito a mano',
+        relationship: 'Amigo',
+        person_email: 'mano@ejemplo.com',
+        contact_id: null,
+      }),
+    );
+  });
+
+  it('un contacto sin correo ni parentesco deja esos datos vacíos en vez de conservar los escritos', async () => {
+    resolveContactMock.mockResolvedValue({ ...contacto, email: null, relationship: null });
+    await redirectOf(() => editFamilyLoanAction(edicion({ contact_id: CONTACT_ID })));
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ person_email: null, relationship: null, contact_id: CONTACT_ID }),
+    );
+  });
+
+  it('recorta un nombre de contacto más largo de lo que admite el préstamo', async () => {
+    resolveContactMock.mockResolvedValue({ ...contacto, name: 'N'.repeat(130) });
+    await redirectOf(() => editFamilyLoanAction(edicion({ contact_id: CONTACT_ID })));
+    const payload = updateMock.mock.calls[0]?.[0] as { person_name: string };
+    expect(payload.person_name).toHaveLength(100);
+  });
+});

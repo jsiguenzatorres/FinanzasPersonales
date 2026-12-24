@@ -63,3 +63,19 @@ export function selectableContacts<
 export function emailDiffers(contactEmail: string | null, recordEmail: string | null): boolean {
   return (contactEmail ?? '').trim().toLowerCase() !== (recordEmail ?? '').trim().toLowerCase();
 }
+
+/**
+ * Aviso al editar un préstamo vinculado a un contacto: el correo del préstamo es la llave del portal del deudor y a
+ * donde llegan los recordatorios, así que si el del contacto es otro, al guardar cambia quién lo ve. Null si el
+ * correo no cambia.
+ */
+export function emailChangeNotice(stored: string | null, next: string | null): string | null {
+  if (!emailDiffers(next, stored)) return null;
+  const was = (stored ?? '').trim();
+  const now = (next ?? '').trim();
+  if (!was) return `Este préstamo no tenía correo; al guardar se usará el del contacto (${now}).`;
+  if (!now) {
+    return `El contacto no tiene correo: al guardar, el préstamo quedará sin correo (antes ${was}) y esa persona dejará de recibir recordatorios y de ver su préstamo en el portal.`;
+  }
+  return `Este préstamo tiene guardado otro correo (${was}). Al guardar se usará el del contacto (${now}) y el anterior dejará de ver el préstamo en su portal.`;
+}

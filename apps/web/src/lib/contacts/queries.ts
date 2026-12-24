@@ -101,16 +101,21 @@ export interface ResolvedContact {
 }
 
 /**
- * Un contacto por id para un formulario nuevo, solo si es del usuario (RLS), está activo y sirve para el rol
- * (un deudor no se ofrece como acreedor de una deuda). De aquí salen los textos del préstamo.
+ * Un contacto por id para un formulario, solo si es del usuario (RLS), está activo y sirve para el rol (un deudor
+ * no se ofrece como acreedor de una deuda). De aquí salen los textos del préstamo o la deuda.
+ *
+ * Al editar, `currentId` es el contacto que el registro ya tenía: se acepta aunque se haya archivado o cambiado de
+ * rol después, para que guardar el formulario sin tocar ese campo no falle (igual que las categorías y los créditos).
  */
 export async function resolveContact(
   supabase: Client,
   id: string,
   role: ContactRole,
+  currentId?: string | null,
 ): Promise<ResolvedContact | null> {
   const row = await getContact(supabase, id);
-  if (!row || row.archived_at || !contactServes(row.kind, role)) return null;
+  if (!row) return null;
+  if (row.id !== currentId && (row.archived_at || !contactServes(row.kind, role))) return null;
   return {
     id: row.id,
     name: row.full_name,
