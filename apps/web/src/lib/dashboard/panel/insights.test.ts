@@ -23,6 +23,7 @@ const fact = (
   payment: 'p',
   merchant: 'm',
   space: 'personal',
+  person: 'me',
   label: 'Compra Ejemplo',
 });
 const insights = (facts: Fact[], today = '2026-12-24', of = today) => {

@@ -28,7 +28,9 @@ import {
   percentChange,
   periodOf,
   selectionLabel,
+  type DebtScope,
   type Fact,
+  type FactDimension,
   type PivotConfig,
   type PivotDimension,
   type PivotMeasure,
@@ -43,13 +45,16 @@ import {
   DIMENSION_LABELS,
   GROUP_DIMENSIONS,
   MEASURE_LABELS,
+  PANEL_SCOPES,
   PERIOD_UNITS,
   countFilters,
   effectiveGrain,
   normalize,
   parseState,
+  scopeFacts,
   serializeState,
   toggleFilter,
+  withScope,
   type PanelState,
 } from '@/lib/dashboard/panel/state';
 import { BreakdownChart } from './breakdown-chart';
@@ -157,16 +162,17 @@ export function HomePanel({
 
   // ── Todo sale de aquí: un solo estado y los mismos movimientos para cada tarjeta ────────────────────────────────
   const { labels } = data;
+  const scoped = useMemo(() => scopeFacts(data.facts, state.scope), [data.facts, state.scope]);
   const view = useMemo(() => {
-    const unfiltered = factsInRange(data.facts, state.period);
-    const filtered = filterFacts(data.facts, state.filters);
+    const unfiltered = factsInRange(scoped, state.period);
+    const filtered = filterFacts(scoped, state.filters);
     const inPeriod = factsInRange(filtered, state.period);
     const current = factsInRange(filtered, comparison.current);
     const previous = factsInRange(filtered, comparison.previous);
     return {
       unfiltered,
       inPeriod,
-      breakdown: factsInRange(filterFacts(data.facts, state.filters, state.groupBy), state.period),
+      breakdown: factsInRange(filterFacts(scoped, state.filters, state.groupBy), state.period),
       total: aggregate(inPeriod),
       now: aggregate(current),
       before: aggregate(previous),
@@ -178,11 +184,21 @@ export function HomePanel({
         period: state.period,
         comparison,
         today,
-        labels: data.labels,
+        labels,
         money: money.whole,
       }),
     };
-  }, [data, state.period, state.filters, state.groupBy, state.measure, comparison, today, money]);
+  }, [
+    scoped,
+    labels,
+    state.period,
+    state.filters,
+    state.groupBy,
+    state.measure,
+    comparison,
+    today,
+    money,
+  ]);
 
   const config: PivotConfig = {
     rows: state.detailBy ? [state.groupBy, state.detailBy] : [state.groupBy],
@@ -197,11 +213,14 @@ export function HomePanel({
   const chooseMember = (value: string) =>
     update({ filters: toggleFilter(state.filters, state.groupBy, value) });
 
-  const spaces = Object.keys(labels.space).length;
-  const groupOptions = GROUP_DIMENSIONS.filter((d) => d !== 'space' || spaces > 1).map((value) => ({
-    value,
-    label: DIMENSION_LABELS[value],
-  }));
+  // Solo se ofrecen las variables que separan algo: con un único espacio, o viendo solo lo propio, sobran.
+  const dimensions = GROUP_DIMENSIONS.filter(
+    (d) =>
+      (d !== 'space' || Object.keys(labels.space).length > 1) &&
+      (d !== 'person' || state.scope !== 'own'),
+  );
+  const groupOptions = dimensions.map((value) => ({ value, label: DIMENSION_LABELS[value] }));
+  const hasFamily = Object.keys(labels.person).length > 1;
 
   return (
     <section aria-label="Panel de movimientos" className="panel space-y-4">
@@ -268,6 +287,13 @@ export function HomePanel({
           }
         }}
       />
+
+      {(hasFamily || state.scope !== 'own') && (
+        <ScopeControl
+          value={state.scope}
+          onChange={(scope) => setState((current) => withScope(current, scope))}
+        />
+      )}
 
       {hasFilters && (
         <div className="flex flex-wrap items-center gap-2">
@@ -438,13 +464,17 @@ export function HomePanel({
               <Select
                 label="Detallar por"
                 value={state.detailBy ?? ''}
-                options={dimensionOptions([state.groupBy], spaces, 'Sin detalle')}
+                options={dimensionOptions(dimensions, [state.groupBy], 'Sin detalle')}
                 onChange={(value) => update({ detailBy: (value || null) as PivotDimension | null })}
               />
               <Select
                 label="Comparar en columnas"
                 value={state.columnBy ?? ''}
-                options={dimensionOptions([state.groupBy, state.detailBy], spaces, 'Sin columnas')}
+                options={dimensionOptions(
+                  dimensions,
+                  [state.groupBy, state.detailBy],
+                  'Sin columnas',
+                )}
                 onChange={(value) => update({ columnBy: (value || null) as PivotDimension | null })}
               />
             </div>
@@ -480,6 +510,7 @@ export function HomePanel({
       <FilterSheet
         open={sheet === 'filters'}
         onClose={() => setSheet(null)}
+        dimensions={dimensions}
         facts={view.unfiltered}
         labels={labels}
         filters={state.filters}
@@ -525,17 +556,63 @@ function rowValues(
 }
 
 function dimensionOptions(
+  available: readonly FactDimension[],
   taken: readonly (PivotDimension | null)[],
-  spaces: number,
   none: string,
 ): { value: string; label: string }[] {
-  const dimensions: PivotDimension[] = ['time', ...GROUP_DIMENSIONS];
+  const dimensions: PivotDimension[] = ['time', ...available];
   return [
     { value: '', label: none },
     ...dimensions
-      .filter((d) => !taken.includes(d) && (d !== 'space' || spaces > 1))
+      .filter((d) => !taken.includes(d))
       .map((value) => ({ value, label: DIMENSION_LABELS[value] })),
   ];
+}
+
+const SCOPE_NOTE: Record<DebtScope, string | null> = {
+  own: null,
+  family:
+    'Gastos: lo que compraste o prestaste a familiares y amigos. Ingresos: lo que te han abonado.',
+  all: 'Suma lo propio con lo prestado a familiares y amigos, y con sus abonos.',
+};
+
+/** De quién son los movimientos que se ven: propios, para familiares o amigos, o todos. */
+function ScopeControl({
+  value,
+  onChange,
+}: {
+  value: DebtScope;
+  onChange: (scope: DebtScope) => void;
+}) {
+  return (
+    <div>
+      <div
+        role="group"
+        aria-label="De quién"
+        className="flex rounded-xl border border-border bg-muted/60 p-1"
+      >
+        {PANEL_SCOPES.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={option.value === value}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'min-h-10 flex-auto whitespace-nowrap rounded-lg px-2 text-sm font-medium transition-colors',
+              option.value === value
+                ? 'bg-foreground text-background'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {SCOPE_NOTE[value] && (
+        <p className="mt-2 text-xs text-muted-foreground">{SCOPE_NOTE[value]}</p>
+      )}
+    </div>
+  );
 }
 
 type Totals = ReturnType<typeof aggregate>;

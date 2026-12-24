@@ -12,6 +12,7 @@ import {
 } from '@flowfinance/ui';
 import { Target } from 'lucide-react';
 import type { CatalogOption } from '@flowfinance/shared/schemas';
+import type { DebtSplit } from '@flowfinance/shared/utils';
 import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
 import { SpaceSelect } from '@/components/space-select';
@@ -44,6 +45,7 @@ export function GoalForm({
   currency,
   spaces,
   goalTypes = [],
+  debt,
   initialValues,
 }: {
   accounts: AccountOption[];
@@ -51,9 +53,24 @@ export function GoalForm({
   spaces: MySpace[];
   /** Tipos de meta del usuario; al editar incluyen el que la meta ya tiene, aunque esté oculto. */
   goalTypes?: CatalogOption[];
+  /** Lo que el usuario debe hoy, para fijar el objetivo de una meta de pagar deudas. */
+  debt?: DebtSplit;
   initialValues?: GoalInitialValues;
 }) {
   const isEditing = !!initialValues;
+  const [target, setTarget] = useState(initialValues?.target_amount ?? '');
+  const [behavior, setBehavior] = useState(
+    () =>
+      goalTypes.find((t) => t.id === (initialValues?.goal_type_id || goalTypes[0]?.id))?.behavior ??
+      null,
+  );
+  const debtTargets = debt
+    ? [
+        { label: 'Solo las propias', amount: debt.own },
+        { label: 'Solo las de familiares o amigos', amount: debt.family },
+        { label: 'Todas', amount: debt.family > 0 ? debt.total : 0 },
+      ].filter((option) => option.amount > 0)
+    : [];
   const [autoPct, setAutoPct] = useState(initialValues?.auto_contribution_pct ?? '');
 
   return (
@@ -89,6 +106,7 @@ export function GoalForm({
             label="Tipo"
             options={goalTypes}
             defaultValue={initialValues?.goal_type_id}
+            onChange={(option) => setBehavior(option?.behavior ?? null)}
             // Una meta sin tipo reconocible no debe cambiar de tipo sin querer solo por guardar: se ofrece «dejar como está».
             emptyLabel={isEditing && !initialValues?.goal_type_id ? 'Dejar como está' : undefined}
             required={!isEditing || !!initialValues?.goal_type_id}
@@ -104,7 +122,8 @@ export function GoalForm({
                 step="0.01"
                 min="0.01"
                 required
-                defaultValue={initialValues?.target_amount}
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
               />
             </div>
             {!isEditing && (
@@ -114,6 +133,34 @@ export function GoalForm({
               </div>
             )}
           </div>
+
+          {behavior === 'debt_payoff' && debtTargets.length > 0 && (
+            <div role="group" aria-label="Qué deudas quieres pagar" className="space-y-1.5">
+              <p className="text-sm font-medium">¿Qué deudas quieres pagar?</p>
+              {debtTargets.map((option) => {
+                const amount = option.amount.toFixed(2);
+                return (
+                  <button
+                    key={option.label}
+                    type="button"
+                    aria-pressed={Number(target) === option.amount}
+                    onClick={() => setTarget(amount)}
+                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-border px-3 text-left text-sm hover:bg-muted aria-pressed:border-foreground aria-pressed:ring-1 aria-pressed:ring-foreground"
+                  >
+                    <span>{option.label}</span>
+                    <span className="shrink-0 font-mono">
+                      {new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(
+                        option.amount,
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+              <p className="text-xs text-muted-foreground">
+                Pone en el monto objetivo lo que debes hoy. Puedes cambiarlo.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="account_id">Cuenta donde ahorras (opcional)</Label>

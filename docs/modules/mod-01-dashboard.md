@@ -66,8 +66,9 @@ KPIs, viñetas, gráficos y resumen que responden **todos a la misma selección*
 
 | Control | Opciones |
 |---|---|
+| De quién | Propio (al entrar), familiares o amigos, o todo. Solo aparece si hay préstamos familiares |
 | Período | Semana, mes, bimestre, trimestre, cuatrimestre, semestre, año o fechas propias; ‹ › para moverse |
-| Filtros | Categoría, grupo, cuenta o tarjeta, comercio, necesidad o deseo, día de la semana, espacio, gasto o ingreso. Varios valores de una variable se suman; variables distintas se cruzan |
+| Filtros | Categoría, grupo, cuenta o tarjeta, comercio, necesidad o deseo, día de la semana, persona, espacio, gasto o ingreso. Varios valores de una variable se suman; variables distintas se cruzan |
 | Medida | Gastos, ingresos o balance (tocando el KPI); número de movimientos y gasto promedio |
 | Agrupar por | Las mismas variables de los filtros |
 | Resumen | Segundo nivel («Detallar por») y columnas («Comparar en columnas»), incluido el período |
@@ -84,8 +85,9 @@ KPIs, viñetas, gráficos y resumen que responden **todos a la misma selección*
 - **Gasto** = `expense` + `cc_charge` + `fee` + `interest_paid` − `refund`. Pagar la tarjeta o transferir no es gasto: la compra ya se contó.
   El KPI anterior solo sumaba `expense` y dejaba fuera las compras con tarjeta de crédito.
 - Intereses y comisiones sin categoría salen como «Intereses y comisiones». El presupuesto no los cuenta, así que ahí puede haber diferencia.
-- Se descuenta lo prestado a familiares (`family_loans.linked_amount`, o todo el movimiento si es nulo).
-- **Ingreso** = `income_entries` cobrados, por monto neto. Los abonos de préstamos no son ingreso.
+- En «Propio» se descuenta lo prestado a familiares (`family_loans.linked_amount`, o todo el movimiento si es nulo).
+- En «Familiares o amigos», gasto es lo comprado o prestado a cada persona e ingreso es lo que ha abonado (regla en `mod-16-deudas-propias.md` §5).
+- **Ingreso** = `income_entries` cobrados, por monto neto. Los abonos de préstamos no son ingreso propio.
 - Moneda base del usuario: monto × `fx_rate`. Lo que no tiene tasa no se suma y se avisa cuántos movimientos son.
 - La semana empieza el lunes; los períodos de varios meses son los del calendario (C1 = ene–abr).
 - Un período en curso se compara con **los mismos días** del anterior; uno terminado, completo contra completo.

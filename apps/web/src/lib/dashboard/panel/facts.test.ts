@@ -83,11 +83,11 @@ describe('buildPanelData', () => {
   it('descuenta lo prestado: todo, o solo la parte vinculada', () => {
     const { facts } = build([tx({ id: 'todo' }), tx({ id: 'parte' }), tx({ id: 'libre' })], [], {
       loanLinks: [
-        { transaction_id: 'todo', linked_amount: null },
-        { transaction_id: 'parte', linked_amount: 40 },
+        { id: 'L1', person_name: 'Persona Ejemplo', transaction_id: 'todo', linked_amount: null },
+        { id: 'L2', person_name: 'Persona Ejemplo', transaction_id: 'parte', linked_amount: 40 },
       ],
     });
-    expect(facts.map((f) => [f.id, f.amount])).toEqual([
+    expect(facts.filter((f) => f.person === 'me').map((f) => [f.id, f.amount])).toEqual([
       ['e:parte', 60],
       ['e:libre', 100],
     ]);

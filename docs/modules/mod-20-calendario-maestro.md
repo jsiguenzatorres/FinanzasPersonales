@@ -44,6 +44,8 @@ interface CalendarEvent {
 }
 ```
 
+Los pagos de tarjetas y deudas llevan además su reparto propio / de familiares (`split`), que usa el filtro de la página (`mod-16-deudas-propias.md` §5).
+
 Junta todo, ordena por fecha, agrupa por día para el render (encabezado "Lunes 15 de agosto" con sus eventos debajo).
 
 ## 3. Qué NO hace (v1)

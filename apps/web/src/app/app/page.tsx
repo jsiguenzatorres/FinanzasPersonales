@@ -19,6 +19,8 @@ import { AnimatedNumber } from '@/components/animated-number';
 import { AnimatedRing } from '@/components/animated-ring';
 import { NetWorthSparkline } from '@/components/net-worth-sparkline';
 import { ModuleCard } from '@/components/module-card';
+import { DebtReport } from '@/components/debts/debt-report';
+import { loadDebtOverview } from '@/lib/debts/overview';
 import { PanelSection, PanelSkeleton } from '@/components/panel/panel-section';
 import { todayIn } from '@/lib/dashboard/panel/load';
 
@@ -224,6 +226,11 @@ export default async function AppHomePage({
         <PanelSection userId={userId} currency={currency} today={today} query={panelQuery} />
       </Suspense>
 
+      {/* ── Lo que se debe: propio y de familiares o amigos ─────────── */}
+      <Suspense fallback={null}>
+        <DebtSection userId={userId} currency={currency} />
+      </Suspense>
+
       {/* ── Módulos (bento grid) ─────────────────────────────────────── */}
       <div
         className="grid animate-fade-in-up grid-cols-2 gap-3 sm:grid-cols-4"
@@ -288,4 +295,11 @@ export default async function AppHomePage({
       </Link>
     </div>
   );
+}
+
+/** Solo aparece si hay algo de familiares: sin eso, no hay nada que separar. */
+async function DebtSection({ userId, currency }: { userId: string; currency: string }) {
+  const supabase = await createSupabaseServerClient();
+  const overview = await loadDebtOverview(supabase, userId, currency);
+  return overview.total.family > 0 ? <DebtReport overview={overview} /> : null;
 }

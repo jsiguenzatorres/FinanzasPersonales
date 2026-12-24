@@ -11,6 +11,8 @@ import {
   Target,
 } from 'lucide-react';
 import { GOAL_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
+import { DebtReport } from '@/components/debts/debt-report';
+import { loadDebtOverview } from '@/lib/debts/overview';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 
@@ -41,6 +43,11 @@ export default async function GoalsPage() {
     .order('status', { ascending: true })
     .order('priority', { ascending: true });
   const goalTypeLabels = await fetchCatalogLabels(supabase, 'goal_type');
+  // Con una meta de pagar deudas en marcha, se ve cuánto de lo que se debe es propio y cuánto de familiares.
+  const debtGoal = (goals ?? []).find((g) => g.type === 'debt_payoff' && g.status === 'active');
+  const overview = debtGoal
+    ? await loadDebtOverview(supabase, debtGoal.user_id, debtGoal.currency)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -50,6 +57,8 @@ export default async function GoalsPage() {
           <Link href="/app/metas/nueva">+ Nueva meta</Link>
         </Button>
       </div>
+
+      {overview && <DebtReport overview={overview} />}
 
       {!goals || goals.length === 0 ? (
         <Card>

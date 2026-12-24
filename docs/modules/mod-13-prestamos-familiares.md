@@ -145,3 +145,4 @@ Consultas frecuentes que Neto debe poder responder con datos reales (vía tool c
 2. El dinero prestado **nunca cuenta como gasto personal** del usuario en reportes de MOD-04 ni en `update_budget_spent()`.
 3. Un préstamo vía tarjeta/cuenta **siempre** tiene una `transactions` real detrás — nunca se registra el monto "flotando" sin afectar el saldo real de donde salió.
 4. `credit_cash_advance` requiere reconocimiento explícito del usuario ante la advertencia de Neto antes de guardar.
+5. El vínculo del préstamo con una compra o un crédito es lo que separa las deudas propias de las adquiridas para otros en toda la app (`mod-16-deudas-propias.md` §5). Sin vínculo, la deuda cuenta como propia.

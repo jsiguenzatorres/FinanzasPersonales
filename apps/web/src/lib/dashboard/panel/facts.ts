@@ -1,5 +1,6 @@
 import type { Fact, FactDimension } from '@flowfinance/shared/utils';
 import { MONEY_CLASS_LABELS } from '@/lib/categories/money-classes';
+import { textKey } from '@/lib/text-key';
 
 /** Movimientos y nombres que necesita el panel del inicio; viaja del servidor al navegador. */
 export interface PanelData {
@@ -47,16 +48,36 @@ export interface PanelLookups {
   cards: { id: string; card_name: string }[];
   spaces: { id: string; name: string }[];
   /** Movimientos que son (en todo o en parte) dinero prestado; monto nulo = todo el movimiento. */
-  loanLinks: { transaction_id: string | null; linked_amount: number | null }[];
+  loanLinks: {
+    id: string;
+    person_name: string;
+    transaction_id: string | null;
+    linked_amount: number | null;
+  }[];
+}
+
+/** Abono de un familiar a lo que se le prestó. */
+export interface RepaymentRow {
+  id: string;
+  loan_id: string;
+  amount: number;
+  paid_at: string;
+  destination_account_id: string | null;
+  family_loans: { person_name: string; currency: string } | null;
 }
 
 /** Lo que cuenta como gasto. Pagar la tarjeta o mover dinero entre cuentas no lo es: la compra ya se contó. */
 export const EXPENSE_KINDS = ['expense', 'cc_charge', 'fee', 'interest_paid', 'refund'] as const;
 
+/** Movimientos que solo entran al panel si están vinculados a un préstamo familiar. */
+export const LENDING_KINDS = ['cc_cash_advance', 'transfer_out'] as const;
+
 export const NONE_KEY = 'none';
 export const FINANCE_KEY = 'finance';
 export const INCOME_KEY = 'income';
 export const PERSONAL_KEY = 'personal';
+export const ME_KEY = 'me';
+export const LOAN_KEY = 'loan';
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
@@ -68,33 +89,16 @@ export function emptyLabels(): PanelLabels {
     payment: {},
     merchant: {},
     space: {},
+    person: { [ME_KEY]: 'Propio' },
     flow: { expense: 'Gastos', income: 'Ingresos' },
     weekday: Object.fromEntries(WEEKDAYS.map((name, i) => [String(i + 1), name])),
   };
 }
 
 /**
- * Clave de un comercio: el mismo aunque cambien mayúsculas, tildes o espacios. Es un resumen numérico (cyrb53) y no el
- * nombre, porque los filtros viajan en la dirección de la página y ahí no debe quedar dónde compra el usuario.
+ * Clave de un comercio: el mismo aunque cambien mayúsculas, tildes o espacios.
  */
-export function merchantKey(name: string): string {
-  const text = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ code, 2654435761);
-    h2 = Math.imul(h2 ^ code, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return `m${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
-}
+export const merchantKey = (name: string): string => textKey('m', name);
 
 /** Monto en la moneda del usuario; null si está en otra y no hay tasa. */
 function toBase(
@@ -110,13 +114,15 @@ function toBase(
 /**
  * Convierte movimientos e ingresos en los hechos que suma el panel. Reglas:
  * - Gasto = compras (en efectivo, débito o tarjeta de crédito), intereses y comisiones; un reembolso resta.
- * - Lo prestado a un familiar no es gasto propio: se descuenta la parte vinculada al préstamo.
+ * - Lo prestado a un familiar no es gasto propio: esa parte va en un hecho aparte, a nombre de la persona, y sus abonos
+ *   entran como ingreso de esa misma persona. El panel muestra por defecto solo lo propio.
  * - Todo queda en la moneda del usuario; lo que no tiene tasa se cuenta aparte.
  */
 export function buildPanelData(
   transactions: readonly TransactionRow[],
   incomes: readonly IncomeRow[],
   lookups: PanelLookups,
+  repayments: readonly RepaymentRow[] = [],
 ): PanelData {
   const labels = emptyLabels();
   const facts: Fact[] = [];
@@ -129,9 +135,13 @@ export function buildPanelData(
     space: new Map(lookups.spaces.map((s) => [s.id, s.name])),
     incomeType: new Map(lookups.incomeTypes.map((t) => [t.id, t.label])),
   };
-  const lent = new Map<string, number | null>();
+  // Una compra puede repartirse entre varias personas.
+  const lent = new Map<string, PanelLookups['loanLinks']>();
   for (const link of lookups.loanLinks) {
-    if (link.transaction_id) lent.set(link.transaction_id, link.linked_amount);
+    if (!link.transaction_id) continue;
+    const links = lent.get(link.transaction_id);
+    if (links) links.push(link);
+    else lent.set(link.transaction_id, [link]);
   }
 
   /** Registra el nombre de una clave la primera vez que aparece y devuelve la clave. */
@@ -145,6 +155,8 @@ export function buildPanelData(
       ? named('merchant', merchantKey(clean), clean)
       : named('merchant', NONE_KEY, 'Sin comercio');
   };
+  const personOf = (name: string): string =>
+    named('person', textKey('p', name), name.trim() || 'Sin nombre');
   const paymentOf = (cardId: string | null, accountId: string | null): string => {
     if (cardId) return named('payment', cardId, names.card.get(cardId) ?? 'Otra tarjeta');
     if (accountId)
@@ -153,13 +165,9 @@ export function buildPanelData(
   };
 
   for (const tx of transactions) {
-    let amount = tx.amount;
-    if (lent.has(tx.id)) {
-      amount -= lent.get(tx.id) ?? amount;
-      if (amount <= 0) continue;
-    }
-    const base = toBase(amount, tx, lookups.currency);
-    if (base === null) {
+    const links = lent.get(tx.id) ?? [];
+    if (links.length === 0 && LENDING_KINDS.some((kind) => kind === tx.kind)) continue;
+    if (toBase(tx.amount, tx, lookups.currency) === null) {
       unconverted += 1;
       continue;
     }
@@ -171,11 +179,9 @@ export function buildPanelData(
     const fallback = isFinance ? FINANCE_KEY : NONE_KEY;
     const fallbackLabel = isFinance ? 'Intereses y comisiones' : 'Sin categoría';
 
-    facts.push({
-      id: `${tx.kind === 'expense' || tx.kind === 'cc_charge' ? 'e' : 'x'}:${tx.id}`,
-      flow: 'expense',
+    const shared = {
+      flow: 'expense' as const,
       date: tx.transaction_date,
-      amount: tx.kind === 'refund' ? -base : base,
       category: named('category', category?.id ?? fallback, category?.name ?? fallbackLabel),
       group: named('group', parent?.id ?? fallback, parent?.name ?? fallbackLabel),
       moneyClass: moneyClass
@@ -191,6 +197,56 @@ export function buildPanelData(
         tx.merchant_name?.trim() ||
         category?.name ||
         (isFinance ? 'Interés o comisión' : 'Gasto'),
+    };
+    let own = tx.amount;
+    for (const link of links) {
+      const amount = Math.min(own, link.linked_amount ?? own);
+      own = Math.round((own - amount) * 100) / 100;
+      if (amount <= 0) continue;
+      facts.push({
+        ...shared,
+        id: `l:${link.id}`,
+        amount: toBase(amount, tx, lookups.currency)!,
+        person: personOf(link.person_name),
+        ...(category
+          ? {}
+          : {
+              category: named('category', LOAN_KEY, 'Préstamos a familiares'),
+              group: named('group', LOAN_KEY, 'Préstamos a familiares'),
+            }),
+      });
+    }
+    if (own <= 0) continue;
+    const base = toBase(own, tx, lookups.currency)!;
+    facts.push({
+      ...shared,
+      id: `${tx.kind === 'expense' || tx.kind === 'cc_charge' ? 'e' : 'x'}:${tx.id}`,
+      amount: tx.kind === 'refund' ? -base : base,
+      person: ME_KEY,
+    });
+  }
+
+  for (const repayment of repayments) {
+    const loan = repayment.family_loans;
+    if (!loan) continue;
+    // Los abonos no guardan tasa de cambio: solo se suman los que están en la moneda del usuario.
+    if (loan.currency !== lookups.currency) {
+      unconverted += 1;
+      continue;
+    }
+    facts.push({
+      id: `r:${repayment.loan_id}:${repayment.id}`,
+      flow: 'income',
+      date: repayment.paid_at.slice(0, 10),
+      amount: repayment.amount,
+      category: named('category', 'repayment', 'Abonos de familiares'),
+      group: named('group', 'repayment', 'Abonos de familiares'),
+      moneyClass: named('moneyClass', INCOME_KEY, 'Ingresos'),
+      payment: paymentOf(null, repayment.destination_account_id),
+      merchant: named('merchant', NONE_KEY, 'Sin comercio'),
+      space: named('space', PERSONAL_KEY, 'Personal'),
+      person: personOf(loan.person_name),
+      label: `Abono de ${loan.person_name.trim()}`,
     });
   }
 
@@ -214,6 +270,7 @@ export function buildPanelData(
       payment: paymentOf(null, income.account_id),
       merchant: merchantOf(income.source_name),
       space: named('space', PERSONAL_KEY, 'Personal'),
+      person: ME_KEY,
       label: income.source_name?.trim() || typeLabel,
     });
   }
@@ -240,5 +297,6 @@ export function factHref(fact: Fact): string | null {
   const [type, id] = fact.id.split(':');
   if (type === 'e') return `/app/gastos/${id}/editar`;
   if (type === 'i') return `/app/ingresos/${id}/editar`;
+  if (type === 'l' || type === 'r') return `/app/prestamos/${id}`;
   return null;
 }

@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { LineChart, Wallet, TrendingDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { DebtReport } from '@/components/debts/debt-report';
+import { loadDebtOverview } from '@/lib/debts/overview';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { takeSnapshotAction } from '@/lib/net-worth/actions';
 import { AnimatedNumber } from '@/components/animated-number';
@@ -34,6 +36,10 @@ export default async function NetWorthPage() {
   const currency = netWorth?.currency ?? 'USD';
   const fmt = (n: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(n);
+
+  const overview = netWorth?.user_id
+    ? await loadDebtOverview(supabase, netWorth.user_id, currency)
+    : null;
 
   const totalAssets = netWorth?.total_assets ?? 0;
   const totalLiabilities = netWorth?.total_liabilities ?? 0;
@@ -139,7 +145,7 @@ export default async function NetWorthPage() {
               <p>Sobregiros: {fmt(liabilitiesBreakdown.overdrafts)}</p>
               <p>Pasivos manuales: {fmt(liabilitiesBreakdown.manual)}</p>
               {liabilitiesBreakdown.personal_debts > 0 && (
-                <p>Deudas propias: {fmt(liabilitiesBreakdown.personal_debts)}</p>
+                <p>Créditos y préstamos: {fmt(liabilitiesBreakdown.personal_debts)}</p>
               )}
             </div>
             <Button asChild variant="outline" size="sm" className="mt-3">
@@ -148,6 +154,13 @@ export default async function NetWorthPage() {
           </CardContent>
         </Card>
       </div>
+
+      {overview && (overview.total.family > 0 || !overview.complete) && (
+        <section className="space-y-3">
+          <h2 className="font-display text-lg">De quién es lo que debes</h2>
+          <DebtReport overview={overview} />
+        </section>
+      )}
     </div>
   );
 }

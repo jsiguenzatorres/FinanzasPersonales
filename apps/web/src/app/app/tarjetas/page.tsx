@@ -6,7 +6,23 @@ import { archiveCreditCardAction, deleteCreditCardAction } from '@/lib/credit-ca
 import { cancelInstallmentPlanAction } from '@/lib/installments/actions';
 import { fetchActivePlans, groupPlansByCard, todayIso } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
-import { dueNow, pendingToBill, planInterest, planProgress } from '@flowfinance/shared/utils';
+import {
+  dueNow,
+  ownershipOf,
+  pendingToBill,
+  planInterest,
+  planProgress,
+  scopedAmount,
+} from '@flowfinance/shared/utils';
+import {
+  OwnershipBadge,
+  OwnershipSummary,
+  ScopeTabs,
+  SplitBar,
+  SplitLine,
+} from '@/components/debts/ownership';
+import { loadDebtOwnership, splitsByCurrency } from '@/lib/debts/ownership';
+import { parseScope } from '@/lib/debts/scope';
 import { AnimatedNumber } from '@/components/animated-number';
 import { CARD_TYPE_LABELS } from '@flowfinance/shared/schemas';
 import { accountSelectLabel } from '@/lib/accounts/account-code';
@@ -17,7 +33,12 @@ function utilizationColor(pct: number): string {
   return 'text-ff-red';
 }
 
-export default async function CreditCardsPage() {
+export default async function CreditCardsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ de?: string }>;
+}) {
+  const scope = parseScope((await searchParams).de);
   const supabase = await createSupabaseServerClient();
   // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos.
   await postDueInterest(supabase, todayIso());
@@ -53,9 +74,23 @@ export default async function CreditCardsPage() {
   // Compras a cuotas (con o sin intereses): el saldo incluye lo que el banco aún no factura.
   const today = todayIso();
   const creditCards = (cards ?? []).filter((c) => c.card_type !== 'debit');
-  const plans = await fetchActivePlans(
-    supabase,
-    creditCards.map((c) => c.id),
+  const [plans, ownership] = await Promise.all([
+    fetchActivePlans(
+      supabase,
+      creditCards.map((c) => c.id),
+    ),
+    loadDebtOwnership(supabase, today),
+  ]);
+  const splits = new Map(creditCards.map((c) => [c.id, ownership.card(c)]));
+  const totals = splitsByCurrency(
+    creditCards.map((c) => ({ currency: c.currency, split: splits.get(c.id)! })),
+  );
+  const hasFamily = totals.some(({ split }) => split.family > 0);
+  const matches = (split: ReturnType<typeof ownership.card>) =>
+    scope === 'all' || ownershipOf(split) === 'mixed' || ownershipOf(split) === scope;
+  // La tarjeta de débito gasta dinero propio: no se ve entre lo de familiares.
+  const shownCards = (cards ?? []).filter((c) =>
+    c.card_type === 'debit' ? scope !== 'family' : matches(splits.get(c.id)!),
   );
   const plansByCard = groupPlansByCard(plans);
   const cardById = new Map((cards ?? []).map((c) => [c.id, c]));
@@ -70,7 +105,9 @@ export default async function CreditCardsPage() {
     });
   const openPlans = plans
     .map((plan) => ({ plan, progress: planProgress(plan, today) }))
-    .filter(({ progress }) => !progress.completed);
+    .filter(({ progress }) => !progress.completed)
+    .map((item) => ({ ...item, split: ownership.plan(item.plan, item.progress.pending_amount) }))
+    .filter(({ split }) => matches(split));
 
   return (
     <div className="space-y-6">
@@ -80,6 +117,17 @@ export default async function CreditCardsPage() {
           <Link href="/app/tarjetas/nueva">+ Nueva tarjeta</Link>
         </Button>
       </div>
+
+      {(hasFamily || scope !== 'all' || !ownership.complete) && (
+        <>
+          <OwnershipSummary
+            title="Deuda en tarjetas"
+            groups={totals}
+            complete={ownership.complete}
+          />
+          <ScopeTabs path="/app/tarjetas" scope={scope} />
+        </>
+      )}
 
       {!cards || cards.length === 0 ? (
         <Card>
@@ -93,9 +141,15 @@ export default async function CreditCardsPage() {
             </Button>
           </CardContent>
         </Card>
+      ) : shownCards.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          {scope === 'family'
+            ? 'No debes nada en tarjetas por compras para familiares o amigos.'
+            : 'No tienes deuda propia en tarjetas.'}
+        </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map((card, i) => {
+          {shownCards.map((card, i) => {
             const isDebit = card.card_type === 'debit';
             const debitAccount = card.debit_account_id
               ? debitAccountById.get(card.debit_account_id)
@@ -104,6 +158,8 @@ export default async function CreditCardsPage() {
             const cardPlans = plansByCard.get(card.id) ?? [];
             const pending = isDebit ? 0 : pendingToBill(cardPlans, today);
             const due = dueNow(card.current_balance, cardPlans, today);
+            const split = splits.get(card.id);
+            const dueSplit = split && ownership.cardDue(card, due, today);
             return (
               <Card
                 key={card.id}
@@ -150,10 +206,25 @@ export default async function CreditCardsPage() {
                     <>
                       <p className="font-mono text-xl text-ff-red">
                         <AnimatedNumber
-                          value={card.current_balance}
+                          value={split ? scopedAmount(split, scope) : card.current_balance}
                           format={{ kind: 'currency', currency: card.currency }}
                         />
                       </p>
+                      {split && ownershipOf(split) !== 'own' && (
+                        <div className="space-y-1.5">
+                          <OwnershipBadge split={split} />
+                          <SplitBar split={split} className="h-1.5" />
+                          <SplitLine split={split} currency={card.currency} />
+                          {dueSplit && dueSplit.family > 0 && due !== card.current_balance && (
+                            <p className="text-xs text-muted-foreground">
+                              Del próximo pago, de familiares:{' '}
+                              <span className="font-mono text-foreground">
+                                {money(dueSplit.family, card.currency)}
+                              </span>
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                       <div className="space-y-1">
                         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -229,7 +300,7 @@ export default async function CreditCardsPage() {
             </p>
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            {openPlans.map(({ plan, progress }, i) => {
+            {openPlans.map(({ plan, progress, split }, i) => {
               const card = cardById.get(plan.card_id);
               const currency = card?.currency ?? 'USD';
               return (
@@ -237,8 +308,9 @@ export default async function CreditCardsPage() {
                   key={plan.id}
                   className={`flex flex-wrap items-center gap-3 px-4 py-3 ${i > 0 ? 'border-t border-border' : ''}`}
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-full sm:basis-0">
                     <p className="truncate font-medium">{plan.description}</p>
+                    <OwnershipBadge split={split} />
                     <p className="text-xs text-muted-foreground">
                       {card ? `${card.bank_name} ${card.card_name} · ` : ''}
                       {plan.installments_count} cuotas de {money(plan.installment_amount, currency)}{' '}
@@ -262,7 +334,9 @@ export default async function CreditCardsPage() {
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="font-mono text-sm">{money(progress.pending_amount, currency)}</p>
+                    <p className="font-mono text-sm">
+                      {money(scopedAmount(split, scope), currency)}
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       {plan.interest_rate_annual > 0 ? 'de capital por facturar' : 'por facturar'}
                     </p>

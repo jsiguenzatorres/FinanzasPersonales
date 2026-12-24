@@ -44,6 +44,8 @@
        esos dos se confunden. Validados sobre --card en ambos modos. */
     --panel-expense: #b65a35;
     --panel-income: #257de0;
+    /* Deudas adquiridas para familiares o amigos; las propias usan --panel-expense. */
+    --panel-family: #6a4ce2;
   }
 
   .dark {
@@ -72,6 +74,7 @@
 
     --panel-expense: #ce6a46;
     --panel-income: #338ced;
+    --panel-family: #9887ef;
   }
 }
 

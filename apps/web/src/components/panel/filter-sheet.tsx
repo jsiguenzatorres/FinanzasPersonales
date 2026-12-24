@@ -11,12 +11,7 @@ import {
 } from '@flowfinance/shared/utils';
 import { Button, Input, cn } from '@flowfinance/ui';
 import type { PanelLabels } from '@/lib/dashboard/panel/facts';
-import {
-  DIMENSION_LABELS,
-  GROUP_DIMENSIONS,
-  countFilters,
-  toggleFilter,
-} from '@/lib/dashboard/panel/state';
+import { DIMENSION_LABELS, countFilters, toggleFilter } from '@/lib/dashboard/panel/state';
 import { Sheet } from './sheet';
 
 /** Con más opciones que estas aparece el buscador. */
@@ -32,6 +27,7 @@ const normalize = (text: string) =>
 export function FilterSheet({
   open,
   onClose,
+  dimensions,
   facts,
   labels,
   filters,
@@ -41,6 +37,8 @@ export function FilterSheet({
 }: {
   open: boolean;
   onClose: () => void;
+  /** Variables por las que se puede filtrar ahora. */
+  dimensions: readonly FactDimension[];
   /** Movimientos del período sin filtrar: de ahí salen las opciones. */
   facts: readonly Fact[];
   labels: PanelLabels;
@@ -74,7 +72,7 @@ export function FilterSheet({
       }
     >
       <div className="divide-y divide-border">
-        {GROUP_DIMENSIONS.map((dimension) => (
+        {dimensions.map((dimension) => (
           <FilterSection
             key={dimension}
             dimension={dimension}

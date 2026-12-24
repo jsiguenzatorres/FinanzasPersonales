@@ -12,7 +12,13 @@ import {
   CalendarClock,
 } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { getUpcomingCalendarEvents, type CalendarEventType } from '@/lib/calendar/aggregate';
+import {
+  getUpcomingCalendarEvents,
+  scopeEvents,
+  type CalendarEventType,
+} from '@/lib/calendar/aggregate';
+import { OwnershipBadge, ScopeTabs, SplitLine } from '@/components/debts/ownership';
+import { parseScope } from '@/lib/debts/scope';
 
 const TYPE_LABELS: Record<CalendarEventType, string> = {
   income: 'Ingreso esperado',
@@ -36,13 +42,20 @@ const TYPE_META: Record<CalendarEventType, { icon: typeof TrendingUp; tint: stri
   goal_deadline: { icon: Target, tint: 'bg-ff-blue/10', color: 'text-ff-blue' },
 };
 
-export default async function CalendarPage() {
+export default async function CalendarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ de?: string }>;
+}) {
+  const scope = parseScope((await searchParams).de);
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const events = await getUpcomingCalendarEvents(supabase, user!.id);
+  const allEvents = await getUpcomingCalendarEvents(supabase, user!.id);
+  const hasFamily = allEvents.some((e) => e.type === 'family_loan' || (e.split?.family ?? 0) > 0);
+  const events = scopeEvents(allEvents, scope);
 
   const byDate = new Map<string, typeof events>();
   for (const event of events) {
@@ -56,6 +69,8 @@ export default async function CalendarPage() {
         <p className="text-sm text-muted-foreground">Todo lo que se viene en los próximos 60 días</p>
       </div>
 
+      {(hasFamily || scope !== 'all') && <ScopeTabs path="/app/calendario" scope={scope} />}
+
       {events.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
@@ -63,8 +78,9 @@ export default async function CalendarPage() {
               <CalendarClock className="h-6 w-6 text-ff-blue" aria-hidden="true" />
             </div>
             <p className="text-muted-foreground">
-              No hay nada programado en los próximos 60 días — ingresos esperados, cobros, pagos de
-              deuda y fechas límite de metas aparecerán aquí.
+              {scope === 'family'
+                ? 'No hay pagos ni cobros de familiares o amigos en los próximos 60 días.'
+                : 'No hay nada programado en los próximos 60 días — ingresos esperados, cobros, pagos de deuda y fechas límite de metas aparecerán aquí.'}
             </p>
           </CardContent>
         </Card>
@@ -101,6 +117,14 @@ export default async function CalendarPage() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">{event.title}</p>
                         <p className="text-xs text-muted-foreground">{TYPE_LABELS[event.type]}</p>
+                        {event.split && event.split.family > 0 && (
+                          <>
+                            <OwnershipBadge split={event.split} />
+                            {scope === 'all' && event.amount !== null && (
+                              <SplitLine split={event.split} currency={event.currency} />
+                            )}
+                          </>
+                        )}
                       </div>
                       {event.amount !== null && (
                         <p className={`shrink-0 font-mono text-sm ${meta.color}`}>

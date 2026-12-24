@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { dueNow, pendingToBill } from '@flowfinance/shared/utils';
+import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
 
@@ -25,6 +26,10 @@ export interface FinnContextSnapshot {
     due_now: number;
     /** Compras a cuotas sin intereses: lo que ya ocupa el cupo pero el banco todavía no factura. */
     pending_installments: number;
+    /** Del saldo, lo que es deuda propia del usuario. */
+    own_balance?: number;
+    /** Del saldo, lo que son compras para familiares o amigos que todavía se las deben. */
+    family_balance?: number;
   }>;
 }
 
@@ -84,14 +89,18 @@ export async function buildFinnContext(
       .gte('transaction_date', startStr),
     supabase
       .from('credit_cards')
-      .select('id, bank_name, card_name, current_balance, credit_limit, utilization_pct')
+      .select('id, bank_name, card_name, current_balance, credit_limit, utilization_pct, currency')
       .eq('user_id', userId)
       .eq('status', 'active')
       // Solo las de crédito: la de débito no tiene límite ni deuda.
       .eq('card_type', 'credit'),
   ]);
 
-  const plansByCard = groupPlansByCard(await fetchActivePlans(supabase));
+  const [activePlans, ownership] = await Promise.all([
+    fetchActivePlans(supabase),
+    loadDebtOwnership(supabase, today),
+  ]);
+  const plansByCard = groupPlansByCard(activePlans);
 
   let budgetInfo: FinnContextSnapshot['budget'] = { has_active_budget: false };
   if (budget) {
@@ -126,6 +135,9 @@ export async function buildFinnContext(
       credit_limit: c.credit_limit ?? 0,
       due_now: dueNow(c.current_balance, plansByCard.get(c.id) ?? [], today),
       pending_installments: pendingToBill(plansByCard.get(c.id) ?? [], today),
+      ...(ownership.complete
+        ? { own_balance: ownership.card(c).own, family_balance: ownership.card(c).family }
+        : {}),
     })),
   };
 }
