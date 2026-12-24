@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { planProgress } from '@flowfinance/shared/utils';
+import { planInterest, planProgress } from '@flowfinance/shared/utils';
 import type { InstallmentPlan } from '@/lib/installments/queries';
 
 function longDate(iso: string): string {
@@ -12,8 +12,9 @@ function longDate(iso: string): string {
 }
 
 /**
- * Resumen de una compra a cuotas sin intereses: «Financiado en 3 cuotas de $30 con [tarjeta]; faltan 2». Lo usan el
- * detalle del gasto y el del préstamo familiar entregado con tarjeta. Es solo de lectura.
+ * Resumen de una compra a cuotas: «Financiado en 3 cuotas de $30 sin intereses con [tarjeta]; faltan 2». Con
+ * intereses dice la tasa y cuánto interés lleva facturado y cuánto falta. Lo usan el detalle del gasto y el del
+ * préstamo familiar entregado con tarjeta. Es solo de lectura.
  */
 export function InstallmentSummary({
   plan,
@@ -29,9 +30,10 @@ export function InstallmentSummary({
 }) {
   const money = (n: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(n);
-  const headline = `${plan.installments_count} cuotas de ${money(plan.installment_amount)} sin intereses${
-    cardLabel ? ` con ${cardLabel}` : ''
-  }`;
+  const withInterest = plan.interest_rate_annual > 0;
+  const headline = `${plan.installments_count} cuotas de ${money(plan.installment_amount)} ${
+    withInterest ? `al ${plan.interest_rate_annual} % anual` : 'sin intereses'
+  }${cardLabel ? ` con ${cardLabel}` : ''}`;
 
   if (plan.status === 'cancelled') {
     return (
@@ -42,14 +44,22 @@ export function InstallmentSummary({
   }
 
   const progress = planProgress(plan, today);
+  const interest = withInterest ? planInterest(plan, today) : null;
   return (
     <div className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
       <p>
         Financiado en {headline}
         {progress.completed
           ? '; ya se facturaron todas.'
-          : `; faltan ${progress.remaining} por facturar (${money(progress.pending_amount)}).`}
+          : `; faltan ${progress.remaining} por facturar (${money(progress.pending_amount)}${
+              withInterest ? ' de capital' : ''
+            }).`}
       </p>
+      {interest && (
+        <p>
+          Intereses: {money(interest.billed)} ya facturados de {money(interest.total)} en total.
+        </p>
+      )}
       {!progress.completed && progress.next_billing_date && (
         <p>
           Próxima cuota: {longDate(progress.next_billing_date)}
@@ -59,11 +69,13 @@ export function InstallmentSummary({
           </Link>
         </p>
       )}
-      <p>
-        <Link href={`/app/tarjetas/planes/${plan.id}/editar`} className="underline">
-          Editar cuotas
-        </Link>
-      </p>
+      {!withInterest && (
+        <p>
+          <Link href={`/app/tarjetas/planes/${plan.id}/editar`} className="underline">
+            Editar cuotas
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

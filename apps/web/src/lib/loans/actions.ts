@@ -84,7 +84,7 @@ export async function createFamilyLoanAction(formData: FormData) {
     redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(message));
   }
 
-  // Cuotas sin intereses: solo una compra nueva con tarjeta de crédito («compra con tarjeta para el familiar»).
+  // Cuotas (con o sin intereses): solo una compra nueva con tarjeta de crédito («compra con tarjeta para el familiar»).
   // El préstamo sigue siendo por el total; el plan solo describe cómo cobra el banco.
   const installments = readInstallmentForm(formData, parsed.data.delivery_date);
   if (!installments.ok) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(installments.error));
@@ -94,7 +94,7 @@ export async function createFamilyLoanAction(formData: FormData) {
   ) {
     redirect(
       '/app/prestamos/nuevo?error=' +
-        encodeURIComponent('Las cuotas sin intereses solo aplican a una compra nueva con tarjeta de crédito.'),
+        encodeURIComponent('Las cuotas solo aplican a una compra nueva con tarjeta de crédito.'),
     );
   }
 

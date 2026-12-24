@@ -3,12 +3,12 @@
 import { useId, useState } from 'react';
 import { Input, Label } from '@flowfinance/ui';
 import {
-  billingDate,
   MAX_INSTALLMENTS,
   MIN_INSTALLMENTS,
   proposedFirstBillingDate,
-  splitInstallments,
 } from '@flowfinance/shared/utils';
+import { MAX_INSTALLMENT_RATE } from '@flowfinance/shared/schemas';
+import { buildInstallmentPreview } from '@/lib/installments/preview';
 
 const PRESETS = [3, 6, 12, 24];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,13 +23,15 @@ function formatDate(iso: string): string {
 }
 
 /**
- * «Pagar en cuotas sin intereses» para una compra con tarjeta de crédito. Va DENTRO del formulario de la pantalla:
- * si la casilla está marcada manda `installments_count` y `first_billing_date` (y `installments_enabled`); si no, no
- * manda nada y la compra es un cargo normal.
+ * «Pagar en cuotas» para una compra con tarjeta de crédito, sin intereses o con intereses. Va DENTRO del formulario
+ * de la pantalla: si la casilla está marcada manda `installments_count`, `first_billing_date` e
+ * `installments_kind` (`interest_free` o `interest`; con intereses también `interest_rate_annual`, la tasa anual
+ * en %); si no, no manda nada y la compra es un cargo normal.
  *
  * El primer corte se propone según el día de corte de la tarjeta y la fecha de la compra, y se puede cambiar
  * (algunos bancos facturan la primera cuota en el ciclo siguiente). El monto de cada cuota no se escribe: sale del
- * total y la última absorbe el redondeo.
+ * total (la última absorbe el redondeo) o, con intereses, de la tasa. Con intereses el monto de la compra es el
+ * capital financiado: el interés de cada cuota se suma a la deuda de la tarjeta cuando el banco la factura.
  */
 export function InstallmentFields({
   amount,
@@ -48,6 +50,8 @@ export function InstallmentFields({
   const [enabled, setEnabled] = useState(false);
   const [count, setCount] = useState('3');
   const [typedDate, setTypedDate] = useState<string | null>(null);
+  const [withInterest, setWithInterest] = useState(false);
+  const [rate, setRate] = useState('');
 
   const proposed =
     cutDay && ISO_DATE.test(purchaseDate) ? proposedFirstBillingDate(purchaseDate, cutDay) : '';
@@ -55,11 +59,14 @@ export function InstallmentFields({
 
   const total = Number(amount);
   const n = Number(count);
-  const validCount = Number.isInteger(n) && n >= MIN_INSTALLMENTS && n <= MAX_INSTALLMENTS;
-  const preview =
-    total > 0 && validCount && ISO_DATE.test(firstDate)
-      ? { ...splitInstallments(total, n), last_date: billingDate(firstDate, n - 1) }
-      : null;
+  const rateNumber = rate.trim() === '' ? Number.NaN : Number(rate);
+  // Con intereses la tasa tiene que ser mayor a 0; sin ella no hay vista previa (no se asume una tasa).
+  const preview = buildInstallmentPreview({
+    total,
+    count: n,
+    firstDate,
+    rate: withInterest ? (rateNumber > 0 ? rateNumber : Number.NaN) : 0,
+  });
   const money = (value: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(value);
 
@@ -74,7 +81,7 @@ export function InstallmentFields({
           className="mt-0.5 h-4 w-4 rounded border-border"
         />
         <span>
-          Pagar en cuotas sin intereses
+          Pagar en cuotas
           <span className="block text-xs text-muted-foreground">
             El banco reserva el total en tu cupo, pero solo cobra cada cuota en su corte.
           </span>
@@ -83,6 +90,58 @@ export function InstallmentFields({
 
       {enabled && (
         <div className="space-y-3">
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium">Intereses</legend>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="installments_kind"
+                  value="interest_free"
+                  checked={!withInterest}
+                  onChange={() => setWithInterest(false)}
+                  className="h-4 w-4 border-border"
+                />
+                Sin intereses
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="installments_kind"
+                  value="interest"
+                  checked={withInterest}
+                  onChange={() => setWithInterest(true)}
+                  className="h-4 w-4 border-border"
+                />
+                Con intereses
+              </label>
+            </div>
+          </fieldset>
+
+          {withInterest && (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${uid}-rate`}>Tasa de interés anual (%)</Label>
+              <Input
+                id={`${uid}-rate`}
+                name="interest_rate_annual"
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                max={MAX_INSTALLMENT_RATE}
+                step="any"
+                required
+                placeholder="Ej. 24"
+                value={rate}
+                onChange={(e) => setRate(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                El monto de la compra es el capital que financias. Cada cuota incluye capital e
+                interés, y el interés se suma a lo que debes en tu tarjeta cuando el banco factura
+                esa cuota.
+              </p>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor={`${uid}-count`}>Número de cuotas</Label>
             <Input
@@ -134,21 +193,41 @@ export function InstallmentFields({
           </div>
 
           {preview ? (
-            <p className="rounded-md bg-muted px-3 py-2 text-sm">
-              {n} cuotas de <span className="font-mono">{money(preview.installment_amount)}</span>
-              {preview.last_amount !== preview.installment_amount && (
+            <div className="space-y-1.5 rounded-md bg-muted px-3 py-2 text-sm">
+              <p>
+                {n} cuotas de <span className="font-mono">{money(preview.installment_amount)}</span>
+                {preview.last_amount !== preview.installment_amount && (
+                  <>
+                    {' '}
+                    (la última, <span className="font-mono">{money(preview.last_amount)}</span>)
+                  </>
+                )}
+                {preview.kind === 'free' ? ' sin intereses' : ` al ${rateNumber} % anual`}. Hoy el
+                banco aparta <span className="font-mono">{money(total)}</span> de tu cupo; cobra la
+                primera el {formatDate(firstDate)} y la última el {formatDate(preview.last_date)}.
+              </p>
+              {preview.kind === 'interest' && (
                 <>
-                  {' '}
-                  (la última, <span className="font-mono">{money(preview.last_amount)}</span>)
+                  <p>
+                    Pagarás <span className="font-mono">{money(preview.total_interest)}</span> de
+                    intereses: <span className="font-mono">{money(preview.total_payable)}</span> en
+                    total (tasa efectiva anual {preview.effective_rate} %). La primera cuota son{' '}
+                    <span className="font-mono">{money(preview.first_capital)}</span> de capital y{' '}
+                    <span className="font-mono">{money(preview.first_interest)}</span> de interés.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Cálculo con cuota nivelada y la tasa dividida entre 12 sobre el capital que
+                    debes, sin comisiones ni seguros. La cuota que cobre tu banco puede variar unos
+                    centavos.
+                  </p>
                 </>
-              )}{' '}
-              sin intereses. Hoy el banco aparta <span className="font-mono">{money(total)}</span>{' '}
-              de tu cupo; cobra la primera el {formatDate(firstDate)} y la última el{' '}
-              {formatDate(preview.last_date)}.
-            </p>
+              )}
+            </div>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Escribe el monto, el número de cuotas y el primer corte para ver el calendario.
+              {withInterest
+                ? 'Escribe el monto, la tasa anual, el número de cuotas y el primer corte para ver el calendario.'
+                : 'Escribe el monto, el número de cuotas y el primer corte para ver el calendario.'}
             </p>
           )}
         </div>

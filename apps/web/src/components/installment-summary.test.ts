@@ -69,3 +69,56 @@ describe('InstallmentSummary', () => {
     expect(html(plan({ status: 'cancelled' }), '2027-01-10')).not.toContain('Editar cuotas');
   });
 });
+
+describe('InstallmentSummary con intereses', () => {
+  // $1,200 al 24 % en 12 cuotas de $113.47; primer corte el 15 de enero de 2027.
+  const conInteres = (over: Partial<InstallmentPlan> = {}) =>
+    plan({
+      description: 'Refrigeradora',
+      total_amount: 1200,
+      installments_count: 12,
+      installment_amount: 113.47,
+      interest_rate_annual: 24,
+      ...over,
+    });
+
+  it('dice la tasa en lugar de «sin intereses»', () => {
+    const salida = html(conInteres(), '2027-01-10');
+    expect(salida).toContain('12 cuotas de');
+    expect(salida).toContain('al 24 % anual');
+    expect(salida).not.toContain('sin intereses');
+  });
+
+  it('antes del primer corte falta todo el capital y ningún interés se ha facturado', () => {
+    const salida = html(conInteres(), '2027-01-10');
+    expect(salida).toContain('faltan 12 por facturar');
+    expect(salida).toContain('de capital');
+    expect(salida).toContain('$1,200.00');
+    expect(salida).toContain('$0.00 ya facturados de $161.67 en total');
+  });
+
+  it('a mitad de camino muestra el interés ya facturado y el capital que queda', () => {
+    // Dos cortes facturados: capital pendiente $1,019.27 e intereses $24.00 + $22.21.
+    const salida = html(conInteres(), '2027-02-20');
+    expect(salida).toContain('faltan 10 por facturar');
+    expect(salida).toContain('$1,019.27');
+    expect(salida).toContain('$46.21 ya facturados de $161.67 en total');
+    expect(salida).toContain('15 de marzo de 2027');
+  });
+
+  it('al terminar todo el interés quedó facturado', () => {
+    const salida = html(conInteres(), '2028-01-15');
+    expect(salida).toContain('ya se facturaron todas');
+    expect(salida).toContain('$161.67 ya facturados de $161.67 en total');
+  });
+
+  it('un plan con intereses no ofrece «Editar cuotas» (todavía no se edita)', () => {
+    expect(html(conInteres(), '2027-01-10')).not.toContain('Editar cuotas');
+  });
+
+  it('un plan con intereses cancelado también lo dice', () => {
+    const salida = html(conInteres({ status: 'cancelled' }), '2027-01-10');
+    expect(salida).toContain('al 24 % anual');
+    expect(salida).toContain('Las cuotas se cancelaron');
+  });
+});

@@ -13,6 +13,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { registerPaymentAction } from '@/lib/credit-cards/actions';
 import { minimumPayment } from '@/lib/credit-cards/payment';
 import { fetchActivePlans, todayIso } from '@/lib/installments/queries';
+import { postDueInterest } from '@/lib/installments/interest';
 import { dueNow, pendingToBill } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { withAccountLabels } from '@/lib/accounts/account-code';
@@ -24,6 +25,8 @@ export default async function CardPaymentPage({
 }) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
+  // El interés que el banco facturó en el último corte se registra ANTES de leer el saldo.
+  await postDueInterest(supabase, todayIso());
 
   const [{ data: card }, { data: accounts }] = await Promise.all([
     supabase.from('credit_cards').select('*').eq('id', id).single(),
@@ -97,7 +100,7 @@ export default async function CardPaymentPage({
             </p>
             {pending > 0 && (
               <p className="mt-2 text-xs text-muted-foreground">
-                Tu saldo incluye {money(pending)} de compras a cuotas sin intereses que el banco todavía
+                Tu saldo incluye {money(pending)} de compras a cuotas que el banco todavía
                 no factura: se cobran en sus próximos cortes, no ahora.
               </p>
             )}

@@ -204,6 +204,24 @@ function levelPayment(capital: number, monthlyRate: number, count: number): numb
 }
 
 /**
+ * Condiciones con las que se guarda un plan con intereses: la tabla de cuotas de `installmentSchedule`, con la cuota
+ * subida un centavo si el redondeo la dejara por debajo de lo que hace falta para cubrir el capital (la base exige
+ * cuota × cuotas ≥ capital; solo pasa con tasas minúsculas). Es lo que se muestra antes de guardar y lo que se guarda.
+ */
+export function financedTerms(
+  capital: number,
+  annualRatePct: number,
+  count: number,
+): InstallmentSchedule {
+  const schedule = installmentSchedule(capital, annualRatePct, count);
+  if (annualRatePct <= 0 || cents(schedule.installment_amount) * count >= cents(capital)) {
+    return schedule;
+  }
+  const enough = fromCents(Math.ceil(cents(capital) / count));
+  return installmentSchedule(capital, annualRatePct, count, enough);
+}
+
+/**
  * Tabla de cuotas de una compra a cuotas: en cada una, el interés es la tasa mensual (tasa anual / 12) sobre el
  * capital que aún se debe, y el resto de la cuota amortiza capital. La ÚLTIMA cuota paga todo el capital que queda
  * (absorbe el redondeo), así que el capital de todas las filas suma exacto el capital financiado.
@@ -290,6 +308,29 @@ export function planInterest(
 }
 
 /**
+ * Interés de las cuotas de los planes ACTIVOS con intereses que se facturan después de `postedThrough` y hasta
+ * `asOf` (ambas incluidas la segunda, no la primera): es el que todavía no está en el saldo de la tarjeta porque
+ * aún no se registra. Sirve para saber cuánto se deberá en una fecha futura (calendario, alertas).
+ */
+export function upcomingInterest(
+  plans: InstallmentPlanLike[],
+  postedThrough: string,
+  asOf: string,
+): number {
+  if (asOf <= postedThrough) return 0;
+  let total = 0;
+  for (const plan of plans) {
+    if (plan.status !== 'active' || !hasInterest(plan)) continue;
+    const { rows } = scheduleOf(plan);
+    for (const row of rows) {
+      const date = billingDate(plan.first_billing_date, row.number - 1);
+      if (date > postedThrough && date <= asOf) total += cents(row.interest);
+    }
+  }
+  return fromCents(total);
+}
+
+/**
  * Estado que le corresponde a un plan que no está cancelado, a una fecha: «completed» si ya se facturaron todas las
  * cuotas, «active» si todavía falta alguna. Ignora el `status` guardado (un plan cancelado lo decide quien llama).
  */
@@ -310,7 +351,17 @@ export function pendingToBill(plans: InstallmentPlanLike[], today: string): numb
 /**
  * Lo que el banco cobra de verdad en el próximo pago: el saldo menos lo que todavía no se factura. Sin cuotas,
  * es el saldo. Nunca baja de 0.
+ *
+ * `today` es la fecha para la que se calcula (hoy, o la del próximo pago). Con planes con intereses, el interés de las
+ * cuotas que se facturan entre `postedThrough` (hasta cuándo ya está registrado en el saldo; por defecto `today`) y
+ * `today` todavía no está en `balance`, y se suma.
  */
-export function dueNow(balance: number, plans: InstallmentPlanLike[], today: string): number {
-  return Math.max(0, fromCents(cents(balance) - cents(pendingToBill(plans, today))));
+export function dueNow(
+  balance: number,
+  plans: InstallmentPlanLike[],
+  today: string,
+  postedThrough: string = today,
+): number {
+  const interest = cents(upcomingInterest(plans, postedThrough, today));
+  return Math.max(0, fromCents(cents(balance) + interest - cents(pendingToBill(plans, today))));
 }

@@ -97,6 +97,7 @@ export default async function EditExpensePage({
                 amount: new Intl.NumberFormat('es-SV', { style: 'currency', currency: expense.currency }).format(
                   activePlan.installment_amount,
                 ),
+                rate: activePlan.interest_rate_annual,
               }
             : undefined
         }

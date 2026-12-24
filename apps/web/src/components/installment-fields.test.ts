@@ -19,7 +19,9 @@ describe('InstallmentFields', () => {
   it('empieza con la casilla sin marcar y no manda campos de cuotas', () => {
     const salida = html();
     expect(salida).toContain('name="installments_enabled"');
-    expect(salida).toContain('Pagar en cuotas sin intereses');
+    expect(salida).toContain('Pagar en cuotas');
+    expect(salida).not.toContain('name="installments_kind"');
+    expect(salida).not.toContain('name="interest_rate_annual"');
     expect(salida).not.toContain('name="installments_count"');
     expect(salida).not.toContain('name="first_billing_date"');
     expect(salida).not.toMatch(/checked/);

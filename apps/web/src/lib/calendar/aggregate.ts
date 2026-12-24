@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { dueNow, nextOccurrenceOfDayOfMonth } from '@flowfinance/shared/utils';
 import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
+import { postDueInterest } from '@/lib/installments/interest';
 
 export type CalendarEventType =
   | 'income'
@@ -36,6 +37,8 @@ export async function getUpcomingCalendarEvents(
 ): Promise<CalendarEvent[]> {
   const today = new Date();
   const todayStr = today.toISOString().slice(0, 10);
+  // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos de las tarjetas.
+  await postDueInterest(supabase, todayStr);
   const windowEnd = new Date(today);
   windowEnd.setDate(windowEnd.getDate() + WINDOW_DAYS);
   const windowEndStr = windowEnd.toISOString().slice(0, 10);
@@ -142,7 +145,12 @@ export async function getUpcomingCalendarEvents(
     const dueDate = nextOccurrenceOfDayOfMonth(card.payment_due_day, today);
     if (dueDate > windowEndStr || card.current_balance <= 0) continue;
     // Lo que se paga ese día: el saldo menos las cuotas que para entonces el banco aún no habrá facturado.
-    const amountDue = dueNow(card.current_balance, plansByCard.get(card.id) ?? [], dueDate);
+    const amountDue = dueNow(
+      card.current_balance,
+      plansByCard.get(card.id) ?? [],
+      dueDate,
+      todayStr,
+    );
     if (amountDue <= 0) continue;
     events.push({
       date: dueDate,

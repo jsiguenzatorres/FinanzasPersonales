@@ -4,6 +4,7 @@ import { planStatusAt } from '@flowfinance/shared/utils';
 import { CalendarClock } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchPlanById, todayIso } from '@/lib/installments/queries';
+import { planHasInterest } from '@/lib/installments/interest';
 import { PlanEditForm } from './plan-edit-form';
 
 export default async function EditInstallmentPlanPage({
@@ -61,16 +62,26 @@ export default async function EditInstallmentPlanPage({
               nuevas, el plan vuelve a quedar activo.
             </p>
           )}
-          <PlanEditForm
-            planId={plan.id}
-            currency={currency}
-            totalAmount={plan.total_amount}
-            installmentsCount={plan.installments_count}
-            installmentAmount={plan.installment_amount}
-            firstBillingDate={plan.first_billing_date}
-            purchaseDate={purchase?.transaction_date ?? null}
-            today={todayIso()}
-          />
+          {planHasInterest(plan) ? (
+            <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
+              Las cuotas con intereses ya tienen su calendario de capital e intereses, y el interés
+              de cada cuota se registra en tu tarjeta cuando el banco la factura; por eso todavía no
+              se pueden editar. Si el banco dejó de financiar la compra, cancela las cuotas desde
+              Tarjetas; si te equivocaste al registrarla, elimina la compra y vuelve a registrarla
+              (los intereses ya registrados se quedan, porque el banco ya los facturó).
+            </p>
+          ) : (
+            <PlanEditForm
+              planId={plan.id}
+              currency={currency}
+              totalAmount={plan.total_amount}
+              installmentsCount={plan.installments_count}
+              installmentAmount={plan.installment_amount}
+              firstBillingDate={plan.first_billing_date}
+              purchaseDate={purchase?.transaction_date ?? null}
+              today={todayIso()}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

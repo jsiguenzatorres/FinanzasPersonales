@@ -5,7 +5,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { archiveCreditCardAction, deleteCreditCardAction } from '@/lib/credit-cards/actions';
 import { cancelInstallmentPlanAction } from '@/lib/installments/actions';
 import { fetchActivePlans, groupPlansByCard, todayIso } from '@/lib/installments/queries';
-import { dueNow, pendingToBill, planProgress } from '@flowfinance/shared/utils';
+import { postDueInterest } from '@/lib/installments/interest';
+import { dueNow, pendingToBill, planInterest, planProgress } from '@flowfinance/shared/utils';
 import { AnimatedNumber } from '@/components/animated-number';
 import { CARD_TYPE_LABELS } from '@flowfinance/shared/schemas';
 import { accountSelectLabel } from '@/lib/accounts/account-code';
@@ -18,6 +19,8 @@ function utilizationColor(pct: number): string {
 
 export default async function CreditCardsPage() {
   const supabase = await createSupabaseServerClient();
+  // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos.
+  await postDueInterest(supabase, todayIso());
   const { data: cards } = await supabase
     .from('credit_cards')
     .select('*')
@@ -47,7 +50,7 @@ export default async function CreditCardsPage() {
     (debitAccounts ?? []).map((a) => [a.id, { ...a, name: accountSelectLabel(a) }]),
   );
 
-  // Compras a cuotas sin intereses: el saldo incluye lo que el banco aún no factura.
+  // Compras a cuotas (con o sin intereses): el saldo incluye lo que el banco aún no factura.
   const today = todayIso();
   const creditCards = (cards ?? []).filter((c) => c.card_type !== 'debit');
   const plans = await fetchActivePlans(
@@ -218,10 +221,11 @@ export default async function CreditCardsPage() {
       {openPlans.length > 0 && (
         <section className="space-y-3">
           <div>
-            <h2 className="font-display text-lg">Compras a cuotas sin intereses</h2>
+            <h2 className="font-display text-lg">Compras a cuotas</h2>
             <p className="text-xs text-muted-foreground">
               El banco reserva el total en tu cupo, pero solo cobra cada cuota en su corte. Lo que
-              falta por facturar no cuenta en lo que debes pagar ahora.
+              falta por facturar no cuenta en lo que debes pagar ahora. En las cuotas con intereses,
+              el interés de cada cuota se suma a tu deuda cuando el banco la factura.
             </p>
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -238,8 +242,17 @@ export default async function CreditCardsPage() {
                     <p className="text-xs text-muted-foreground">
                       {card ? `${card.bank_name} ${card.card_name} · ` : ''}
                       {plan.installments_count} cuotas de {money(plan.installment_amount, currency)}{' '}
+                      {plan.interest_rate_annual > 0
+                        ? `al ${plan.interest_rate_annual} % anual`
+                        : 'sin intereses'}{' '}
                       · {progress.billed} de {plan.installments_count} facturadas
                     </p>
+                    {plan.interest_rate_annual > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Intereses: {money(planInterest(plan, today).billed, currency)} facturados ·{' '}
+                        {money(planInterest(plan, today).pending, currency)} por facturar
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       Próxima cuota:{' '}
                       {progress.next_billing_date ? longDate(progress.next_billing_date) : '—'}
@@ -250,11 +263,15 @@ export default async function CreditCardsPage() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="font-mono text-sm">{money(progress.pending_amount, currency)}</p>
-                    <p className="text-xs text-muted-foreground">por facturar</p>
+                    <p className="text-xs text-muted-foreground">
+                      {plan.interest_rate_annual > 0 ? 'de capital por facturar' : 'por facturar'}
+                    </p>
                   </div>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/app/tarjetas/planes/${plan.id}/editar`}>Editar cuotas</Link>
-                  </Button>
+                  {plan.interest_rate_annual === 0 && (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/app/tarjetas/planes/${plan.id}/editar`}>Editar cuotas</Link>
+                    </Button>
+                  )}
                   <form action={cancelInstallmentPlanAction}>
                     <input type="hidden" name="plan_id" value={plan.id} />
                     <Button type="submit" variant="ghost" size="sm" className="text-ff-red">

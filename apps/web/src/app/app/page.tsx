@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { computeDashboardAlerts, type DashboardAlert } from '@/lib/dashboard/alerts';
+import { postDueInterest } from '@/lib/installments/interest';
 import { AnimatedNumber } from '@/components/animated-number';
 import { AnimatedRing } from '@/components/animated-ring';
 import { NetWorthSparkline } from '@/components/net-worth-sparkline';
@@ -44,6 +45,9 @@ export default async function AppHomePage() {
   const startOfMonth = new Date();
   startOfMonth.setDate(1);
   const startStr = startOfMonth.toISOString().slice(0, 10);
+
+  // El interés que el banco facturó en el último corte se registra ANTES de leer deudas y patrimonio.
+  await postDueInterest(supabase, new Date().toISOString().slice(0, 10));
 
   const [
     alerts,

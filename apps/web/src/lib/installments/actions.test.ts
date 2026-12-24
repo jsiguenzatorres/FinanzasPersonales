@@ -233,6 +233,14 @@ describe('updateInstallmentPlanAction', () => {
     });
   });
 
+  it('un plan con intereses todavía no se edita: avisa y no toca la base', async () => {
+    fetchPlanMock.mockResolvedValue({ ...activePlan, interest_rate_annual: 24 });
+    const url = await redirectOf(() => updateInstallmentPlanAction(formData(fields())));
+    expect(url).toContain('/app/tarjetas?error=');
+    expect(decodeURIComponent(url)).toContain('con intereses todavía no se pueden editar');
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
   it('un plan que no existe, no es tuyo o ya no está activo no se edita', async () => {
     fetchPlanMock.mockResolvedValue(null);
     const sinPlan = await redirectOf(() => updateInstallmentPlanAction(formData(fields())));

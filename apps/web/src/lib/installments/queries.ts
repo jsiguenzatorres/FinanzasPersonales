@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { planStatusAt } from '@flowfinance/shared/utils';
+import { postInterestForPlans } from './interest';
 
 type Client = SupabaseClient<Database>;
 
-/** Una compra a cuotas sin intereses tal como está en la base. */
+/** Una compra a cuotas (con o sin intereses) tal como está en la base. */
 export type InstallmentPlan = Database['public']['Tables']['cc_installment_plans']['Row'];
 
 const COLUMNS =
@@ -22,15 +23,21 @@ export function todayIso(now: Date = new Date()): string {
  * esto solo deja la base al día para que la lista de planes activos no crezca con compras ya pagadas. Es a propósito
  * «lo mejor que se pueda»: si la escritura falla, el plan se ignora igual (ya no reserva nada) y se vuelve a intentar
  * en la próxima lectura. Quien llama no pierde nada: un plan terminado no aparta cupo ni suma al saldo exigible.
+ *
+ * Un plan con intereses solo se completa cuando el interés de todas sus cuotas ya está registrado en la tarjeta: se
+ * registra aquí mismo antes de marcarlo, y si no se pudo, el plan sigue activo y se vuelve a intentar en la próxima
+ * lectura (así nunca queda un plan terminado con intereses sin cargar).
  */
 export async function settleFinishedPlans(
   supabase: Client,
   plans: InstallmentPlan[],
   today: string,
 ): Promise<InstallmentPlan[]> {
-  const finished = plans.filter(
-    (p) => p.status === 'active' && planStatusAt(p, today) === 'completed',
-  );
+  const due = plans.filter((p) => p.status === 'active' && planStatusAt(p, today) === 'completed');
+  if (due.length === 0) return plans;
+
+  const notPosted = await postInterestForPlans(supabase, due, today);
+  const finished = due.filter((p) => !notPosted.has(p.id));
   if (finished.length === 0) return plans;
 
   await supabase

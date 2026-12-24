@@ -294,11 +294,17 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       (280 combinaciones, mismos centavos) y sin cambios para planes sin intereses; aún no se ve en ninguna pantalla ni se guarda nada.
       Siguiente: paso 2 (migración + función de registro + pgTAP), que solo se aplica a la base con aprobación y respaldo, y antes
       conviene validar los supuestos con una compra real (monto, tasa, cuotas y la primera cuota del estado de cuenta).
-    - 🟡 **Paso 2 escrito y probado en local (2026-12-24; sin validar los supuestos con una compra real, por decisión del usuario), pendiente
-      de aplicar a la base remota con aprobación y respaldo:** migración `…150000_cc_installment_interest` (relaja `chk_plan_amounts` solo
-      con tasa > 0; acepta un `interest_paid` solo de la tarjeta; tabla `cc_installment_interest_postings` única por plan y cuota;
-      función `post_installment_interest`) con 49 pruebas pgTAP. Nada la usa todavía: el paso 3 (alta con vista previa y lectura,
-      **Sonnet**) la consume y debe registrar el interés **antes** de marcar completado un plan. Detalle en `mod-15-tarjetas.md` §5.7.
+    - ✅ **Hecho (2026-12-24, PR 31; sin validar los supuestos con una compra real, por decisión del usuario): paso 2 de las cuotas con
+      interés, aplicado a la base remota con aprobación y respaldo:** migración `…150000_cc_installment_interest` (relaja `chk_plan_amounts`
+      solo con tasa > 0; acepta un `interest_paid` solo de la tarjeta; tabla `cc_installment_interest_postings` única por plan y cuota;
+      función `post_installment_interest`) con 49 pruebas pgTAP.
+    - ✅ **Hecho (2026-12-24, sin migración): paso 3 de las cuotas con interés — alta, vista previa y lectura (**Sonnet**).** En el
+      formulario de gasto con tarjeta (y préstamo con tarjeta) se elige «Sin intereses / Con intereses», se escribe la tasa anual y se ve
+      al instante la cuota, el interés total y la tasa efectiva. Los intereses de cada cuota se registran en la tarjeta (`interest_paid`)
+      cuando el banco factura, al abrir Tarjetas, el pago, el calendario, el panel o Neto, y un plan solo se completa con todo su
+      interés registrado. Tarjetas muestra tasa, capital por facturar e intereses. **Aún no:** editar un plan con interés (paso 4; por
+      ahora solo se cancela), comisión/seguro/primer periodo (paso 5), y confirmar los supuestos con un estado de cuenta real.
+      Detalle en `mod-15-tarjetas.md` §5.7.
     - **Pendiente:** usar los estados de cuenta (`cc_statements`) para el interés y los cortes cuando existan.
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
