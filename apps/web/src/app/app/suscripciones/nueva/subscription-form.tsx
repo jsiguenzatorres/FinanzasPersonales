@@ -13,6 +13,7 @@ import {
 import { Repeat } from 'lucide-react';
 import { CategoryQuickAdd } from '@/components/category-quick-add';
 import { mergeGroup } from '@/lib/categories/options';
+import { mergeById } from '@/lib/merge-by-id';
 import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
 import { SubmitButton } from '@/components/submit-button';
 import { createSubscriptionAction, editSubscriptionAction } from '@/lib/subscriptions/actions';
@@ -173,7 +174,7 @@ export function SubscriptionForm({
               className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Sin categoría</option>
-              {[...categories, ...addedCategories].map((c) => (
+              {mergeById(categories, addedCategories).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>

@@ -17,6 +17,7 @@ import { SpaceSelect } from '@/components/space-select';
 import { createBudgetAction, editBudgetAction } from '@/lib/budgets/actions';
 import { CategoryQuickAdd } from '@/components/category-quick-add';
 import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
+import { mergeById } from '@/lib/merge-by-id';
 import type { MySpace } from '@/lib/collab/get-my-spaces';
 
 interface CategoryOption {
@@ -118,7 +119,7 @@ export function BudgetForm({
 
           <div className="space-y-2">
             <Label>Asignación por categoría</Label>
-            {[...categories, ...addedCategories].map((c) => (
+            {mergeById(categories, addedCategories).map((c) => (
               <div key={c.id} className="flex items-center gap-3">
                 <input type="hidden" name="category_id" value={c.id} />
                 <div className="flex-1">

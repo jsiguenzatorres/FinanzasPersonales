@@ -6,6 +6,8 @@ import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
 // El selector importa las altas rápidas (base de datos): aquí solo se comprueba lo que dibuja.
 vi.mock('@/lib/contacts/actions', () => ({ createContactQuickAction: vi.fn() }));
 vi.mock('@/lib/catalogs/actions', () => ({ createCatalogItemQuickAction: vi.fn() }));
+// El enlace «Administrar contactos» pide el router para refrescar al volver.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const { LoanDebtorFields } = await import('./debtor-fields');
 

@@ -22,6 +22,7 @@ import { scanReceiptAction } from '@/lib/expenses/ocr';
 import { compressImageFile } from '@/lib/attachments/compress-image';
 import { CategoryQuickAdd } from '@/components/category-quick-add';
 import { mergeGroup } from '@/lib/categories/options';
+import { mergeById } from '@/lib/merge-by-id';
 import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
 import type { MySpace } from '@/lib/collab/get-my-spaces';
 
@@ -174,7 +175,7 @@ export function ExpenseForm({
     setSuggestion(null);
   }
 
-  const grouped = [...categories, ...addedCategories].reduce<Record<string, CategoryOption[]>>((acc, c) => {
+  const grouped = mergeById(categories, addedCategories).reduce<Record<string, CategoryOption[]>>((acc, c) => {
     (acc[c.groupName] ??= []).push(c);
     return acc;
   }, {});

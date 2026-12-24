@@ -7,6 +7,8 @@ import { Plus } from 'lucide-react';
 import { CATALOG_LABEL_MAX_LENGTH, type CatalogOption } from '@flowfinance/shared/schemas';
 import { createCatalogItemQuickAction } from '@/lib/catalogs/actions';
 import { CATALOG_UI, type ManagedKind } from '@/lib/catalogs/config';
+import { mergeById } from '@/lib/merge-by-id';
+import { ManageLink } from '@/components/manage-link';
 
 const FIELD_CLASS =
   'flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -18,6 +20,9 @@ const FIELD_CLASS =
  * en vez de enviar el formulario.
  *
  * El valor que se envía es el id del elemento (`name`). Con `emptyLabel` se ofrece también «ninguno» (valor vacío).
+ *
+ * Junto a «Agregar…» va «Administrar …»: la pantalla de Configuración del catálogo en otra pestaña. Al volver, el
+ * formulario se refresca y `options` trae lo nuevo; lo agregado aquí se suma sin repetirse (`mergeById`).
  */
 export function CatalogSelect({
   kind,
@@ -43,7 +48,9 @@ export function CatalogSelect({
   const uid = useId();
   const ui = CATALOG_UI[kind];
   const behaviors = ui.behavior;
-  const [items, setItems] = useState<CatalogOption[]>(options);
+  // Lo agregado desde este formulario; la lista que se ve es la del servidor más esto (que puede cambiar al refrescar).
+  const [added, setAdded] = useState<CatalogOption[]>([]);
+  const items = mergeById(options, added);
   const [value, setValue] = useState(defaultValue ?? (emptyLabel ? '' : (options[0]?.id ?? '')));
 
   const [open, setOpen] = useState(false);
@@ -68,9 +75,8 @@ export function CatalogSelect({
         setError(result.error);
         return;
       }
-      const next = items.some((i) => i.id === result.item.id) ? items : [...items, result.item];
-      setItems(next);
-      choose(result.item.id, next);
+      setAdded((prev) => mergeById(prev, [result.item]));
+      choose(result.item.id, mergeById(items, [result.item]));
       setNewLabel('');
       setBehavior(behaviors?.defaultValue ?? '');
       close();
@@ -125,14 +131,17 @@ export function CatalogSelect({
       )}
 
       {!open ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1 text-sm text-ff-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Agregar {ui.singular}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="inline-flex items-center gap-1 text-sm text-ff-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Agregar {ui.singular}
+          </button>
+          <ManageLink href={ui.path} label={`Administrar ${ui.title.toLowerCase()}`} />
+        </div>
       ) : (
         <div
           role="group"

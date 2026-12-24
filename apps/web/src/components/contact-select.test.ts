@@ -6,6 +6,8 @@ import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
 // El selector importa las altas rápidas (base de datos): aquí solo se comprueba lo que dibuja.
 vi.mock('@/lib/contacts/actions', () => ({ createContactQuickAction: vi.fn() }));
 vi.mock('@/lib/catalogs/actions', () => ({ createCatalogItemQuickAction: vi.fn() }));
+// El enlace «Administrar contactos» pide el router para refrescar al volver.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const { ContactSelect } = await import('./contact-select');
 
@@ -99,5 +101,12 @@ describe('ContactSelect', () => {
     const salida = html();
     expect(salida).toContain('Agregar contacto');
     expect(salida).not.toContain('Guardar contacto');
+  });
+
+  it('ofrece administrar los contactos en otra pestaña', () => {
+    const salida = html();
+    expect(salida).toContain('Administrar contactos');
+    expect(salida).toContain('href="/app/configuracion/contactos"');
+    expect(salida).toContain('target="_blank"');
   });
 });

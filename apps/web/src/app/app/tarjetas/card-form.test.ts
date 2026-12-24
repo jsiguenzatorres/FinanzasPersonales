@@ -9,6 +9,8 @@ vi.mock('@/lib/credit-cards/actions', () => ({
 }));
 // El selector de banco importa el alta rápida (también base de datos).
 vi.mock('@/lib/catalogs/actions', () => ({ createCatalogItemQuickAction: vi.fn() }));
+// El enlace «Administrar bancos» pide el router para refrescar al volver.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const { CardForm } = await import('./card-form');
 
