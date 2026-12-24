@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import {
@@ -18,7 +19,8 @@ import { AnimatedNumber } from '@/components/animated-number';
 import { AnimatedRing } from '@/components/animated-ring';
 import { NetWorthSparkline } from '@/components/net-worth-sparkline';
 import { ModuleCard } from '@/components/module-card';
-import { computePersonalExpenseTotal } from '@/lib/expenses/personal-spend';
+import { PanelSection, PanelSkeleton } from '@/components/panel/panel-section';
+import { todayIn } from '@/lib/dashboard/panel/load';
 
 const ALERT_STYLES: Record<DashboardAlert['severity'], { bg: string; border: string; icon: string }> = {
   critical: { bg: 'bg-ff-red/10', border: 'border-ff-red/25', icon: 'text-ff-red' },
@@ -26,7 +28,11 @@ const ALERT_STYLES: Record<DashboardAlert['severity'], { bg: string; border: str
   info: { bg: 'bg-card', border: 'border-border', icon: 'text-muted-foreground' },
 };
 
-export default async function AppHomePage() {
+export default async function AppHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -35,16 +41,19 @@ export default async function AppHomePage() {
 
   const { data: profile } = await supabase
     .from('users')
-    .select('display_name, country, currency_default')
+    .select('display_name, country, currency_default, timezone')
     .eq('id', userId)
     .single();
 
   const currency = profile?.currency_default ?? 'USD';
   const fmt = (n: number) => new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(n);
 
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
-  const startStr = startOfMonth.toISOString().slice(0, 10);
+  const today = todayIn(profile?.timezone);
+  const panelQuery = new URLSearchParams(
+    Object.entries(await searchParams).flatMap(([key, value]) =>
+      [value ?? []].flat().map((v): [string, string] => [key, v]),
+    ),
+  ).toString();
 
   // El interés que el banco facturó en el último corte se registra ANTES de leer deudas y patrimonio.
   await postDueInterest(supabase, new Date().toISOString().slice(0, 10));
@@ -53,8 +62,6 @@ export default async function AppHomePage() {
     alerts,
     { data: netWorth },
     { data: recentSnapshots },
-    { data: monthIncomes },
-    totalExpenses,
     { data: liquidAccounts },
     { data: cardsDebt },
     { data: activeBudget },
@@ -69,14 +76,6 @@ export default async function AppHomePage() {
       .eq('user_id', userId)
       .order('snapshot_date', { ascending: false })
       .limit(6),
-    supabase
-      .from('income_entries')
-      .select('net_amount')
-      .eq('user_id', userId)
-      .is('deleted_at', null)
-      .eq('is_collected', true)
-      .gte('income_date', startStr),
-    computePersonalExpenseTotal(supabase, userId, startStr),
     supabase
       .from('accounts')
       .select('balance')
@@ -105,8 +104,6 @@ export default async function AppHomePage() {
       .is('deleted_at', null),
   ]);
 
-  const totalIncome = (monthIncomes ?? []).reduce((sum, i) => sum + i.net_amount, 0);
-  const savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : null;
   const liquidBalance = (liquidAccounts ?? []).reduce((sum, a) => sum + a.balance, 0);
   const totalCardDebt = (cardsDebt ?? []).reduce((sum, c) => sum + c.current_balance, 0);
   const sparklinePoints = (recentSnapshots ?? [])
@@ -222,60 +219,10 @@ export default async function AppHomePage() {
         </Card>
       </div>
 
-      {/* ── Flujo del mes ────────────────────────────────────────────── */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card
-          className="animate-fade-in-up border-t-[3px] border-t-ff-green"
-          style={{ animationDelay: '150ms' }}
-        >
-          <CardContent className="py-4">
-            <p className="text-xs text-muted-foreground">Ingresos del mes</p>
-            <p className="font-mono text-xl text-ff-green">
-              <AnimatedNumber value={totalIncome} format={{ kind: 'currency', currency }} />
-            </p>
-          </CardContent>
-        </Card>
-        <Card
-          className="animate-fade-in-up border-t-[3px] border-t-ff-red"
-          style={{ animationDelay: '190ms' }}
-        >
-          <CardContent className="py-4">
-            <p className="text-xs text-muted-foreground">Gastos del mes</p>
-            <p className="font-mono text-xl text-ff-red">
-              <AnimatedNumber value={totalExpenses} format={{ kind: 'currency', currency }} />
-            </p>
-          </CardContent>
-        </Card>
-        <Card
-          className={`animate-fade-in-up border-t-[3px] ${
-            savingsRate === null
-              ? 'border-t-border'
-              : savingsRate >= 20
-                ? 'border-t-ff-green'
-                : savingsRate >= 0
-                  ? 'border-t-ff-yellow'
-                  : 'border-t-ff-red'
-          }`}
-          style={{ animationDelay: '230ms' }}
-        >
-          <CardContent className="py-4">
-            <p className="text-xs text-muted-foreground">Tasa de ahorro</p>
-            <p
-              className={`font-mono text-xl ${
-                savingsRate === null
-                  ? 'text-muted-foreground'
-                  : savingsRate >= 20
-                    ? 'text-ff-green'
-                    : savingsRate >= 0
-                      ? 'text-ff-yellow'
-                      : 'text-ff-red'
-              }`}
-            >
-              {savingsRate === null ? '—' : <AnimatedNumber value={savingsRate} format={{ kind: 'percent' }} />}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* ── Panel: cifras, viñetas, gráficos y resumen con los mismos filtros ── */}
+      <Suspense fallback={<PanelSkeleton />}>
+        <PanelSection userId={userId} currency={currency} today={today} query={panelQuery} />
+      </Suspense>
 
       {/* ── Módulos (bento grid) ─────────────────────────────────────── */}
       <div

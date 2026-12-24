@@ -24,7 +24,7 @@ Presenta una vista **360°** del estado financiero del usuario en tiempo real: 8
 
 ### 1.2 Qué NO hace
 - No captura datos (redirige a MOD-00, 04, 15).
-- No genera reportes profundos (eso es MOD-10, Fase 3).
+- No genera reportes para imprimir o exportar (eso es MOD-10, Fase 3). Explorar los movimientos sí: ver el panel, §2.2.
 - No permite edición de widgets más allá de orden/visibilidad.
 - No es una pantalla de configuración.
 
@@ -43,6 +43,7 @@ Presenta una vista **360°** del estado financiero del usuario en tiempo real: 8
 | Modo compacto móvil (bottom nav) | ✅ | — | — |
 | Deep links a módulos (tap widget → detalle) | ✅ | — | — |
 | Dashboard alternativo por perfil (Free/Pro/Elite) | ❌ | ✅ | — |
+| Panel de movimientos: filtrar, agrupar y cambiar el tiempo (§2.2) | ✅ | Vistas guardadas | — |
 | Widget marketplace (comunidad) | ❌ | ❌ | ✅ |
 
 ---
@@ -57,13 +58,48 @@ Los 8 widgets del doc maestro, todos activos por default:
 - **Deep link:** `/app/patrimonio`.
 - **Refresh:** cada 60 seg o al detectar cambio en transaction.
 
-### 2.2 💸 Flujo del Mes
-- **Fuente:** cálculo agregado sobre `transactions` del mes actual.
-- **Muestra:**
-  - Barra de progreso: ingresos confirmados vs. gastos ejecutados
-  - Proyección de cierre del mes (extrapolación lineal: `gasto_actual / dias_transcurridos * dias_totales`)
-  - Semáforo verde/amarillo/rojo según ratio ingreso/gasto proyectado
-- **Deep link:** `/app/gastos`.
+### 2.2 📊 Panel de movimientos (reemplaza a «Flujo del Mes», 2026-12-24)
+
+KPIs, viñetas, gráficos y resumen que responden **todos a la misma selección**. Pensado primero para el celular.
+
+**Qué puede elegir el usuario**
+
+| Control | Opciones |
+|---|---|
+| Período | Semana, mes, bimestre, trimestre, cuatrimestre, semestre, año o fechas propias; ‹ › para moverse |
+| Filtros | Categoría, grupo, cuenta o tarjeta, comercio, necesidad o deseo, día de la semana, espacio, gasto o ingreso. Varios valores de una variable se suman; variables distintas se cruzan |
+| Medida | Gastos, ingresos o balance (tocando el KPI); número de movimientos y gasto promedio |
+| Agrupar por | Las mismas variables de los filtros |
+| Resumen | Segundo nivel («Detallar por») y columnas («Comparar en columnas»), incluido el período |
+| División del tiempo | La que conviene al período, o la que elija (por día, semana, mes…) |
+
+**Qué muestra**
+1. **KPIs:** gastos, ingresos, balance y tasa de ahorro, con el cambio contra el período anterior.
+2. **Lo más importante:** hasta tres viñetas (balance, categoría que más cambió, proyección de cierre, mayor gasto). Tocar una aplica su filtro.
+3. **Evolución:** columnas por división de tiempo; tocar una muestra su valor y permite ver solo ese período.
+4. **Por variable:** barras de mayor a menor; tocar una filtra todo el panel.
+5. **Resumen:** tabla agrupada; tocar una cifra abre los movimientos que la suman, y cada uno lleva a su edición.
+
+**Reglas**
+- **Gasto** = `expense` + `cc_charge` + `fee` + `interest_paid` − `refund`. Pagar la tarjeta o transferir no es gasto: la compra ya se contó.
+  El KPI anterior solo sumaba `expense` y dejaba fuera las compras con tarjeta de crédito.
+- Intereses y comisiones sin categoría salen como «Intereses y comisiones». El presupuesto no los cuenta, así que ahí puede haber diferencia.
+- Se descuenta lo prestado a familiares (`family_loans.linked_amount`, o todo el movimiento si es nulo).
+- **Ingreso** = `income_entries` cobrados, por monto neto. Los abonos de préstamos no son ingreso.
+- Moneda base del usuario: monto × `fx_rate`. Lo que no tiene tasa no se suma y se avisa cuántos movimientos son.
+- La semana empieza el lunes; los períodos de varios meses son los del calendario (C1 = ene–abr).
+- Un período en curso se compara con **los mismos días** del anterior; uno terminado, completo contra completo.
+- La proyección es lineal (`gasto / días transcurridos × días totales`) y solo aparece pasado el 25 % del período.
+- «Hoy» es el día en la zona horaria del usuario, no en UTC.
+
+**Cómo está hecho (sin migración)**
+- Motor puro y probado: `packages/shared/src/utils/periods.ts` y `pivot.ts`; suma en centavos, así las partes siempre cuadran con el total.
+- `apps/web/src/lib/dashboard/panel/`: `load` (consultas paginadas de 1,000 filas), `facts`, `insights` y `state`.
+- Pantalla: `apps/web/src/components/panel/`. Se carga desde enero del año pasado; más atrás se pide al navegar.
+- La selección vive en la dirección de la página: recargar o volver la conserva. Los comercios van con una clave, no con su nombre.
+- Colores de serie `--panel-expense` / `--panel-income` (terracota y azul): verde y rojo se confunden con daltonismo.
+
+**Pendiente:** guardar vistas con nombre (**Sonnet**, necesita decidir dónde se guardan); mover las sumas a SQL si un usuario pasa de unos 10,000 movimientos en dos años (**Opus**).
 
 ### 2.3 🔔 Top 5 Alertas del Día
 - **Fuente:** `finn_insights` y `notifications` con prioridad alta + no dismissed + no expired.
@@ -521,7 +557,6 @@ Todas las tablas consultadas tienen RLS owner. Vista `v_dashboard_summary` con `
 - ❌ Widget marketplace (Fase 3)
 - ❌ Dashboards alternativos por rol (Fase 3 con MOD-11 asesor B2B)
 - ❌ Comparativas con benchmarks anónimos (Fase 3)
-- ❌ Streamlit-like plots interactivos (Fase 3)
 - ❌ Comandos de voz "¿cuánto tengo hoy?" (Fase 2 con dictado)
 - ❌ Widget de crypto tracker separado (BTC ya está en liquidez si aplica)
 - ❌ Modo oscuro/claro toggle (default oscuro; theming completo Fase 2)
