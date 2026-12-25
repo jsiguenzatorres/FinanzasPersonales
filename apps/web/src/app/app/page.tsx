@@ -12,6 +12,8 @@ import {
   ArrowDown,
 } from 'lucide-react';
 import { AssistantMark } from '@/components/finn/assistant-mark';
+import { ShareAppButton } from '@/components/invite/share-button';
+import { INVITE_MESSAGE, inviteUrl } from '@/lib/invite/link';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { computeDashboardAlerts, type DashboardAlert } from '@/lib/dashboard/alerts';
 import { postDueInterest } from '@/lib/installments/interest';
@@ -137,6 +139,7 @@ export default async function AppHomePage({
           <p className="text-sm text-muted-foreground">
             {new Date().toLocaleDateString('es-SV', { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
+          <ShareAppButton url={inviteUrl()} message={INVITE_MESSAGE} />
         </div>
         <Link
           href="/app/finn"
