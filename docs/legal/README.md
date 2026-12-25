@@ -55,7 +55,6 @@ Ciberseguridad del Estado (ACE). No se comprobó si hubo reformas ni qué lineam
 - [ ] **Datos fuera del país** (arts. 40, 41, 44 y 45): consentimiento previo, contrato con cada receptor y aviso a la ACE
 - [ ] Si basta la casilla del registro como consentimiento expreso (arts. 26 y 27)
 - [ ] Ley de Protección al Consumidor, cuando se cobre: retracto, renovación y facturación
-
 - [ ] Si los enlaces a la política de cada proveedor bastan como su contacto (art. 24-h)
 
 ### Lo que falta en la app
