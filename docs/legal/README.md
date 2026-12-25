@@ -40,8 +40,7 @@ Ciberseguridad del Estado (ACE). No se comprobó si hubo reformas ni qué lineam
 | Plazo de conservación del registro de borrados (`audit_log`), que hoy no caduca | 10-a | Sonnet |
 | ~~Procedimiento escrito para avisar de una vulneración en 72 horas~~ Hecho: `docs/vulneracion-de-datos.md`; falta llenar los contactos | 25 | Haiku |
 
-Además, dos frases de la página de inicio prometen de más y conviene suavizarlas (`components/marketing/security.tsx`):
-«ni siquiera un bug en el código podría filtrar tus datos» y «está construido desde el primer día».
+Las dos frases de la página de inicio que prometían de más ya se corrigieron.
 
 ## Plazos que fija la ley
 
