@@ -5,7 +5,15 @@ Prueba del 2026-12-24 con el código real de la app y datos ficticios: 12 gastos
 
 ## Decisión
 
-**Haiku 5.5 para todo, más Gemini 2.5 Flash Lite para notas de voz.** Las llamadas a OpenRouter llevan
+| Tarea | Modelo |
+|---|---|
+| Categoría de gasto, tipo de ingreso, suscripciones y recibos | **Gemma 4 26B** (de pago), con Haiku 5.5 de respaldo |
+| Asistente MiCartera | **Haiku 5.5** |
+| Notas de voz | Gemini 2.5 Flash Lite |
+| Itinerario de viaje | Gemini con Google Maps |
+
+El respaldo entra si Gemma está caída o saturada (lo hace OpenRouter), si rechaza la petición o si contesta algo que no es
+JSON (lo hace la app). Sin saldo, sin cupo o sin conexión se pasa a Gemini directo. Las llamadas a OpenRouter llevan
 `provider.data_collection = 'deny'`: solo proveedores que no guardan ni entrenan con los datos.
 
 **No usar modelos gratuitos con usuarios reales**, por dos motivos comprobados:
@@ -51,7 +59,8 @@ llamadas; GLM 5.3 no lee imágenes, así que la suya no incluye los recibos.
 el asistente conviene seguir con Haiku hasta probar más conversaciones. Los GLM obligan a razonar antes de contestar, y eso
 los hace más caros y a ratos lentos.
 
-Gemma se midió con el razonamiento apagado (`reasoning.enabled = false`), que la app todavía no envía.
+En las tareas sencillas la app apaga el razonamiento (`reasoning.enabled = false`), como en la prueba. Un modelo que obligue
+a razonar, como los GLM 5.3, rechaza la petición y atiende el respaldo.
 
 ## Cuánto cuesta Haiku 5.5
 
@@ -64,7 +73,7 @@ Medido en la prueba, en USD:
 | Itinerario de viaje (solo el texto) | 0.34 |
 | Mensaje al asistente | 0.66 en la prueba; cerca de 2 con el contexto de un usuario real |
 
-El itinerario usa hoy Gemini con Google Maps, que tiene su propia tarifa.
+El itinerario usa hoy Gemini con Google Maps, que tiene su propia tarifa. Con Gemma 4 26B, las categorías y los recibos salen a cerca de un tercio.
 
 El gasto lo mueve el **asistente**, no las tareas sencillas. Para limitarlo sin perder calidad:
 
