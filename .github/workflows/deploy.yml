@@ -53,7 +53,13 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "${VPS_PORT:-22}" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          # El primer intento a veces no conecta en los 5 segundos que espera ssh-keyscan.
+          for attempt in 1 2 3 4; do
+            ssh-keyscan -T 15 -p "${VPS_PORT:-22}" -H "$VPS_HOST" > ~/.ssh/known_hosts || true
+            [ -s ~/.ssh/known_hosts ] && break
+            sleep 10
+          done
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::El servidor no respondió"; exit 1; }
           {
             echo "Host vps"
             echo "  HostName $VPS_HOST"

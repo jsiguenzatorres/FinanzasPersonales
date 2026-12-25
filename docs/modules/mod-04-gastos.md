@@ -46,7 +46,7 @@ Captura, categoriza y consulta CADA salida de dinero del usuario: compras, pagos
 | Detección de duplicados | ❌ | ✅ ML |
 | Detección de anomalías | ❌ | ✅ ML |
 | Sugerencia proactiva de categorías nuevas | ❌ | ✅ |
-| Import CSV bancario | ❌ | ✅ |
+| Import CSV bancario (CU-14, hecho 2026-12-24) | ✅ | ✅ |
 
 ---
 
@@ -219,6 +219,28 @@ Usa el mismo motor que el panel del inicio, así que las cifras coinciden.
 1. Va a detalle de cuenta → "Ajustar saldo" (definido en MOD-02 CU-05).
 2. Sistema crea transaction con `kind = 'adjustment'`, `merchant_name = 'Ajuste manual'`, monto = delta.
 3. Aparece en timeline con badge distintivo.
+
+---
+
+### CU-14 — Importar movimientos desde CSV (hecho 2026-12-24)
+
+`/app/gastos/importar`, desde el botón «Importar» de Gastos. El usuario elige la cuenta o tarjeta y sube el archivo; todo
+se lee en su dispositivo y el archivo no se guarda.
+
+- **Columnas:** se deducen por sus títulos o por su contenido (separador, codificación, orden de la fecha, coma o punto
+  decimal, cargos y abonos juntos o aparte). Si algo sale mal, se ajustan a mano.
+- **Repetidos:** misma cuenta, fecha, monto y sentido que un movimiento ya registrado. Salen desmarcados.
+- **Traslados y pagos de tarjeta:** también salen desmarcados, porque contarlos como gasto duplicaría cifras.
+- **Categoría:** se elige una vez por comercio y se propone la última que se usó con él. No usa IA.
+- **Ingresos:** en una cuenta entran a Ingresos con el tipo que se elija. En una tarjeta de crédito los abonos no se
+  importan: se registran desde Tarjetas.
+- **Saldo:** lo normal es que el saldo de la app ya cuente esos movimientos, así que por defecto no cambia (el saldo
+  inicial absorbe la diferencia). El usuario puede pedir lo contrario.
+- **Deshacer:** las últimas importaciones se pueden quitar completas. `transactions.reference` guarda
+  `csv:<saldo|mueve>:<uuid>`; con eso se sabe también cómo devolver el saldo.
+
+Tope: 500 movimientos por importación. Excel y PDF no se leen; la pantalla pide guardarlo como CSV. Código en
+`apps/web/src/lib/import/`.
 
 ---
 
@@ -781,7 +803,6 @@ Bucket `receipts/`:
 ## 15. Out of scope (MVP)
 
 - ❌ Dictado por voz (Fase 2 con Gemini audio)
-- ❌ Import CSV bancario (Fase 2)
 - ❌ Detección ML de duplicados / anomalías (Fase 2)
 - ❌ Merchant catalog global compartido (Fase 2)
 - ❌ Sugerencia proactiva de categorías nuevas (Fase 2)

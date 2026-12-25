@@ -193,6 +193,12 @@ En el panel del inicio y en Gastos → Por fuente y categoría, «Guardar esta v
 3. Neto Daily Brief (primera vez) se genera on-the-fly (no cron todavía).
 4. Se muestra hint "Puedes reordenar widgets manteniéndolos presionados".
 
+### CU-01b — Primeros pasos (hecho 2026-12-24)
+
+Tarjeta al principio del inicio con cuatro pasos: agregar una cuenta, registrar un ingreso, registrar un gasto y crear el
+presupuesto. Cada uno se marca solo cuando ya hay datos. Desaparece al completarlos o al ocultarla
+(`users.onboarding_done`). Código en `apps/web/src/components/welcome-guide.tsx`.
+
 ### CU-02 — Vista diaria (usuario recurrente)
 **Actor:** Abre la app cada mañana.
 **Flujo:**
