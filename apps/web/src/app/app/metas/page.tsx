@@ -13,6 +13,8 @@ import {
 import { GOAL_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { DebtReport } from '@/components/debts/debt-report';
 import { loadDebtOverview } from '@/lib/debts/overview';
+import { ExportButton } from '@/components/export-button';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 
@@ -49,13 +51,50 @@ export default async function GoalsPage() {
     ? await loadDebtOverview(supabase, debtGoal.user_id, debtGoal.currency)
     : null;
 
+  const report: Report | null = goals?.length
+    ? {
+        title: 'Metas financieras',
+        fileName: 'metas',
+        tables: [
+          {
+            title: 'Metas',
+            currency: goals[0]!.currency,
+            columns: [
+              { label: 'Meta', type: 'text' },
+              { label: 'Tipo', type: 'text' },
+              { label: 'Estado', type: 'text' },
+              { label: 'Fecha límite', type: 'date' },
+              { label: 'Llevas', type: 'money' },
+              { label: 'Objetivo', type: 'money' },
+              { label: '% de avance', type: 'percent' },
+            ],
+            rows: goals.map((g) => ({
+              currency: g.currency,
+              cells: [
+                g.name,
+                typeLabel(goalTypeLabels, g.goal_type_id, g.type, GOAL_BEHAVIOR_LABELS),
+                STATUS_LABELS[g.status] ?? g.status,
+                g.target_date,
+                g.current_amount,
+                g.target_amount,
+                g.progress_pct ?? 0,
+              ],
+            })),
+          },
+        ],
+      }
+    : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Metas financieras</h1>
-        <Button asChild>
-          <Link href="/app/metas/nueva">+ Nueva meta</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/metas/nueva">+ Nueva meta</Link>
+          </Button>
+        </div>
       </div>
 
       {overview && <DebtReport overview={overview} />}

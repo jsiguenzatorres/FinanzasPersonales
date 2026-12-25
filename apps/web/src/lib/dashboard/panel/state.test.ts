@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { periodOf } from '@flowfinance/shared/utils';
+import { emptyLabels } from './facts';
 import {
   effectiveGrain,
   initialState,
@@ -7,6 +8,7 @@ import {
   parseState,
   serializeState,
   toggleFilter,
+  usefulDimensions,
   type PanelState,
 } from './state';
 
@@ -54,6 +56,38 @@ describe('estado en la dirección', () => {
     );
     expect(parse('p=custom~2026-12-20~2026-12-01').period).toEqual(initialState(today).period);
     expect(parse('p=month~2026-99-99').period).toEqual(initialState(today).period);
+  });
+});
+
+describe('pantallas con otro inicio', () => {
+  const base: PanelState = {
+    ...initialState(today),
+    scope: 'all',
+    groupBy: 'payment',
+    detailBy: 'category',
+  };
+  const trip = (state: PanelState) => parseState(serializeState(state, today, base), today, base);
+
+  it('se abre con sus dos niveles y la dirección queda limpia', () => {
+    expect(parseState(new URLSearchParams('ver=resumen'), today, base)).toEqual(base);
+    expect(serializeState(base, today, base).toString()).toBe('');
+  });
+
+  it('invertir o quitar el segundo nivel se conserva', () => {
+    const swapped: PanelState = { ...base, groupBy: 'category', detailBy: 'payment' };
+    expect(trip(swapped)).toEqual(swapped);
+    expect(trip({ ...base, detailBy: null })).toEqual({ ...base, detailBy: null });
+  });
+});
+
+describe('variables que se ofrecen', () => {
+  const names = { single: 'Un solo pago' };
+  it('la forma de pago solo aparece si hay compras en cuotas', () => {
+    const labels = emptyLabels();
+    expect(usefulDimensions({ ...labels, terms: names }, 'all')).not.toContain('terms');
+    expect(
+      usefulDimensions({ ...labels, terms: { ...names, zero_rate: 'Cuotas a tasa cero' } }, 'all'),
+    ).toContain('terms');
   });
 });
 

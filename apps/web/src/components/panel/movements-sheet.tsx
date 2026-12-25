@@ -15,12 +15,15 @@ export function MovementsSheet({
   facts,
   labels,
   format,
+  noun = ['movimiento', 'movimientos'],
   onClose,
 }: {
   title: string;
   facts: readonly Fact[];
   labels: PanelLabels;
   format: (value: number) => string;
+  /** Cómo se llama lo que se lista, en singular y plural. */
+  noun?: readonly [string, string];
   onClose: () => void;
 }) {
   const [limit, setLimit] = useState(PAGE);
@@ -28,7 +31,7 @@ export function MovementsSheet({
   return (
     <Sheet open onClose={onClose} title={title}>
       <p className="text-xs text-muted-foreground">
-        {facts.length} {facts.length === 1 ? 'movimiento' : 'movimientos'}
+        {facts.length} {facts.length === 1 ? noun[0] : noun[1]}
       </p>
       <ul className="mt-1 divide-y divide-border">
         {facts.slice(0, limit).map((fact) => {
@@ -41,6 +44,9 @@ export function MovementsSheet({
                   {periodShortLabel(fact.date, 'day')} {fact.date.slice(0, 4)} ·{' '}
                   {labels.category[fact.category]} · {labels.payment[fact.payment]}
                 </span>
+                {fact.note && (
+                  <span className="block truncate text-xs text-muted-foreground">{fact.note}</span>
+                )}
               </span>
               <span className="shrink-0 font-mono text-sm">
                 {fact.flow === 'income' ? '+' : ''}

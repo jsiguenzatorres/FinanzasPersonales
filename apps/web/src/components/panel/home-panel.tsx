@@ -1,14 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  CalendarDays,
-  ChevronLeft,
+  ArrowUpDown,
   ChevronRight,
   CircleCheck,
   Info,
-  Loader2,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -18,13 +16,11 @@ import {
   aggregate,
   availableGrains,
   buildPivot,
-  comparisonRanges,
   factsBehind,
   factsInRange,
   filterFacts,
   groupFacts,
   measureValue,
-  movePeriod,
   percentChange,
   periodOf,
   selectionLabel,
@@ -38,33 +34,37 @@ import {
 } from '@flowfinance/shared/utils';
 import { Card, CardContent, cn } from '@flowfinance/ui';
 import { AnimatedNumber } from '@/components/animated-number';
-import { loadPanelDataAction } from '@/lib/dashboard/panel/actions';
-import { mergePanelData, type PanelData } from '@/lib/dashboard/panel/facts';
+import { unconvertedNotes } from '@/lib/dashboard/panel/facts';
 import { buildInsights, type InsightTone } from '@/lib/dashboard/panel/insights';
 import {
   DIMENSION_LABELS,
-  GROUP_DIMENSIONS,
   MEASURE_LABELS,
   PANEL_SCOPES,
-  PERIOD_UNITS,
   countFilters,
-  effectiveGrain,
-  normalize,
-  parseState,
-  scopeFacts,
-  serializeState,
   toggleFilter,
+  usefulDimensions,
   withScope,
   type PanelState,
 } from '@/lib/dashboard/panel/state';
+import {
+  breakdownChart,
+  factsReportTable,
+  filterLines,
+  pivotReportTable,
+  trendReportChart,
+} from '@/lib/reports/pivot-report';
+import type { Report } from '@/lib/reports/types';
+import { ExportButton } from '../export-button';
 import { BreakdownChart } from './breakdown-chart';
 import { ChipRow } from './chips';
+import { IconButton, PeriodNav, PeriodUnits, ScopeControl, Select } from './controls';
 import { Delta } from './delta';
 import { FilterSheet } from './filter-sheet';
 import { MovementsSheet } from './movements-sheet';
 import { PeriodSheet } from './period-sheet';
 import { SummaryTable } from './summary-table';
 import { TrendChart } from './trend-chart';
+import { usePanel, type PanelSource } from './use-panel';
 
 const INSIGHT_ICON: Record<InsightTone, { icon: typeof Info; className: string }> = {
   good: { icon: CircleCheck, className: 'text-ff-green' },
@@ -72,97 +72,27 @@ const INSIGHT_ICON: Record<InsightTone, { icon: typeof Info; className: string }
   neutral: { icon: Info, className: 'text-muted-foreground' },
 };
 
-const UNIT_OPTIONS = [
-  ...PERIOD_UNITS.map((unit) => ({ value: unit as string, label: TIME_GRAIN_LABELS[unit] })),
-  { value: 'custom', label: 'Fechas' },
-];
-
-export function HomePanel({
-  initialData,
-  loadedFrom,
-  currency,
-  today,
-  initialQuery,
-}: {
-  initialData: PanelData;
-  /** Desde qué fecha vienen cargados los movimientos; más atrás se piden al navegar. */
-  loadedFrom: string;
-  currency: string;
-  today: string;
-  initialQuery: string;
-}) {
-  const [state, setState] = useState<PanelState>(() =>
-    parseState(new URLSearchParams(initialQuery), today),
-  );
-  const [data, setData] = useState(initialData);
-  const [from, setFrom] = useState(loadedFrom);
-  const [failedFrom, setFailedFrom] = useState<string | null>(null);
+export function HomePanel(source: PanelSource) {
+  const { currency, today } = source;
+  const {
+    state,
+    setState,
+    update,
+    data,
+    scoped,
+    grain,
+    comparison,
+    money,
+    loading,
+    incomplete,
+    retry,
+  } = usePanel(source);
   const [sheet, setSheet] = useState<'filters' | 'period' | null>(null);
   const [movements, setMovements] = useState<{ title: string; facts: Fact[] } | null>(null);
-
-  const update = (change: Partial<PanelState>) =>
-    setState((current) => normalize({ ...current, ...change }));
-
-  // La dirección guarda lo elegido: recargar, volver atrás desde un movimiento o compartir conserva la vista.
-  const firstRender = useRef(true);
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    const query = serializeState(state, today).toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
-  }, [state, today]);
-
-  const grain = effectiveGrain(state);
-  const comparison = useMemo(() => comparisonRanges(state.period, today), [state.period, today]);
-
-  // Si se navega más atrás de lo cargado (contando el período de comparación), se piden esos años completos.
-  const neededFrom =
-    comparison.previous.from < from ? `${comparison.previous.from.slice(0, 4)}-01-01` : null;
-  const loading = neededFrom !== null && failedFrom !== neededFrom;
-  useEffect(() => {
-    if (!neededFrom || failedFrom === neededFrom) return;
-    let cancelled = false;
-    const to = new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-    loadPanelDataAction(neededFrom, to)
-      .catch(() => null)
-      .then((older) => {
-        if (cancelled) return;
-        if (!older) {
-          setFailedFrom(neededFrom);
-          return;
-        }
-        setData((current) => mergePanelData(current, older));
-        setFrom(neededFrom);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [neededFrom, failedFrom, from]);
-
-  const money = useMemo(() => {
-    const full = new Intl.NumberFormat('es-SV', { style: 'currency', currency });
-    const whole = new Intl.NumberFormat('es-SV', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    });
-    const compact = new Intl.NumberFormat('es-SV', {
-      notation: 'compact',
-      maximumFractionDigits: 1,
-    });
-    return {
-      full: (n: number) => full.format(n),
-      whole: (n: number) => whole.format(n),
-      axis: (n: number) => (n >= 10_000 ? compact.format(n) : n.toLocaleString('es-SV')),
-    };
-  }, [currency]);
   const format = state.measure === 'count' ? (n: number) => n.toLocaleString('es-SV') : money.full;
 
   // ── Todo sale de aquí: un solo estado y los mismos movimientos para cada tarjeta ────────────────────────────────
   const { labels } = data;
-  const scoped = useMemo(() => scopeFacts(data.facts, state.scope), [data.facts, state.scope]);
   const view = useMemo(() => {
     const unfiltered = factsInRange(scoped, state.period);
     const filtered = filterFacts(scoped, state.filters);
@@ -213,48 +143,70 @@ export function HomePanel({
   const chooseMember = (value: string) =>
     update({ filters: toggleFilter(state.filters, state.groupBy, value) });
 
-  // Solo se ofrecen las variables que separan algo: con un único espacio, o viendo solo lo propio, sobran.
-  const dimensions = GROUP_DIMENSIONS.filter(
-    (d) =>
-      (d !== 'space' || Object.keys(labels.space).length > 1) &&
-      (d !== 'person' || state.scope !== 'own'),
-  );
+  const dimensions = usefulDimensions(labels, state.scope);
   const groupOptions = dimensions.map((value) => ({ value, label: DIMENSION_LABELS[value] }));
   const hasFamily = Object.keys(labels.person).length > 1;
+
+  const buildReport = (): Report => {
+    const rate = savingsRate(view.total);
+    const dimensionName = DIMENSION_LABELS[state.groupBy];
+    return {
+      title: 'Panel de movimientos',
+      fileName: `panel-${selectionLabel(state.period)}`,
+      subtitle: [
+        selectionLabel(state.period),
+        hasFamily ? PANEL_SCOPES.find((s) => s.value === state.scope)?.label : undefined,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      filters: filterLines(state.filters, labels, FACT_DIMENSIONS),
+      kpis: [
+        ...(['expense', 'income', 'net'] as const).map((key) => ({
+          label: MEASURE_LABELS[key],
+          value: measureValue(view.total, key),
+          type: 'money' as const,
+          currency,
+        })),
+        { label: 'Tasa de ahorro', value: rate, type: 'percent' },
+      ],
+      charts: [
+        trendReportChart(view.inPeriod, state.period, grain, state.measure, currency),
+        breakdownChart(view.inPeriod, state.groupBy, state.measure, labels, currency),
+      ],
+      tables: [
+        pivotReportTable({
+          title: 'Resumen',
+          table,
+          rowTitle: state.detailBy
+            ? `${dimensionName} y ${DIMENSION_LABELS[state.detailBy].toLowerCase()}`
+            : dimensionName,
+          columnBy: state.columnBy,
+          measure: state.measure,
+          grain,
+          labels,
+          currency,
+          previous: view.rowChange,
+        }),
+        factsReportTable('Movimientos', view.inPeriod, labels, currency),
+      ],
+      notes: [
+        ...view.insights.map((insight) => insight.text),
+        ...unconvertedNotes(data.unconverted),
+      ],
+    };
+  };
 
   return (
     <section aria-label="Panel de movimientos" className="panel space-y-4">
       {/* ── Período y filtros: siempre a mano, también al bajar ─────────────────────────────────────────────── */}
       <div className="sticky top-[61px] z-30 -mx-6 border-b border-border bg-background/95 px-6 py-2 backdrop-blur lg:top-0">
-        <div className="flex items-center gap-1">
-          <IconButton
-            label="Período anterior"
-            onClick={() => update({ period: movePeriod(state.period, -1) })}
-          >
-            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-          </IconButton>
-          <button
-            type="button"
-            onClick={() => setSheet('period')}
-            className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 font-display text-base font-bold hover:bg-muted"
-          >
-            <span className="truncate">{selectionLabel(state.period)}</span>
-            {loading ? (
-              <Loader2
-                className="h-4 w-4 shrink-0 animate-spin text-muted-foreground"
-                aria-label="Cargando"
-              />
-            ) : (
-              <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            )}
-          </button>
-          <IconButton
-            label="Período siguiente"
-            disabled={state.period.to >= today}
-            onClick={() => update({ period: movePeriod(state.period, 1) })}
-          >
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          </IconButton>
+        <PeriodNav
+          period={state.period}
+          today={today}
+          loading={loading}
+          onChange={(period) => update({ period })}
+          onPick={() => setSheet('period')}
+        >
           <IconButton
             label={hasFilters ? `Filtros (${countFilters(state.filters)} activos)` : 'Filtros'}
             onClick={() => setSheet('filters')}
@@ -270,29 +222,29 @@ export function HomePanel({
               </span>
             )}
           </IconButton>
-        </div>
+        </PeriodNav>
       </div>
 
-      <ChipRow
-        label="Ver por"
-        options={UNIT_OPTIONS}
-        value={state.period.unit}
-        onChange={(unit) => {
-          if (unit === 'custom') setSheet('period');
-          else {
-            // Se conserva el momento que se estaba viendo: de octubre se pasa a su trimestre, no al actual.
-            const anchor =
-              today >= state.period.from && today <= state.period.to ? today : state.period.from;
-            update({ period: periodOf(anchor, unit as TimeGrain) });
-          }
-        }}
-      />
+      <div className="flex items-start gap-2">
+        <PeriodUnits
+          period={state.period}
+          today={today}
+          onChange={(period) => update({ period })}
+          onCustom={() => setSheet('period')}
+        />
+        <ExportButton report={buildReport} />
+      </div>
 
       {(hasFamily || state.scope !== 'own') && (
-        <ScopeControl
-          value={state.scope}
-          onChange={(scope) => setState((current) => withScope(current, scope))}
-        />
+        <div>
+          <ScopeControl
+            value={state.scope}
+            onChange={(scope) => setState((current) => withScope(current, scope))}
+          />
+          {SCOPE_NOTE[state.scope] && (
+            <p className="mt-2 text-xs text-muted-foreground">{SCOPE_NOTE[state.scope]}</p>
+          )}
+        </div>
       )}
 
       {hasFilters && (
@@ -323,14 +275,10 @@ export function HomePanel({
         </div>
       )}
 
-      {failedFrom !== null && failedFrom === neededFrom && (
+      {incomplete && (
         <p className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ff-yellow/25 bg-ff-yellow/10 px-4 py-3 text-sm">
           No se pudieron cargar los movimientos de esas fechas: las cifras pueden estar incompletas.
-          <button
-            type="button"
-            className="font-medium underline"
-            onClick={() => setFailedFrom(null)}
-          >
+          <button type="button" className="font-medium underline" onClick={retry}>
             Reintentar
           </button>
         </p>
@@ -459,7 +407,24 @@ export function HomePanel({
 
         <Card>
           <CardContent className="py-4">
-            <CardHeading title={`Resumen por ${DIMENSION_LABELS[state.groupBy].toLowerCase()}`} />
+            <CardHeading
+              title={`Resumen por ${[state.groupBy, state.detailBy]
+                .flatMap((d) => (d ? [DIMENSION_LABELS[d].toLowerCase()] : []))
+                .join(' y ')}`}
+            >
+              {state.detailBy && state.detailBy !== 'time' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    update({ groupBy: state.detailBy as FactDimension, detailBy: state.groupBy })
+                  }
+                  className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium hover:bg-muted"
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  Invertir
+                </button>
+              )}
+            </CardHeading>
             <div className="mb-3 mt-3 grid grid-cols-2 gap-3 sm:max-w-md">
               <Select
                 label="Detallar por"
@@ -498,13 +463,11 @@ export function HomePanel({
           </CardContent>
         </Card>
 
-        {data.unconverted > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {data.unconverted === 1
-              ? 'Hay 1 movimiento en otra moneda sin tasa de cambio y no está sumado.'
-              : `Hay ${data.unconverted} movimientos en otra moneda sin tasa de cambio y no están sumados.`}
+        {unconvertedNotes(data.unconverted).map((note) => (
+          <p key={note} className="text-xs text-muted-foreground">
+            {note}
           </p>
-        )}
+        ))}
       </div>
 
       <FilterSheet
@@ -575,45 +538,6 @@ const SCOPE_NOTE: Record<DebtScope, string | null> = {
     'Gastos: lo que compraste o prestaste a familiares y amigos. Ingresos: lo que te han abonado.',
   all: 'Suma lo propio con lo prestado a familiares y amigos, y con sus abonos.',
 };
-
-/** De quién son los movimientos que se ven: propios, para familiares o amigos, o todos. */
-function ScopeControl({
-  value,
-  onChange,
-}: {
-  value: DebtScope;
-  onChange: (scope: DebtScope) => void;
-}) {
-  return (
-    <div>
-      <div
-        role="group"
-        aria-label="De quién"
-        className="flex rounded-xl border border-border bg-muted/60 p-1"
-      >
-        {PANEL_SCOPES.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={option.value === value}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              'min-h-10 flex-auto whitespace-nowrap rounded-lg px-2 text-sm font-medium transition-colors',
-              option.value === value
-                ? 'bg-foreground text-background'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-      {SCOPE_NOTE[value] && (
-        <p className="mt-2 text-xs text-muted-foreground">{SCOPE_NOTE[value]}</p>
-      )}
-    </div>
-  );
-}
 
 type Totals = ReturnType<typeof aggregate>;
 
@@ -726,57 +650,5 @@ function CardHeading({ title, children }: { title: string; children?: React.Reac
       <h2 className="min-w-0 font-display text-base leading-tight">{title}</h2>
       {children}
     </div>
-  );
-}
-
-/** Lista nativa: en el celular abre el selector del sistema, que es lo más cómodo con el dedo. */
-function Select({
-  label,
-  hideLabel = false,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  hideLabel?: boolean;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className={cn('block', hideLabel ? 'shrink-0' : 'min-w-0')}>
-      <span className={hideLabel ? 'sr-only' : 'mb-1 block text-xs text-muted-foreground'}>
-        {label}
-      </span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full rounded-lg border border-border bg-card px-2 text-sm"
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function IconButton({
-  label,
-  className,
-  ...props
-}: { label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className={cn(
-        'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted active:scale-95 disabled:opacity-30',
-        className,
-      )}
-      {...props}
-    />
   );
 }

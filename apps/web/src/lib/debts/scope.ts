@@ -18,7 +18,8 @@ export function parseScope(value: string | string[] | undefined): DebtScope {
 }
 
 export function scopeHref(path: string, scope: DebtScope): string {
-  return PARAM[scope] ? `${path}?de=${PARAM[scope]}` : path;
+  if (!PARAM[scope]) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}de=${PARAM[scope]}`;
 }
 
 /** «Para Ana», «Para Ana y Beto» o «Para Ana y 2 más»; vacío si la deuda es solo propia. */

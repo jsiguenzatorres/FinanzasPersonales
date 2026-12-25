@@ -24,7 +24,7 @@ Presenta una vista **360°** del estado financiero del usuario en tiempo real: 8
 
 ### 1.2 Qué NO hace
 - No captura datos (redirige a MOD-00, 04, 15).
-- No genera reportes para imprimir o exportar (eso es MOD-10, Fase 3). Explorar los movimientos sí: ver el panel, §2.2.
+- No programa ni envía reportes (eso es MOD-10, Fase 3). Explorar los movimientos y exportar lo que se ve sí: §2.2 y §2.2.1.
 - No permite edición de widgets más allá de orden/visibilidad.
 - No es una pantalla de configuración.
 
@@ -68,10 +68,10 @@ KPIs, viñetas, gráficos y resumen que responden **todos a la misma selección*
 |---|---|
 | De quién | Propio (al entrar), familiares o amigos, o todo. Solo aparece si hay préstamos familiares |
 | Período | Semana, mes, bimestre, trimestre, cuatrimestre, semestre, año o fechas propias; ‹ › para moverse |
-| Filtros | Categoría, grupo, cuenta o tarjeta, comercio, necesidad o deseo, día de la semana, persona, espacio, gasto o ingreso. Varios valores de una variable se suman; variables distintas se cruzan |
+| Filtros | Categoría, grupo, fuente utilizada (cuenta o tarjeta), forma de pago (un solo pago, cuotas a tasa cero, cuotas con intereses), comercio, necesidad o deseo, día de la semana, persona, espacio, gasto o ingreso. Varios valores de una variable se suman; variables distintas se cruzan |
 | Medida | Gastos, ingresos o balance (tocando el KPI); número de movimientos y gasto promedio |
 | Agrupar por | Las mismas variables de los filtros |
-| Resumen | Segundo nivel («Detallar por») y columnas («Comparar en columnas»), incluido el período |
+| Resumen | Segundo nivel («Detallar por»), que se intercambia con el primero en un toque, y columnas («Comparar en columnas»), incluido el período |
 | División del tiempo | La que conviene al período, o la que elija (por día, semana, mes…) |
 
 **Qué muestra**
@@ -100,6 +100,27 @@ KPIs, viñetas, gráficos y resumen que responden **todos a la misma selección*
 - Pantalla: `apps/web/src/components/panel/`. Se carga desde enero del año pasado; más atrás se pide al navegar.
 - La selección vive en la dirección de la página: recargar o volver la conserva. Los comercios van con una clave, no con su nombre.
 - Colores de serie `--panel-expense` / `--panel-income` (terracota y azul): verde y rojo se confunden con daltonismo.
+
+#### 2.2.1 Exportar a PDF o Excel (todas las listas y reportes)
+
+El botón de exportar saca **lo que está en pantalla**: el mismo período, los mismos filtros y el mismo orden.
+Está en inicio, cuentas, ingresos, gastos, tarjetas, préstamos, mi cartera, deudas, metas, suscripciones, inversiones,
+patrimonio, calendario, viajes y presupuesto.
+
+| Formato | Qué lleva |
+|---|---|
+| PDF | Logo, título, filtros, cifras, gráficos y tabla. Tamaño carta; se acuesta solo si la tabla es ancha |
+| Excel | Una hoja por tabla: montos y fechas como números y fechas reales, filtros, grupos plegables, encabezado fijo. Suma hojas con la evolución y los movimientos de detrás de las cifras |
+
+- **El archivo se crea en el dispositivo**; los datos no pasan por ningún servicio externo.
+- En el celular se elige entre enviarlo (WhatsApp, correo…) o guardarlo. En computadora se descarga.
+- Monedas distintas nunca se suman: hay un total por cada una. El calendario no lleva total porque mezcla entradas y salidas.
+- Si la letra del PDF no puede dibujar el símbolo de una moneda, sale su código (`CRC 1,200.00`).
+- Un texto que empieza con `=` se guarda como texto, nunca como fórmula.
+
+**Cómo está hecho:** cada pantalla describe su reporte con los tipos de `apps/web/src/lib/reports/types.ts` (cifras,
+gráficos, tablas) y `ExportButton` hace el resto. `pdf.ts` usa jsPDF; `xlsx.ts` escribe el archivo directamente sobre
+`fflate`. Ambos se descargan solo al exportar, así no pesan en las páginas.
 
 **Pendiente:** guardar vistas con nombre (**Sonnet**, necesita decidir dónde se guardan); mover las sumas a SQL si un usuario pasa de unos 10,000 movimientos en dos años (**Opus**).
 

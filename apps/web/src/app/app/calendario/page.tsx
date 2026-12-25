@@ -18,7 +18,9 @@ import {
   type CalendarEventType,
 } from '@/lib/calendar/aggregate';
 import { OwnershipBadge, ScopeTabs, SplitLine } from '@/components/debts/ownership';
-import { parseScope } from '@/lib/debts/scope';
+import { SCOPE_LABELS, parseScope } from '@/lib/debts/scope';
+import { ExportButton } from '@/components/export-button';
+import type { Report } from '@/lib/reports/types';
 
 const TYPE_LABELS: Record<CalendarEventType, string> = {
   income: 'Ingreso esperado',
@@ -62,11 +64,44 @@ export default async function CalendarPage({
     (byDate.get(event.date) ?? byDate.set(event.date, []).get(event.date)!).push(event);
   }
 
+  const report: Report = {
+    title: 'Calendario financiero',
+    fileName: 'calendario',
+    subtitle: `Próximos 60 días${hasFamily ? ` · ${SCOPE_LABELS[scope]}` : ''}`,
+    tables: [
+      {
+        title: 'Próximos pagos y cobros',
+        currency: 'USD',
+        columns: [
+          { label: 'Fecha', type: 'date' },
+          { label: 'Concepto', type: 'text' },
+          { label: 'Tipo', type: 'text' },
+          ...(hasFamily ? [{ label: 'Para', type: 'text' as const }] : []),
+          { label: 'Monto', type: 'money' },
+        ],
+        // Sin total: mezcla lo que entra con lo que sale.
+        rows: events.map((event) => ({
+          currency: event.currency,
+          cells: [
+            event.date,
+            event.title,
+            TYPE_LABELS[event.type],
+            ...(hasFamily ? [event.split?.people.map((p) => p.name).join(', ') ?? ''] : []),
+            event.amount,
+          ],
+        })),
+      },
+    ],
+  };
+
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="font-display text-2xl">Calendario Financiero</h1>
-        <p className="text-sm text-muted-foreground">Todo lo que se viene en los próximos 60 días</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl">Calendario Financiero</h1>
+          <p className="text-sm text-muted-foreground">Todo lo que se viene en los próximos 60 días</p>
+        </div>
+        {events.length > 0 && <ExportButton report={report} />}
       </div>
 
       {(hasFamily || scope !== 'all') && <ScopeTabs path="/app/calendario" scope={scope} />}

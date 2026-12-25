@@ -21,6 +21,7 @@ const fact = (
   group: 'g',
   moneyClass: 'need',
   payment: 'p',
+  terms: 'single',
   merchant: 'm',
   space: 'personal',
   person: 'me',

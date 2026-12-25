@@ -18,12 +18,16 @@ export interface Fact {
   group: string;
   moneyClass: string;
   payment: string;
+  /** Cómo se paga: de una vez, en cuotas a tasa cero o en cuotas con intereses. */
+  terms: string;
   merchant: string;
   space: string;
   /** Para quién fue: el usuario o el familiar a quien se lo prestó. */
   person: string;
   /** Texto con el que se reconoce el movimiento en la lista de detalle. */
   label: string;
+  /** Aclaración corta para la lista de detalle: «12 cuotas a tasa cero». */
+  note?: string;
 }
 
 export const FACT_DIMENSIONS = [
@@ -31,6 +35,7 @@ export const FACT_DIMENSIONS = [
   'group',
   'moneyClass',
   'payment',
+  'terms',
   'merchant',
   'space',
   'person',

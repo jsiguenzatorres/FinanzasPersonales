@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@flowfinance/ui';
 import { PieChart, Target } from 'lucide-react';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteBudgetAction } from '@/lib/budgets/actions';
 import { SpendingByCategoryChart } from '@/components/spending-by-category-chart';
@@ -88,6 +91,42 @@ export default async function BudgetPage() {
   const fmt = (n: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency: budget.currency }).format(n);
 
+  const report: Report = {
+    title: 'Presupuesto',
+    fileName: 'presupuesto',
+    subtitle: `Modo ${MODE_LABELS[budget.mode] ?? budget.mode} · ${budget.period_start} a ${budget.period_end}`,
+    kpis: [
+      { label: 'Presupuestado', value: budget.total_allocated, type: 'money', currency: budget.currency },
+      { label: 'Gastado', value: totalSpent, type: 'money', currency: budget.currency },
+      { label: 'Ejecutado', value: executionPct, type: 'percent' },
+    ],
+    tables: [
+      tableWithTotals(
+        {
+          title: 'Categorías',
+          currency: budget.currency,
+          columns: [
+            { label: 'Categoría', type: 'text' },
+            { label: 'Asignado', type: 'money' },
+            { label: 'Gastado', type: 'money' },
+            { label: 'Disponible', type: 'money' },
+            { label: '% usado', type: 'percent' },
+          ],
+          rows: categories.map((bc) => ({
+            cells: [
+              categoryMap.get(bc.category_id)?.name ?? 'Categoría',
+              bc.allocated_amount,
+              bc.spent_amount,
+              bc.allocated_amount - bc.spent_amount,
+              bc.allocated_amount > 0 ? (bc.spent_amount / bc.allocated_amount) * 100 : null,
+            ],
+          })),
+        },
+        [1, 2, 3],
+      ),
+    ],
+  };
+
   const chartData = categories.map((bc) => {
     const cat = categoryMap.get(bc.category_id);
     return {
@@ -101,14 +140,15 @@ export default async function BudgetPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl">Presupuesto</h1>
           <p className="text-sm text-muted-foreground">
             Modo {MODE_LABELS[budget.mode] ?? budget.mode} · {budget.period_start} a {budget.period_end}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          {categories.length > 0 && <ExportButton report={report} />}
           <Button asChild variant="outline" size="sm">
             <Link href={`/app/presupuesto/${budget.id}/editar`}>Editar</Link>
           </Button>

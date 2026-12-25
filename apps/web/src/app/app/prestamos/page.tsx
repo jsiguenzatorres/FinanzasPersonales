@@ -1,9 +1,16 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
-import { HandCoins, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CalendarClock, HandCoins } from 'lucide-react';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { portalUrlLabel } from '@/lib/portal/portal-url';
+import { LoansReport } from '@/components/panel/loans-report';
+import { ViewTabs } from '@/components/view-tabs';
+import { planLabel } from '@/lib/installments/terms';
+import { loadLoanFacts } from '@/lib/loans/load-loan-facts';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activo',
@@ -11,7 +18,17 @@ const STATUS_LABELS: Record<string, string> = {
   written_off: 'Incobrable',
 };
 
-export default async function FamilyLoansPage() {
+const TABS = [
+  { value: 'lista', label: 'Lista', href: '/app/prestamos' },
+  { value: 'resumen', label: 'Por fuente y categoría', href: '/app/prestamos?ver=resumen' },
+];
+
+export default async function FamilyLoansPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ver?: string }>;
+}) {
+  const grouped = (await searchParams).ver === 'resumen';
   const supabase = await createSupabaseServerClient();
   const [{ data: loans }, ownership, { data: cards }, { data: debts }] = await Promise.all([
     supabase
@@ -33,6 +50,20 @@ export default async function FamilyLoansPage() {
     return 'Con tu dinero';
   };
 
+  // Compras a cuotas que se prestaron: así se sabe que se pagan en varios pagos.
+  const { data: plans } = await supabase
+    .from('cc_installment_plans')
+    .select('transaction_id, installments_count, interest_rate_annual')
+    .neq('status', 'cancelled')
+    .not('transaction_id', 'is', null);
+  const planByPurchase = new Map((plans ?? []).map((p) => [p.transaction_id, p]));
+  const installmentsOf = (loan: { transaction_id: string | null }) => {
+    const plan = loan.transaction_id ? planByPurchase.get(loan.transaction_id) : undefined;
+    return plan ? planLabel(plan) : null;
+  };
+
+  const groups = grouped && loans?.length ? await loadLoanFacts(supabase, loans) : [];
+
   const active = (loans ?? []).filter((l) => l.status === 'active');
   // Por moneda y según de dónde salió el dinero.
   const fmtMoney = (n: number, currency: string) =>
@@ -52,16 +83,71 @@ export default async function FamilyLoansPage() {
     return new Date(l.agreed_payment_date) < new Date();
   });
 
+  const buildReport = (): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Préstamos',
+        columns: [
+          { label: 'Persona', type: 'text' },
+          { label: 'Entregado', type: 'date' },
+          { label: 'Fecha acordada', type: 'date' },
+          { label: 'Fuente utilizada', type: 'text' },
+          { label: 'Forma de pago', type: 'text' },
+          { label: 'Estado', type: 'text' },
+          { label: 'Prestado', type: 'money' },
+          { label: 'Por cobrar', type: 'money' },
+        ],
+        rows: (loans ?? []).map((l) => ({
+          currency: l.currency,
+          cells: [
+            l.person_name,
+            l.delivery_date,
+            l.agreed_payment_date,
+            l.status === 'active' && ownership.complete ? fundedWith(l.id) : null,
+            installmentsOf(l),
+            overdue.includes(l) ? 'Vencido' : (STATUS_LABELS[l.status] ?? l.status),
+            l.original_amount,
+            l.status === 'active' ? l.balance : 0,
+          ],
+        })),
+      },
+      [6, 7],
+    );
+    return {
+      title: 'Préstamos familiares',
+      fileName: 'prestamos',
+      kpis: [
+        ...totalKpis('Total pendiente', table, 7),
+        { label: 'Vencidos sin abonar', value: overdue.length, type: 'count' },
+      ],
+      tables: [table],
+    };
+  };
+  const report = !grouped && loans?.length ? buildReport() : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Préstamos Familiares</h1>
-        <Button asChild className="shrink-0">
-          <Link href="/app/prestamos/nuevo">+ Nuevo préstamo</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/prestamos/nuevo">+ Nuevo préstamo</Link>
+          </Button>
+        </div>
       </div>
 
-      {active.length > 0 && (
+      {(loans ?? []).length > 0 && (
+        <ViewTabs tabs={TABS} current={grouped ? 'resumen' : 'lista'} />
+      )}
+      {groups === null && (
+        <p className="rounded-xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+          No se pudo cargar el resumen de préstamos. Recarga la página para intentarlo de nuevo.
+        </p>
+      )}
+      {groups && groups.length > 0 && <LoansReport groups={groups} />}
+
+      {!grouped && active.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Card className="animate-fade-in-up border-t-[3px] border-t-ff-yellow">
             <CardContent className="py-4">
@@ -110,7 +196,7 @@ export default async function FamilyLoansPage() {
             </Button>
           </CardContent>
         </Card>
-      ) : (
+      ) : grouped ? null : (
         <div className="animate-fade-in-up overflow-hidden rounded-xl border border-border bg-card">
           {loans.map((loan, i) => {
             const isOverdue =
@@ -144,6 +230,12 @@ export default async function FamilyLoansPage() {
                   </p>
                   {loan.status === 'active' && ownership.complete && (
                     <p className="truncate text-xs text-muted-foreground">{fundedWith(loan.id)}</p>
+                  )}
+                  {installmentsOf(loan) && (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
+                      <CalendarClock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {installmentsOf(loan)}
+                    </span>
                   )}
                 </div>
                 <div className="shrink-0 text-right">
