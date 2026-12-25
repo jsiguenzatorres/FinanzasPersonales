@@ -5,6 +5,7 @@ import { ChartCandlestick } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteInvestmentAction } from '@/lib/investments/actions';
 import { updateCryptoPriceAction } from '@/lib/investments/coingecko';
+import { isPlusLocked } from '@/lib/plans/access';
 
 const TYPE_LABELS: Record<string, string> = {
   stock: 'Acción',
@@ -29,6 +30,7 @@ export default async function InvestmentDetailPage({
   const { data: inv } = await supabase.from('investments').select('*').eq('id', id).single();
   if (!inv) notFound();
 
+  const locked = await isPlusLocked(supabase);
   const fmt = (n: number) => new Intl.NumberFormat('es-SV', { style: 'currency', currency: inv.currency }).format(n);
   const pnl = (inv.current_value ?? 0) - (inv.total_invested ?? 0);
   const pnlPct = (inv.total_invested ?? 0) > 0 ? (pnl / (inv.total_invested ?? 1)) * 100 : 0;
@@ -79,7 +81,7 @@ export default async function InvestmentDetailPage({
           {inv.notes && <p className="text-sm text-muted-foreground">{inv.notes}</p>}
 
           <div className="flex flex-wrap gap-2 pt-1">
-            {inv.type === 'crypto' && metadata?.coingecko_id && (
+            {!locked && inv.type === 'crypto' && metadata?.coingecko_id && (
               <form action={updateCryptoPriceAction}>
                 <input type="hidden" name="investment_id" value={id} />
                 <Button type="submit" size="sm">
@@ -87,9 +89,11 @@ export default async function InvestmentDetailPage({
                 </Button>
               </form>
             )}
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/app/inversiones/${id}/editar`}>Editar</Link>
-            </Button>
+            {!locked && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/app/inversiones/${id}/editar`}>Editar</Link>
+              </Button>
+            )}
             <form action={deleteInvestmentAction}>
               <input type="hidden" name="investment_id" value={id} />
               <Button type="submit" variant="ghost" size="sm" className="text-ff-red">

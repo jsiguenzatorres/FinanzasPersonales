@@ -10,6 +10,7 @@ import { ActivityExpenseSwitch } from '@/components/tax-switches';
 import { InstallmentSummary } from '@/components/installment-summary';
 import { fetchPlanForTransaction, todayIso } from '@/lib/installments/queries';
 import { withCategoryNames } from '@/lib/categories/names';
+import { isPlusLocked } from '@/lib/plans/access';
 
 export default async function ExpenseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -125,7 +126,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
         </CardContent>
       </Card>
 
-      {canBeDeducted && (
+      {canBeDeducted && (expense.is_tax_deductible || !(await isPlusLocked(supabase))) && (
         <Card>
           <CardContent className="py-2">
             <ActivityExpenseSwitch transactionId={id} enabled={expense.is_tax_deductible} />

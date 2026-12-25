@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { PLUS_ONLY, isPlusLocked } from '@/lib/plans/access';
 
 /**
  * Actualiza el precio de una inversión tipo crypto vía la API pública y
@@ -14,6 +15,7 @@ export async function updateCryptoPriceAction(formData: FormData) {
   if (typeof investmentId !== 'string') return;
 
   const supabase = await createSupabaseServerClient();
+  if (await isPlusLocked(supabase)) redirect(`/app/inversiones/${investmentId}?error=` + encodeURIComponent(PLUS_ONLY));
   const { data: investment } = await supabase
     .from('investments')
     .select('metadata, currency')

@@ -6,6 +6,8 @@ import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { portalUrlLabel } from '@/lib/portal/portal-url';
+import { PlusNotice } from '@/components/plus/plus-notice';
+import { isPlusLocked } from '@/lib/plans/access';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activo',
@@ -36,6 +38,8 @@ export default async function LoanPortfolioPage() {
     .is('deleted_at', null)
     .order('status', { ascending: true })
     .order('start_date', { ascending: false });
+
+  const locked = await isPlusLocked(supabase);
 
   const active = (loans ?? []).filter((l) => l.status === 'active');
   const totalPending = active.reduce((sum, l) => sum + l.balance_pending, 0);
@@ -81,11 +85,15 @@ export default async function LoanPortfolioPage() {
         <h1 className="font-display text-2xl">Préstamos con interés</h1>
         <div className="flex shrink-0 gap-2">
           {report && <ExportButton report={report} />}
-          <Button asChild>
-            <Link href="/app/mi-cartera/nuevo">+ Nuevo préstamo</Link>
-          </Button>
+          {!locked && (
+            <Button asChild>
+              <Link href="/app/mi-cartera/nuevo">+ Nuevo préstamo</Link>
+            </Button>
+          )}
         </div>
       </div>
+
+      {locked && <PlusNotice />}
 
       {active.length > 0 && (
         <Card className="animate-fade-in-up border-t-[3px] border-t-ff-yellow">
@@ -108,9 +116,11 @@ export default async function LoanPortfolioPage() {
               Aún no tienes préstamos con interés registrados. A diferencia de Préstamos Familiares,
               este módulo es para dinero que prestas cobrando interés.
             </p>
-            <Button asChild size="sm" className="mt-1">
-              <Link href="/app/mi-cartera/nuevo">+ Nuevo préstamo</Link>
-            </Button>
+            {!locked && (
+              <Button asChild size="sm" className="mt-1">
+                <Link href="/app/mi-cartera/nuevo">+ Nuevo préstamo</Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (

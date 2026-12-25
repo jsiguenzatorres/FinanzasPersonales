@@ -6,6 +6,7 @@ import { SV_TAX_FIRST_YEAR, roundMoney, todayIn } from '@flowfinance/shared/util
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ADJUSTMENT_PERIOD, adjustmentRows, type TaxAdjustments } from './adjustments';
 import { FILED_PERIOD } from './filing';
+import { isPlusLocked } from '@/lib/plans/access';
 
 const amount = z.number().min(0).max(999_999_999).transform(roundMoney).optional();
 const adjustmentsSchema = z.object({
@@ -68,6 +69,8 @@ export async function setActivityExpenseAction(transactionId: string, on: boolea
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return false;
+  // Quitar la marca se puede siempre.
+  if (on && (await isPlusLocked(supabase))) return false;
 
   const { data, error } = await supabase
     .from('transactions')

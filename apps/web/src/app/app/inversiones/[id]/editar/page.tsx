@@ -1,6 +1,7 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { InvestmentForm } from '../../nueva/investment-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { PLUS_ONLY, isPlusLocked } from '@/lib/plans/access';
 
 export default async function EditInvestmentPage({
   params,
@@ -9,6 +10,7 @@ export default async function EditInvestmentPage({
 }) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
+  if (await isPlusLocked(supabase)) redirect(`/app/inversiones/${id}?error=` + encodeURIComponent(PLUS_ONLY));
 
   const { data: inv } = await supabase.from('investments').select('*').eq('id', id).single();
   if (!inv) notFound();

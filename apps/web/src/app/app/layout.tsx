@@ -5,6 +5,8 @@ import { legalInfo } from '@/lib/legal/info';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AppNav } from '@/components/app-nav';
 import { InstallBanner } from '@/components/pwa/install-banner';
+import { PlusLockedProvider } from '@/components/plus/plus-context';
+import { plusLocked } from '@/lib/plans/access';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createSupabaseServerClient();
@@ -26,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const { data: profile, error: profileError } = await supabase
     .from('users')
-    .select('is_superadmin')
+    .select('is_superadmin, plan')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -47,7 +49,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // (barra lateral + contenido). Sin flex-col, la barra móvil quedaba como una columna de 170 px a pantalla completa.
     <div className="flex min-h-screen flex-col lg:flex-row">
       <AppNav isSuperadmin={profile?.is_superadmin ?? false} />
-      <main className="min-w-0 flex-1 p-6 pb-24 lg:pb-6">{children}</main>
+      <main className="min-w-0 flex-1 p-6 pb-24 lg:pb-6">
+        <PlusLockedProvider locked={plusLocked(profile)}>{children}</PlusLockedProvider>
+      </main>
       <InstallBanner />
     </div>
   );

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Download, FileSpreadsheet, FileText, Loader2, Share2 } from 'lucide-react';
+import Link from 'next/link';
+import { Download, FileSpreadsheet, FileText, Loader2, Lock, Share2 } from 'lucide-react';
 import { Button } from '@flowfinance/ui';
 import {
   canShareFile,
@@ -11,6 +12,7 @@ import {
 } from '@/lib/reports/save';
 import type { Report } from '@/lib/reports/types';
 import { Sheet } from './panel/sheet';
+import { usePlusLocked } from './plus/plus-context';
 
 const FORMATS = [
   {
@@ -44,6 +46,7 @@ export function ExportButton({
   const [failed, setFailed] = useState(false);
   /** Archivo listo en un celular: ahí se elige entre enviarlo y guardarlo. */
   const [ready, setReady] = useState<File | null>(null);
+  const locked = usePlusLocked();
 
   const start = () => {
     setReady(null);
@@ -77,6 +80,17 @@ export function ExportButton({
       if ((error as Error).name !== 'AbortError') downloadFile(file);
     }
   };
+
+  if (locked) {
+    return (
+      <Button asChild variant="outline" className="h-10 w-10 shrink-0 p-0 sm:w-auto sm:px-4">
+        <Link href="/app/plan" aria-label="Exportar a PDF o Excel: parte del plan Plus">
+          <Lock className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden sm:ml-2 sm:inline">Exportar</span>
+        </Link>
+      </Button>
+    );
+  }
 
   return (
     <>

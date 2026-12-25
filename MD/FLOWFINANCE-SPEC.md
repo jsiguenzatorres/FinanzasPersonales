@@ -401,8 +401,17 @@ anual sería un pago único. La factura electrónica y el derecho de retracto va
   El Salvador. Código en `apps/web/src/lib/plans/`.
 - **Tope diario contra el abuso:** `daily-limit.ts`, en memoria. Las notas de voz y el audio solo tienen este.
 - **Encuesta:** tabla `plan_feedback`, una respuesta por persona; el administrador ve los totales en la pantalla de usuarios.
-- **Falta:** los candados de los módulos Plus (van cuando se empiece a cobrar) y el cobro. Las tablas `billing_*` están hechas
-  para Stripe y piden una migración para Wompi.
+- **Candados de los módulos Plus:** escritos y **apagados**; se encienden con `PLUS_LOCKS=on` en el servidor, sin compilar
+  (`lib/plans/access.ts`). Con ellos, Gratis:
+  - no crea ni edita préstamos con interés ni inversiones; los ve y los puede borrar;
+  - sigue anotando abonos, y puede apagar los recordatorios de un préstamo con interés;
+  - no sube documentos del año, no adjunta desde los comprobantes ni marca gastos de la actividad; la calculadora de renta
+    sigue libre;
+  - no exporta a PDF ni Excel en ninguna pantalla; sus datos los descarga en Configuración → Mis datos;
+  - no envía estados de cuenta a quienes le deben; su propio reporte mensual sigue.
+  El candado está en la app, no en la base: quien sepa usar la API de Supabase con su sesión podría saltárselo.
+- **Falta:** el cobro (las tablas `billing_*` están hechas para Stripe y piden una migración para Wompi) y los **3 meses de
+  Plus sin costo** a quien ya usaba la app: hay que resolverlo junto con el cobro, antes de encender los candados.
 
 Fuentes, consultadas el 2026-12-25: [Wompi](https://wompi.sv/),
 [enlaces recurrentes de Wompi](https://docs.wompi.sv/metodos-api/crear-enlace-pago-recurrentes.md),

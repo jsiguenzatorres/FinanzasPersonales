@@ -3,9 +3,12 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { fetchContactOptions } from '@/lib/contacts/queries';
 import { withAccountLabels } from '@/lib/accounts/account-code';
+import { redirect } from 'next/navigation';
+import { PLUS_ONLY, isPlusLocked } from '@/lib/plans/access';
 
 export default async function NewLoanPortfolioPage() {
   const supabase = await createSupabaseServerClient();
+  if (await isPlusLocked(supabase)) redirect('/app/mi-cartera?error=' + encodeURIComponent(PLUS_ONLY));
 
   const [{ data: accounts }, contacts, relationships] = await Promise.all([
     supabase

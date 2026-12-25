@@ -3,11 +3,12 @@ import { notFound } from 'next/navigation';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
 import { BadgePercent } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { deleteLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
+import { deleteLoanPortfolioAction, stopLoanRemindersAction } from '@/lib/loan-portfolio/actions';
 import { createLoanPortfolioPaymentAction } from '@/lib/loan-portfolio/payments';
 import type { AmortizationInstallment } from '@flowfinance/shared/utils';
 import { ConfettiBurst } from '@/components/confetti-burst';
 import { todayIn } from '@flowfinance/shared/utils';
+import { isPlusLocked } from '@/lib/plans/access';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activo',
@@ -37,6 +38,7 @@ export default async function LoanPortfolioDetailPage({
     .eq('loan_id', id)
     .order('installment_number', { ascending: true });
 
+  const locked = await isPlusLocked(supabase);
   const fmt = (n: number) => new Intl.NumberFormat('es-SV', { style: 'currency', currency: loan.currency }).format(n);
   const schedule = (loan.amortization as unknown as AmortizationInstallment[]) ?? [];
   const paidCount = payments?.length ?? 0;
@@ -81,9 +83,19 @@ export default async function LoanPortfolioDetailPage({
           {loan.notes && <p className="text-sm text-muted-foreground">{loan.notes}</p>}
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/app/mi-cartera/${id}/editar`}>Editar</Link>
-            </Button>
+            {!locked && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/app/mi-cartera/${id}/editar`}>Editar</Link>
+              </Button>
+            )}
+            {locked && loan.reminders_enabled && (
+              <form action={stopLoanRemindersAction}>
+                <input type="hidden" name="loan_id" value={id} />
+                <Button type="submit" variant="outline" size="sm">
+                  Apagar recordatorios
+                </Button>
+              </form>
+            )}
             <form action={deleteLoanPortfolioAction}>
               <input type="hidden" name="loan_id" value={id} />
               <Button type="submit" variant="ghost" size="sm" className="text-ff-red">

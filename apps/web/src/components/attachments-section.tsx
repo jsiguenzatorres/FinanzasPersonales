@@ -25,12 +25,15 @@ export function AttachmentsSection({
   initialAttachments,
   title = 'Archivos de respaldo',
   description = 'Fotos, capturas de WhatsApp o notas de voz que respalden esta operación.',
+  canAdd = true,
 }: {
   entityType: string;
   entityId: string;
   initialAttachments: AttachmentRecord[];
   title?: string;
   description?: string;
+  /** Sin él solo se ven y se borran los que ya hay. */
+  canAdd?: boolean;
 }) {
   const [attachments, setAttachments] = useState(initialAttachments);
   const [isUploading, startUploading] = useTransition();
@@ -80,15 +83,17 @@ export function AttachmentsSection({
           className="hidden"
           onChange={handleFileSelect}
         />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={isUploading}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {isUploading ? 'Subiendo...' : '+ Adjuntar'}
-        </Button>
+        {canAdd && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isUploading}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {isUploading ? 'Subiendo...' : '+ Adjuntar'}
+          </Button>
+        )}
       </div>
 
       <p className="text-xs text-muted-foreground">

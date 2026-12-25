@@ -11,9 +11,11 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { contactErrorMessage, formText } from '@/lib/contacts/form';
 import { resolveContact } from '@/lib/contacts/queries';
 import type { Json } from '@flowfinance/shared/types';
+import { PLUS_ONLY, isPlusLocked } from '@/lib/plans/access';
 
 export async function createLoanPortfolioAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
+  if (await isPlusLocked(supabase)) redirect('/app/mi-cartera?error=' + encodeURIComponent(PLUS_ONLY));
 
   // Si eligió un deudor del directorio, nombre, teléfono y correo salen del contacto (no de lo que llegue escrito).
   const contactId = formText(formData.get('contact_id'));
@@ -102,6 +104,7 @@ export async function editLoanPortfolioAction(formData: FormData) {
   if (typeof loanId !== 'string') return;
 
   const supabase = await createSupabaseServerClient();
+  if (await isPlusLocked(supabase)) redirect(`/app/mi-cartera/${loanId}?error=` + encodeURIComponent(PLUS_ONLY));
 
   // Si eligió un deudor del directorio, nombre, teléfono y correo salen del contacto (no de lo que llegue escrito);
   // sin contacto se guardan los datos escritos a mano y el préstamo queda sin vincular. Se acepta el contacto que
@@ -163,6 +166,21 @@ export async function editLoanPortfolioAction(formData: FormData) {
   revalidatePath('/app/patrimonio');
   revalidatePath('/app');
   redirect(`/app/mi-cartera/${loanId}`);
+}
+
+/** Dejar de escribirle al deudor se puede siempre, también sin Plus. */
+export async function stopLoanRemindersAction(formData: FormData) {
+  const loanId = formData.get('loan_id');
+  if (typeof loanId !== 'string') return;
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from('loan_portfolio').update({ reminders_enabled: false }).eq('id', loanId);
+  if (error) {
+    redirect(`/app/mi-cartera/${loanId}?error=` + encodeURIComponent('No se pudieron apagar los recordatorios.'));
+  }
+
+  revalidatePath(`/app/mi-cartera/${loanId}`);
+  redirect(`/app/mi-cartera/${loanId}?message=` + encodeURIComponent('Recordatorios apagados.'));
 }
 
 export async function deleteLoanPortfolioAction(formData: FormData) {
