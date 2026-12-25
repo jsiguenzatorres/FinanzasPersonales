@@ -27,7 +27,7 @@ const SEVERITY_ORDER: Record<DashboardAlert['severity'], number> = {
  * disponibles: presupuesto, tarjetas, liquidez.
  *
  * Reutilizable: esta misma lógica alimentará el "Top 5 Alertas" de MOD-08
- * Neto más adelante, sin duplicar código.
+ * MiCartera más adelante, sin duplicar código.
  */
 export async function computeDashboardAlerts(
   supabase: SupabaseClient<Database>,
@@ -156,7 +156,7 @@ export async function computeDashboardAlerts(
     });
   }
 
-  // ─── Mi Cartera: cuotas vencidas sin abonar ─────────────────────────────
+  // ─── Préstamos con interés: cuotas vencidas sin abonar ─────────────────────────────
   const { data: activeLoanPortfolio } = await supabase
     .from('loan_portfolio')
     .select('id, borrower_name, amortization')
@@ -187,8 +187,8 @@ export async function computeDashboardAlerts(
         title:
           overdueLoanPortfolio.length === 1
             ? `${overdueLoanPortfolio[0]!.borrower_name} tiene una cuota vencida sin abonar`
-            : `${overdueLoanPortfolio.length} préstamos de Mi Cartera con cuota vencida`,
-        actionLabel: 'Ver Mi Cartera',
+            : `${overdueLoanPortfolio.length} préstamos con interés con cuota vencida`,
+        actionLabel: 'Ver préstamos',
         actionHref: '/app/mi-cartera',
       });
     }

@@ -18,7 +18,7 @@ import { uuidSchema } from './common';
  *  · goal_type, asset_type, liability_type: tipos de meta, de activo manual y de deuda o pasivo manual (las deudas y los
  *    pasivos comparten el mismo). Cada uno se apoya en un valor interno del enum de la base (`behavior`).
  *  · trip_expense_category: categorías de los gastos de un viaje (transporte, hospedaje…), también con valor interno.
- *  · trip_preference: preferencias de viaje (playas, museos y cultura…) con las que Neto arma el itinerario. Sin valor
+ *  · trip_preference: preferencias de viaje (playas, museos y cultura…) con las que MiCartera arma el itinerario. Sin valor
  *    interno: el nombre del elemento es la frase que lee el modelo.
  *  · space_kind: tipo de espacio compartido (pareja, familia…), con valor interno. Es del catálogo del dueño del espacio
  *    y lo leen los miembros de ese espacio.

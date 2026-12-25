@@ -20,7 +20,6 @@ import {
   TrendingDown,
   CalendarClock,
   Plane,
-  Bot,
   ChevronLeft,
   Menu,
   X,
@@ -34,6 +33,7 @@ import { cn } from '@flowfinance/ui';
 import { signOutAction } from '@/lib/auth/actions';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { BrandLogo } from '@/components/brand-logo';
+import { AssistantGlyph } from '@/components/finn/assistant-mark';
 
 const NAV_ITEMS = [
   { href: '/app', label: 'Inicio', icon: Home },
@@ -42,7 +42,7 @@ const NAV_ITEMS = [
   { href: '/app/gastos', label: 'Gastos', icon: Receipt },
   { href: '/app/tarjetas', label: 'Tarjetas', icon: CreditCard },
   { href: '/app/prestamos', label: 'Préstamos', icon: HandCoins },
-  { href: '/app/mi-cartera', label: 'Mi Cartera', icon: BadgePercent },
+  { href: '/app/mi-cartera', label: 'Préstamos con interés', icon: BadgePercent },
   { href: '/app/deudas', label: 'Deudas', icon: TrendingDown },
   { href: '/app/metas', label: 'Metas', icon: PiggyBank },
   { href: '/app/suscripciones', label: 'Suscripciones', icon: Repeat },
@@ -52,7 +52,7 @@ const NAV_ITEMS = [
   { href: '/app/viajes', label: 'Viajes', icon: Plane },
   { href: '/app/presupuesto', label: 'Presupuesto', icon: Target },
   { href: '/app/espacios', label: 'Espacios', icon: Users },
-  { href: '/app/finn', label: 'Neto', icon: Bot },
+  { href: '/app/finn', label: 'MiCartera', icon: AssistantGlyph },
   { href: '/app/configuracion', label: 'Configuración', icon: Settings },
 ];
 

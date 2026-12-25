@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 export const receiptItemSchema = z.object({
   description: z.string(),
-  qty: z.number(),
-  unit_price: z.number(),
-  line_total: z.number(),
+  // Muchos tickets solo traen algunas de estas columnas; una línea incompleta no debe descartar el recibo.
+  qty: z.number().nullish(),
+  unit_price: z.number().nullish(),
+  line_total: z.number().nullish(),
 });
 
 export const receiptOcrSchema = z.object({
@@ -52,7 +53,7 @@ Formato de respuesta (JSON estricto, sin texto adicional fuera del JSON):
   "subtotal": number|null,
   "tax": number|null,
   "total": number,
-  "items": [ { "description": "string", "qty": number, "unit_price": number, "line_total": number } ],
+  "items": [ { "description": "string", "qty": number|null, "unit_price": number|null, "line_total": number|null } ],
   "payment_method": "cash|credit_card|debit_card|transfer|null",
   "invoice_number": "string|null",
   "raw_text": "string"

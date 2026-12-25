@@ -44,7 +44,7 @@ export function CatalogSelect({
   /** Texto de la opción vacía, p. ej. «Sin banco». Sin esto, hay que elegir uno. */
   emptyLabel?: string;
   /**
-   * Para que la pantalla elija por el usuario (p. ej. una sugerencia de Neto): si se da, manda sobre lo elegido a mano
+   * Para que la pantalla elija por el usuario (p. ej. una sugerencia de MiCartera): si se da, manda sobre lo elegido a mano
    * y la pantalla lo cambia desde `onChange`. Sin esto el selector lleva su propia cuenta, a partir de `defaultValue`.
    */
   value?: string;

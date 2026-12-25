@@ -1,5 +1,8 @@
 # Catálogo de Modelos NVIDIA NIM como Respaldo (Backup) de IA — v2 (corregida)
 
+> **Descartado el 2026-12-24.** Las condiciones de NVIDIA prohíben usar este acceso en producción o con datos personales, y
+> varios de estos modelos ya no existen. Ver [docs/modelos-ia.md](../docs/modelos-ia.md).
+
 ### Referencia técnica para FlowFinance — asistente "Neto" — cuándo usar NVIDIA NIM si Gemini falla
 
 **Fuente única de verdad de este documento:** `GET https://integrate.api.nvidia.com/v1/models` consultado directamente con la API key del proyecto el **2026-07-16**. Respuesta HTTP 200, **118 modelos, agrupados en 30 `owned_by` (publishers)**. Esta consulta SÍ se ejecutó en vivo en esta sesión y su resultado crudo es la base de todo lo que sigue.

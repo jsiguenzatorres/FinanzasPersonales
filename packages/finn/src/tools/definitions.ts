@@ -1,7 +1,7 @@
 import { Type, type FunctionDeclaration } from '@google/genai';
 
 /**
- * Tools de LECTURA que Neto puede invocar (function calling).
+ * Tools de LECTURA que MiCartera puede invocar (function calling).
  * La implementación real vive en la app (apps/web/src/lib/finn/tools.ts)
  * porque necesita el cliente Supabase autenticado — aquí solo van los
  * schemas que Gemini necesita para decidir cuándo y cómo invocarlas.
@@ -114,7 +114,7 @@ export const FINN_TOOLS: FunctionDeclaration[] = [
   {
     name: 'get_loan_portfolio',
     description:
-      'Obtiene los préstamos CON interés que el usuario ha dado (Mi Cartera, distinto de Préstamos Familiares que no cobran interés): a quién, cuánto le deben, tasa, cuotas pagadas vs. pendientes, y si tiene cuotas vencidas.',
+      'Obtiene los préstamos CON interés que el usuario ha dado (sección «Préstamos con interés», distinto de Préstamos Familiares que no cobran interés): a quién, cuánto le deben, tasa, cuotas pagadas vs. pendientes, y si tiene cuotas vencidas.',
     parameters: {
       type: Type.OBJECT,
       properties: {

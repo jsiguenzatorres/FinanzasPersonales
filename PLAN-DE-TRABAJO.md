@@ -635,6 +635,11 @@ Corregido:
 - [x] Los enlaces de los correos (confirmar cuenta, contraseña, portal del deudor) abrían una dirección interna del servidor
 - [x] Verificación en dos pasos, avisos de error por correo y pantallas de error (`docs/seguridad.md` §1)
 - [x] `zod` 4, con sus mensajes en español
+- [x] Configuración → Mis datos: descarga de todo lo registrado en un archivo
+- [x] Las tipografías se sirven desde la app; la visita ya no contacta a Google
+- [x] El asistente se llama MiCartera (antes Neto), con icono animado; el módulo «Mi Cartera» (MOD-14) se muestra como «Préstamos con interés»
+- [x] Modelos gratuitos de IA evaluados y descartados para usuarios reales (`docs/modelos-ia.md`); la IA solo usa proveedores que no entrenan con los datos
+- [x] La categoría de un gasto se sugiere primero del historial del usuario, sin IA
 
 Pendiente, en orden sugerido:
 
@@ -649,6 +654,7 @@ Pendiente, en orden sugerido:
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
 | Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
 | Módulo fiscal para El Salvador (el diseño de MOD-19 es para México) | Opus |
+| Definir qué incluye el plan gratuito, sobre todo cuántos mensajes al asistente: es casi todo el gasto de IA (`docs/modelos-ia.md`) | Fable/Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 

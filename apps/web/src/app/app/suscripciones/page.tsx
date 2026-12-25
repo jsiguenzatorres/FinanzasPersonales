@@ -110,7 +110,7 @@ export default async function SubscriptionsPage() {
             </div>
             <p className="text-muted-foreground">
               Aún no tienes suscripciones registradas. Agrega una a mano o usa &quot;Analizar mis
-              gastos&quot; para que Neto busque cargos recurrentes en tu historial.
+              gastos&quot; para que MiCartera busque cargos recurrentes en tu historial.
             </p>
           </CardContent>
         </Card>
