@@ -10,7 +10,7 @@
   --ritmo: 0.38;
 }
 
-.mark :is(.aurora, .auroraB, .card, .halo, .star, .sweep, .spark, .wallet) {
+.mark :is(.aurora, .auroraB, .card, .halo, .star, .sweep, .spark, .wallet, .eyes) {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -39,6 +39,9 @@
 .sweep {
   animation: barrido calc(6s * var(--ritmo)) ease-in-out infinite;
 }
+.eyes {
+  animation: parpadea calc(4s * var(--ritmo)) linear infinite;
+}
 .spark {
   opacity: 0;
   animation: sube calc(4.4s * var(--ritmo)) ease-out infinite;
@@ -55,6 +58,16 @@
 @keyframes orbita {
   to {
     stroke-dashoffset: -100;
+  }
+}
+@keyframes parpadea {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
   }
 }
 @keyframes flota {

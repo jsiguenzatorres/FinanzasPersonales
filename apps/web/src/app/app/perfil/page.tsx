@@ -6,6 +6,9 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { updatePasswordAction } from '@/lib/auth/actions';
 import { SubmitButton } from '@/components/submit-button';
 import { InstallCard } from '@/components/pwa/install-card';
+import { AssistantMark } from '@/components/finn/assistant-mark';
+import { saveAssistantLookAction } from '@/lib/assistant/actions';
+import { ASSISTANT_LOOKS, lookFrom } from '@/lib/assistant/look';
 
 export default async function ProfilePage() {
   const supabase = await createSupabaseServerClient();
@@ -36,6 +39,37 @@ export default async function ProfilePage() {
             Ver tus cupos y los planes
           </Link>
         </CardHeader>
+      </Card>
+
+      <Card id="icono" className="animate-fade-in-up scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="text-base">Tu MiCartera</CardTitle>
+          <CardDescription>Dinos si eres mujer u hombre y el icono de tu asistente cambia. Es opcional.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form action={saveAssistantLookAction} className="space-y-4">
+            <fieldset className="grid grid-cols-3 gap-2">
+              <legend className="sr-only">Cómo quieres ver a MiCartera</legend>
+              {ASSISTANT_LOOKS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-border p-3 text-center text-sm has-[:checked]:border-ff-blue has-[:checked]:bg-ff-blue/10"
+                >
+                  <AssistantMark size={64} look={option.value} />
+                  <input
+                    type="radio"
+                    name="look"
+                    value={option.value}
+                    defaultChecked={lookFrom(user!.user_metadata?.gender) === option.value}
+                    className="sr-only"
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </fieldset>
+            <SubmitButton>Guardar</SubmitButton>
+          </form>
+        </CardContent>
       </Card>
 
       <InstallCard />

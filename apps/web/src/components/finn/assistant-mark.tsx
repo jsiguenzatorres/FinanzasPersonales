@@ -1,17 +1,29 @@
+'use client';
+
 import { useId } from 'react';
 import { cn } from '@flowfinance/ui';
+import type { AssistantLook } from '@/lib/assistant/look';
+import { useAssistantLook } from './look-context';
 import styles from './assistant-mark.module.css';
 
 /** Desde este tamaño caben la órbita y las chispas; por debajo solo ensucian. */
 const DETAIL_FROM = 36;
 
 const ORBIT = { cx: 50, cy: 52, rx: 41, ry: 13 };
+/** Fondo de cada versión: claro, medio y oscuro. */
+const SKY: Record<AssistantLook, [string, string, string]> = {
+  female: ['#F472B6', '#C026D3', '#581C87'],
+  male: ['#38BDF8', '#2563EB', '#172554'],
+  neutral: ['#A78BFA', '#7C3AED', '#2E1065'],
+};
+const INK = '#4A2106';
 const STAR =
   'M66 51.6C66.7 56.2 67.8 57.3 72.4 58C67.8 58.7 66.7 59.8 66 64.4C65.3 59.8 64.2 58.7 59.6 58C64.2 57.3 65.3 56.2 66 51.6Z';
 
 /**
- * El icono de MiCartera: una cartera cuyo broche es una luz viva, rodeada por un cometa. Es decorativo: el nombre va
- * siempre escrito al lado o en el `aria-label` del enlace.
+ * El icono de MiCartera: una cartera dorada con cara, cuyo broche es una luz viva, rodeada por un cometa. Lleva moño o
+ * gorra según lo que la persona haya elegido en Perfil. Es decorativo: el nombre va siempre escrito al lado o en el
+ * `aria-label` del enlace.
  *
  * `thinking` acelera todo mientras prepara una respuesta; `still` lo deja quieto (avatares que se repiten en un chat).
  */
@@ -20,12 +32,17 @@ export function AssistantMark({
   thinking = false,
   still = false,
   className,
+  look: chosen,
 }: {
+  /** Solo para mostrar las opciones; sin él, manda lo que eligió la persona. */
+  look?: AssistantLook;
   size?: number;
   thinking?: boolean;
   still?: boolean;
   className?: string;
 }) {
+  const mine = useAssistantLook();
+  const look = chosen ?? mine;
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const ref = (name: string) => `url(#${id}${name})`;
   const detail = size >= DETAIL_FROM;
@@ -42,22 +59,22 @@ export function AssistantMark({
     >
       <defs>
         <radialGradient id={`${id}fondo`} cx="38%" cy="26%" r="85%">
-          <stop offset="0" stopColor="#4C7059" />
-          <stop offset=".5" stopColor="#263F31" />
-          <stop offset="1" stopColor="#0F1C15" />
+          <stop offset="0" stopColor={SKY[look][0]} />
+          <stop offset=".5" stopColor={SKY[look][1]} />
+          <stop offset="1" stopColor={SKY[look][2]} />
         </radialGradient>
         <radialGradient id={`${id}ambar`}>
           <stop offset="0" stopColor="#F0A265" stopOpacity=".75" />
           <stop offset="1" stopColor="#BD5A34" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={`${id}verde`}>
-          <stop offset="0" stopColor="#8FC7A0" stopOpacity=".55" />
-          <stop offset="1" stopColor="#3E5A45" stopOpacity="0" />
+          <stop offset="0" stopColor="#67E8F9" stopOpacity=".55" />
+          <stop offset="1" stopColor="#22D3EE" stopOpacity="0" />
         </radialGradient>
         <linearGradient id={`${id}cuero`} x1="0" y1="0" x2=".7" y2="1">
-          <stop offset="0" stopColor="#EBA077" />
-          <stop offset=".45" stopColor="#BD5A34" />
-          <stop offset="1" stopColor="#7C3419" />
+          <stop offset="0" stopColor="#FFE58F" />
+          <stop offset=".45" stopColor="#FFB92E" />
+          <stop offset="1" stopColor="#E07B12" />
         </linearGradient>
         <linearGradient id={`${id}tarjeta`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#FFFAF0" />
@@ -140,7 +157,7 @@ export function AssistantMark({
               transform="skewX(-18)"
             />
           </g>
-          <path d="M78 49.5H66A8.5 8.5 0 0 0 66 66.5H78Z" fill="#6E2C14" />
+          <path d="M78 49.5H66A8.5 8.5 0 0 0 66 66.5H78Z" fill="#B45309" />
           <path
             d="M78 49.5H66A8.5 8.5 0 0 0 57.5 58"
             fill="none"
@@ -150,6 +167,7 @@ export function AssistantMark({
           />
           <circle className={move('halo')} cx="66" cy="58" r="15" fill={ref('luz')} />
           <path className={move('star')} d={STAR} fill="#FFFDF5" />
+          <Face look={look} blink={move('eyes')} />
         </g>
 
         {detail && (
@@ -209,27 +227,48 @@ function Orbit({ half, comet, faint = false }: { half: string; comet?: string; f
   );
 }
 
-/** Versión de una tinta para el menú, junto a los demás iconos de línea. */
-export function AssistantGlyph({ className }: { className?: string }) {
+/** La cara y lo que distingue a cada versión. */
+function Face({ look, blink }: { look: AssistantLook; blink?: string }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12.5 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-1.5" />
-      <path d="M6 7V5.5A1.5 1.5 0 0 1 7.500 4H12" />
-      <path d="M20 12.500h-3.500a2 2 0 0 0 0 4H20Z" />
-      <path
-        d="M18.500 2.200c.35 2.300.9 2.850 3.200 3.200-2.300.35-2.850.9-3.200 3.200-.35-2.300-.9-2.850-3.200-3.200 2.300-.35 2.850-.9 3.200-3.200Z"
-        fill="currentColor"
-        stroke="none"
-      />
-    </svg>
+    <g>
+      <g className={blink}>
+        {[36, 50].map((x) => (
+          <g key={x}>
+            <ellipse cx={x} cy="55" rx="3.6" ry="4.6" fill={INK} />
+            <circle cx={x + 1.2} cy="53.2" r="1.3" fill="#fff" />
+          </g>
+        ))}
+      </g>
+      <path d="M37.5 63.5Q43 70 48.5 63.5" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+
+      {look === 'female' && (
+        <g>
+          <path d="M32.6 52.5L29.8 50.4M34 50.6L32.4 47.6M53.4 52.5L56.2 50.4M52 50.6L53.6 47.6" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="31" cy="62" r="3.2" fill="#FF5C8A" opacity=".55" />
+          <circle cx="55" cy="62" r="3.2" fill="#FF5C8A" opacity=".55" />
+          <g fill="#FF2E7E" stroke="#fff" strokeWidth="1.2" strokeLinejoin="round">
+            <path d="M32 40L20 32Q17 40 20 48Z" />
+            <path d="M32 40L44 32Q47 40 44 48Z" />
+            <circle cx="32" cy="40" r="4" />
+          </g>
+        </g>
+      )}
+
+      {look === 'male' && (
+        <g>
+          <path d="M31.5 48.5L40 47M46 47L54.5 48.5" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+          <g fill="#1D4ED8" stroke="#fff" strokeWidth="1.2" strokeLinejoin="round">
+            <path d="M22 42Q22 25 37 25T52 42Z" />
+            <path d="M50 37H62Q65 42 58 42H50Z" />
+            <circle cx="37" cy="25" r="2.4" />
+          </g>
+          <g fill="#1E3A8A" stroke="#fff" strokeWidth="1" strokeLinejoin="round">
+            <path d="M43 75L34 70V80Z" />
+            <path d="M43 75L52 70V80Z" />
+            <circle cx="43" cy="75" r="2.6" />
+          </g>
+        </g>
+      )}
+    </g>
   );
 }

@@ -28,12 +28,18 @@ import {
   ShieldCheck,
   Users,
   Settings,
+  UserPlus,
 } from 'lucide-react';
 import { cn } from '@flowfinance/ui';
 import { signOutAction } from '@/lib/auth/actions';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { BrandLogo } from '@/components/brand-logo';
-import { AssistantGlyph } from '@/components/finn/assistant-mark';
+import { AssistantMark } from '@/components/finn/assistant-mark';
+
+/** En el menú va en color, para que no se pierda entre los iconos de línea. */
+function AssistantNavIcon({ className }: { className?: string }) {
+  return <AssistantMark size={22} still className={className} />;
+}
 
 const NAV_ITEMS = [
   { href: '/app', label: 'Inicio', icon: Home },
@@ -52,7 +58,8 @@ const NAV_ITEMS = [
   { href: '/app/viajes', label: 'Viajes', icon: Plane },
   { href: '/app/presupuesto', label: 'Presupuesto', icon: Target },
   { href: '/app/espacios', label: 'Espacios', icon: Users },
-  { href: '/app/finn', label: 'MiCartera', icon: AssistantGlyph },
+  { href: '/app/finn', label: 'MiCartera', icon: AssistantNavIcon },
+  { href: '/app/invitar', label: 'Invitar a alguien', icon: UserPlus },
   { href: '/app/configuracion', label: 'Configuración', icon: Settings },
 ];
 

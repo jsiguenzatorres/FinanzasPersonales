@@ -662,6 +662,8 @@ Corregido:
 - [x] Comprobantes de gastos deducibles por año, gastos de la actividad y documentos del año
 - [x] Recordatorio de la declaración de renta en marzo y abril
 - [x] Páginas de privacidad y términos, aceptación en el registro y permiso aparte para la IA (ocultos hasta tener los datos)
+- [x] Invitar a alguien: compartir el enlace de la app (`/app/invitar`)
+- [x] MiCartera con cara, a color según mujer u hombre (opcional, en Perfil) y botón flotante animado
 - [x] Contraseñas: mínimo de 8 también en Supabase y rechazo de las filtradas (`docs/seguridad.md`)
 - [x] Candados de los módulos Plus, apagados (`MD/FLOWFINANCE-SPEC.md` §6)
 - [x] Planes Gratis y Plus: cupos mensuales, página de precios, pantalla «Tu plan» y encuesta (`MD/FLOWFINANCE-SPEC.md` §6)

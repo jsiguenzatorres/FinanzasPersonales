@@ -34,7 +34,7 @@ export async function GET() {
     const body = {
       aplicacion: 'NovaCashtera',
       generado: new Date().toISOString(),
-      cuenta: { correo: user.email, creada: user.created_at },
+      cuenta: { correo: user.email, creada: user.created_at, genero: user.user_metadata?.gender },
       ...(paths.length > 0
         ? {
             archivos_adjuntos: {

@@ -81,6 +81,9 @@ export default async function FinnPage({
           <Card className="animate-fade-in-up">
             <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
               <AssistantMark size={112} className="shadow-xl shadow-landing-ink/25" />
+              <Link href="/app/perfil#icono" className="text-xs text-ff-blue underline-offset-4 hover:underline">
+                Cambiar mi icono
+              </Link>
               <p className="text-muted-foreground">¡Hola! Soy MiCartera. Pregúntame cosas como:</p>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGGESTED_QUESTIONS.map((q) => (
