@@ -635,6 +635,8 @@ Corregido:
 - [x] Los enlaces de los correos (confirmar cuenta, contraseña, portal del deudor) abrían una dirección interna del servidor
 - [x] Verificación en dos pasos, avisos de error por correo y pantallas de error (`docs/seguridad.md` §1)
 - [x] `zod` 4, con sus mensajes en español
+- [x] Configuración → Mis datos: descarga de todo lo registrado en un archivo
+- [x] Las tipografías se sirven desde la app; la visita ya no contacta a Google
 
 Pendiente, en orden sugerido:
 
@@ -649,6 +651,9 @@ Pendiente, en orden sugerido:
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
 | Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
 | Módulo fiscal para El Salvador (el diseño de MOD-19 es para México) | Opus |
+| Modelos gratuitos de IA para la etapa de prueba: evaluar OpenRouter y NVIDIA en recibos, categorías, viajes y chat | Opus (evaluar), Sonnet (configurar) |
+| Cambiar el nombre del asistente de Neto a MiCartera, sin confundirlo con el módulo «Mi Cartera» (MOD-14) | Sonnet |
+| Icono animado para el asistente | Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 

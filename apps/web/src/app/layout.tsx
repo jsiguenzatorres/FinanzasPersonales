@@ -1,6 +1,7 @@
 import '@flowfinance/ui/styles';
 import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
+import { DM_Mono, DM_Sans, Syne } from 'next/font/google';
 import { PwaRegister } from '@/components/pwa-register';
 import { InstallProvider } from '@/components/pwa/install-provider';
 import { ThemeProvider } from '@/components/theme-provider';
@@ -47,6 +48,11 @@ export const metadata: Metadata = {
   },
 };
 
+// Se descargan al compilar y las sirve la propia app: la visita no le avisa nada a Google.
+const syne = Syne({ subsets: ['latin'], variable: '--font-syne' });
+const dmSans = DM_Sans({ subsets: ['latin'], variable: '--font-dm-sans' });
+const dmMono = DM_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-dm-mono' });
+
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -56,13 +62,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-SV" suppressHydrationWarning>
-      <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html
+      lang="es-SV"
+      className={`${syne.variable} ${dmSans.variable} ${dmMono.variable}`}
+      suppressHydrationWarning
+    >
       <body>
         <ThemeProvider>
           <InstallProvider>
