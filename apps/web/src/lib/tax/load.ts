@@ -56,17 +56,21 @@ export async function loadTaxYear(
     ),
     supabase.from('categories').select('id, name').eq('is_system', true),
     supabase.from('catalog_items').select('id, label').eq('kind', 'income_type'),
-    supabase
-      .from('family_loans')
-      .select('transaction_id, linked_amount')
-      .eq('user_id', userId)
-      .not('transaction_id', 'is', null),
+    readAllPages<{ transaction_id: string | null; linked_amount: number | null }>((a, b) =>
+      supabase
+        .from('family_loans')
+        .select('transaction_id, linked_amount')
+        .eq('user_id', userId)
+        .not('transaction_id', 'is', null)
+        .order('id')
+        .range(a, b),
+    ),
   ]);
-  if (categories.error || types.error || loans.error) throw new Error('No se pudieron leer los datos de la renta.');
+  if (categories.error || types.error) throw new Error('No se pudieron leer los datos de la renta.');
 
   const labels = new Map(types.data.map((t) => [t.id, t.label]));
   const lent = new Map<string, number>();
-  for (const loan of loans.data) {
+  for (const loan of loans) {
     const id = loan.transaction_id!;
     // Sin monto enlazado, el préstamo cubre el gasto completo.
     lent.set(id, (lent.get(id) ?? 0) + (loan.linked_amount ?? Infinity));

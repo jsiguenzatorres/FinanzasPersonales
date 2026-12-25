@@ -1,3 +1,4 @@
+import { computePersonalExpenseTotal } from '@/lib/expenses/personal-spend';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { dueNow, pendingToBill, periodStart, todayIn } from '@flowfinance/shared/utils';
@@ -15,7 +16,8 @@ export interface FinnContextSnapshot {
   };
   net_worth: { total_assets: number; total_liabilities: number; net_worth: number };
   income_this_month: number;
-  expenses_this_month: number;
+  /** `null` si no se pudieron leer. */
+  expenses_this_month: number | null;
   credit_cards: Array<{
     bank_name: string;
     card_name: string;
@@ -59,7 +61,7 @@ export async function buildFinnContext(
     { data: budget },
     { data: netWorth },
     { data: incomes },
-    { data: expenses },
+    expenses,
     { data: cards },
   ] = await Promise.all([
     supabase.from('accounts').select('balance').eq('user_id', userId).eq('is_archived', false),
@@ -78,13 +80,8 @@ export async function buildFinnContext(
       .is('deleted_at', null)
       .eq('is_collected', true)
       .gte('income_date', startStr),
-    supabase
-      .from('transactions')
-      .select('amount')
-      .eq('user_id', userId)
-      .eq('kind', 'expense')
-      .is('deleted_at', null)
-      .gte('transaction_date', startStr),
+    // Igual que el panel del inicio: con las compras a tarjeta y sin lo prestado a familiares.
+    computePersonalExpenseTotal(supabase, userId, { from: startStr, to: today }).catch(() => null),
     supabase
       .from('credit_cards')
       .select('id, bank_name, card_name, current_balance, credit_limit, utilization_pct, currency')
@@ -124,7 +121,7 @@ export async function buildFinnContext(
       net_worth: netWorth?.net_worth ?? 0,
     },
     income_this_month: (incomes ?? []).reduce((sum, i) => sum + i.net_amount, 0),
-    expenses_this_month: (expenses ?? []).reduce((sum, e) => sum + e.amount, 0),
+    expenses_this_month: expenses,
     credit_cards: (cards ?? []).map((c) => ({
       bank_name: c.bank_name,
       card_name: c.card_name,

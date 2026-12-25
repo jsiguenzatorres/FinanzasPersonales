@@ -10,11 +10,14 @@ import {
 } from '@flowfinance/shared/utils';
 import { OwnershipBadge, OwnershipUnavailable, ScopeTabs } from '@/components/debts/ownership';
 import { ExportButton } from '@/components/export-button';
+import { ShowMore } from '@/components/show-more';
 import { ExpensesReport } from '@/components/panel/expenses-report';
 import { ViewTabs } from '@/components/view-tabs';
 import { loadPanelData } from '@/lib/dashboard/panel/load';
 import { SCOPE_LABELS, parseScope, scopeHref } from '@/lib/debts/scope';
-import { planLabel } from '@/lib/installments/terms';
+import { planLabel, type PlanTerms } from '@/lib/installments/terms';
+import { cutByDate, visibleCount } from '@/lib/lists/visible';
+import { readAllPages } from '@/lib/read-all-pages';
 import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { loadSavedViews } from '@/lib/saved-views/load';
@@ -22,6 +25,19 @@ import { textKey } from '@/lib/text-key';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteExpenseAction } from '@/lib/expenses/actions';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
+
+interface ExpenseRow {
+  id: string;
+  kind: string;
+  amount: number;
+  currency: string;
+  merchant_name: string | null;
+  description: string | null;
+  transaction_date: string;
+  category_id: string | null;
+  card_id: string | null;
+  account_id: string | null;
+}
 
 export default async function ExpensesPage({
   searchParams,
@@ -50,38 +66,51 @@ export default async function ExpensesPage({
   }
 
   const [
-    { data: allExpenses },
+    allExpenses,
     { data: categories },
     names,
-    { data: loans, error: loansError },
+    loans,
     { data: cards },
     { data: accounts },
-    { data: plans },
+    plans,
   ] = await Promise.all([
-    supabase
-      .from('transactions')
-      .select('id, kind, amount, currency, merchant_name, description, transaction_date, category_id, card_id, account_id')
-      .in('kind', ['expense', 'cc_charge'])
-      .is('deleted_at', null)
-      .order('transaction_date', { ascending: false })
-      .order('created_at', { ascending: false }),
+    readAllPages<ExpenseRow>((from, to) =>
+      supabase
+        .from('transactions')
+        .select('id, kind, amount, currency, merchant_name, description, transaction_date, category_id, card_id, account_id')
+        .in('kind', ['expense', 'cc_charge'])
+        .is('deleted_at', null)
+        .order('transaction_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to),
+    ),
     supabase.from('categories').select('id, name'),
     fetchCategoryNameOverrides(supabase),
-    supabase
-      .from('family_loans')
-      .select('person_name, transaction_id, linked_amount')
-      .not('transaction_id', 'is', null),
+    // Sin los préstamos se muestra la lista igual, con un aviso de que no se pudo separar lo de familiares.
+    readAllPages<{ person_name: string; transaction_id: string | null; linked_amount: number | null }>((from, to) =>
+      supabase
+        .from('family_loans')
+        .select('person_name, transaction_id, linked_amount')
+        .not('transaction_id', 'is', null)
+        .order('id')
+        .range(from, to),
+    ).catch(() => null),
     supabase.from('credit_cards').select('id, card_name'),
     supabase.from('accounts').select('id, name'),
-    supabase
-      .from('cc_installment_plans')
-      .select('transaction_id, installments_count, interest_rate_annual')
-      .neq('status', 'cancelled')
-      .not('transaction_id', 'is', null),
+    readAllPages<PlanTerms & { transaction_id: string | null }>((from, to) =>
+      supabase
+        .from('cc_installment_plans')
+        .select('transaction_id, installments_count, interest_rate_annual')
+        .neq('status', 'cancelled')
+        .not('transaction_id', 'is', null)
+        .order('id')
+        .range(from, to),
+    ).catch(() => []),
   ]);
   const cardNames = new Map((cards ?? []).map((c) => [c.id, c.card_name]));
   const accountNames = new Map((accounts ?? []).map((a) => [a.id, a.name]));
-  const planByExpense = new Map((plans ?? []).map((p) => [p.transaction_id, p]));
+  const planByExpense = new Map(plans.map((p) => [p.transaction_id, p]));
   /** Con qué se pagó: la tarjeta o la cuenta. */
   const sourceOf = (e: { kind: string; card_id: string | null; account_id: string | null }) =>
     (e.card_id ? cardNames.get(e.card_id) : e.account_id ? accountNames.get(e.account_id) : null) ??
@@ -95,7 +124,7 @@ export default async function ExpensesPage({
     else loansByExpense.set(loan.transaction_id!, [loan]);
   }
   const splits = new Map(
-    (allExpenses ?? []).map((e) => [
+    allExpenses.map((e) => [
       e.id,
       splitBalance(
         e.amount,
@@ -108,7 +137,7 @@ export default async function ExpensesPage({
     ]),
   );
   const hasFamily = [...splits.values()].some((split) => split.family > 0);
-  const expenses = (allExpenses ?? []).filter((e) => {
+  const expenses = allExpenses.filter((e) => {
     const owner = ownershipOf(splits.get(e.id)!);
     return scope === 'all' || owner === 'mixed' || owner === scope;
   });
@@ -164,8 +193,9 @@ export default async function ExpensesPage({
     };
   };
 
+  const visible = cutByDate(expenses, visibleCount(params.n), (e) => e.transaction_date);
   const grouped: Record<string, typeof expenses> = {};
-  for (const e of expenses) {
+  for (const e of visible) {
     (grouped[e.transaction_date] ??= []).push(e);
   }
 
@@ -177,7 +207,7 @@ export default async function ExpensesPage({
       <ViewTabs tabs={tabs} current="lista" />
 
       {(hasFamily || scope !== 'all') && <ScopeTabs path="/app/gastos" scope={scope} masculine />}
-      {loansError && <OwnershipUnavailable />}
+      {!loans && <OwnershipUnavailable />}
 
       {expenses.length === 0 ? (
         <Card>
@@ -278,6 +308,7 @@ export default async function ExpensesPage({
               </div>
             );
           })}
+          <ShowMore shown={visible.length} total={expenses.length} path={scopeHref('/app/gastos', scope)} />
         </div>
       )}
     </div>

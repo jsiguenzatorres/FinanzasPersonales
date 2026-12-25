@@ -111,8 +111,9 @@ En **estrategia**, de una deuda compartida se simula solo la parte elegida del s
 - Base: solo los pasivos manuales necesitaron columnas nuevas (`person_name`, `contact_id`, `family_amount`), en `20261224160000_manual_liability_family.sql`. **Se aplica antes de publicar la app que las lee.**
 - Carga y armado: `apps/web/src/lib/debts/` (`ownership`, `overview`, `scope`). Componentes: `apps/web/src/components/debts/`.
 
-### 5.5 Pendiente (necesita migración y visto bueno)
-- Guardar en la meta si es de deudas propias o de familiares, para que su avance se calcule solo — diseño **Opus**, ejecución **Sonnet**.
+### 5.5 Metas que siguen una deuda (2026-12-25)
+Una meta de pagar deudas puede seguir una deuda concreta y avanza sola con su saldo (`mod-05-metas.md` §6). Cuenta el saldo
+completo: en una deuda compartida no separa la parte propia de la de familiares.
 
 ### 5.6 Lo que viene por pagar (hecho 2026-12-24)
 

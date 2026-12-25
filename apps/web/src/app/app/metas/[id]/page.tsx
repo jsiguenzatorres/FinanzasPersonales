@@ -6,6 +6,7 @@ import { GOAL_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 import { deleteGoalAction } from '@/lib/goals/actions';
+import { goalDebtRef, loadGoalDebts } from '@/lib/goals/debts';
 import { ContributionForm } from './contribution-form';
 import { ConfettiBurst } from '@/components/confetti-burst';
 
@@ -42,6 +43,13 @@ export default async function GoalDetailPage({
     .eq('goal_id', id)
     .order('contribution_date', { ascending: false })
     .order('created_at', { ascending: false });
+
+  // En una meta ligada a una deuda el avance sale de su saldo, no de abonos a mano.
+  const start = goal.debt_start_balance;
+  const debtRef = goalDebtRef(goal);
+  const debt = debtRef
+    ? (await loadGoalDebts(supabase, goal.user_id, debtRef)).find((d) => d.ref === debtRef)
+    : undefined;
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency: goal.currency }).format(n);
@@ -106,7 +114,43 @@ export default async function GoalDetailPage({
         </CardContent>
       </Card>
 
-      {goal.status !== 'abandoned' && (
+      {start !== null && (
+        <Card>
+          <CardContent className="space-y-3 py-5">
+            <p className="text-sm font-medium">
+              {debt ? `Sigue tu deuda «${debt.name}»` : 'Sigue una deuda de quien creó la meta'}
+            </p>
+            {debt && (
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className="text-muted-foreground">Al empezar debías</dt>
+                  <dd className="font-mono">{fmt(start)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Hoy debes</dt>
+                  <dd className="font-mono">{fmt(debt.balance)}</dd>
+                </div>
+              </dl>
+            )}
+            <p className="text-sm text-muted-foreground">
+              {debt && !debt.open
+                ? 'Eliminaste esta deuda, así que la meta ya no avanza. Edítala para elegir otra.'
+                : goal.status === 'completed'
+                  ? 'La completaste. Aunque la deuda vuelva a subir, se queda completada.'
+                  : debt && debt.balance > start
+                    ? 'Hoy debes más que al empezar, por eso el avance está en cero.'
+                    : 'El avance se actualiza solo cuando cambia el saldo de la deuda.'}
+            </p>
+            {debt?.open && debt.balance > 0 && (
+              <Button asChild size="sm">
+                <Link href={debt.href}>{debt.kind === 'manual' ? 'Actualizar el saldo' : 'Registrar un pago'}</Link>
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {goal.status !== 'abandoned' && start === null && (
         <Card>
           <CardContent className="py-5">
             <p className="mb-3 text-sm font-medium">Registrar movimiento</p>
@@ -118,7 +162,9 @@ export default async function GoalDetailPage({
       {contributions && contributions.length > 0 && (
         <Card>
           <CardContent className="space-y-2 py-5">
-            <p className="text-sm font-medium">Historial</p>
+            <p className="text-sm font-medium">
+              {start === null ? 'Historial' : 'Abonos de antes (no cuentan en el avance)'}
+            </p>
             {contributions.map((c) => (
               <div key={c.id} className="flex items-center justify-between text-sm">
                 <div>

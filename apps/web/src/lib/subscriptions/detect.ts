@@ -2,6 +2,7 @@
 
 import { buildDetectSubscriptionPrompt, subscriptionDetectionSchema } from '@flowfinance/finn/prompts';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
+import { readAllPages } from '@/lib/read-all-pages';
 import { takeAiUse } from '@/lib/finn/daily-limit';
 import { aiPermissionError } from '@/lib/finn/permission';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -25,6 +26,15 @@ export interface SubscriptionSuggestion {
   account_id: string | null;
 }
 
+interface TransactionForDetection {
+  merchant_name: string | null;
+  amount: number;
+  currency: string;
+  transaction_date: string;
+  card_id: string | null;
+  account_id: string | null;
+}
+
 interface CandidateGroup {
   merchant_name: string;
   amounts: number[];
@@ -43,14 +53,7 @@ const AMOUNT_TOLERANCE_PCT = 0.1;
  * cargos con monto consistente e intervalo razonablemente regular.
  */
 function findCandidateGroups(
-  transactions: Array<{
-    merchant_name: string | null;
-    amount: number;
-    currency: string;
-    transaction_date: string;
-    card_id: string | null;
-    account_id: string | null;
-  }>,
+  transactions: TransactionForDetection[],
 ): CandidateGroup[] {
   const byMerchant = new Map<string, typeof transactions>();
 
@@ -115,18 +118,23 @@ export async function analyzeSubscriptionsAction(): Promise<AnalyzeSubscriptions
   const fourMonthsAgo = new Date();
   fourMonthsAgo.setMonth(fourMonthsAgo.getMonth() - 4);
 
-  const [{ data: transactions }, { data: existingSubs }] = await Promise.all([
+  const [transactions, { data: existingSubs }] = await Promise.all([
+    readAllPages<TransactionForDetection>((from, to) =>
     supabase
       .from('transactions')
       .select('merchant_name, amount, currency, transaction_date, card_id, account_id')
       .eq('user_id', user.id)
       .in('kind', ['expense', 'cc_charge'])
       .is('deleted_at', null)
-      .gte('transaction_date', fourMonthsAgo.toISOString().slice(0, 10)),
+      .gte('transaction_date', fourMonthsAgo.toISOString().slice(0, 10))
+      .order('id')
+      .range(from, to),
+    ).catch(() => null),
     supabase.from('subscriptions').select('service_name'),
   ]);
 
-  if (!transactions || transactions.length === 0) return { ok: true, suggestions: [] };
+  if (!transactions) return { ok: false, error: 'No se pudieron leer tus gastos. Intenta de nuevo.' };
+  if (transactions.length === 0) return { ok: true, suggestions: [] };
 
   const existingNames = new Set((existingSubs ?? []).map((s) => s.service_name.toLowerCase()));
   const candidates = findCandidateGroups(transactions).filter(

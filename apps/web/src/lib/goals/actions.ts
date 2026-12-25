@@ -10,6 +10,7 @@ import {
 } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
+import { goalDebtLink, goalDebtRef, loadGoalDebts, type GoalDebt } from './debts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 
@@ -38,6 +39,14 @@ async function activeAutoContributionSum(
 }
 
 const GOAL_TYPE_ERROR = 'Elige el tipo de meta.';
+const GOAL_DEBT_ERROR = 'Elige la deuda de la lista.';
+
+/** El objetivo no puede pasar de lo que se debe: la meta nunca se completaría. */
+function debtTargetError(target: number, balance: number, currency: string): string | null {
+  if (target <= balance) return null;
+  const amount = new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(balance);
+  return `El monto objetivo no puede pasar de ${amount}, lo que debes en esa deuda.`;
+}
 
 export async function createGoalAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
@@ -48,13 +57,26 @@ export async function createGoalAction(formData: FormData) {
     typeof typeId === 'string' && typeId ? await resolveCatalogItem(supabase, 'goal_type', typeId) : null;
   if (!goalType) redirect('/app/metas/nueva?error=' + encodeURIComponent(GOAL_TYPE_ERROR));
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+
+  // La deuda que sigue la meta, si es de pagar deudas y el usuario eligió una.
+  const debtRef = goalType.behavior === 'debt_payoff' ? String(formData.get('debt_ref') ?? '') : '';
+  let debt: GoalDebt | undefined;
+  if (debtRef) {
+    debt = (await loadGoalDebts(supabase, user.id)).find((d) => d.ref === debtRef);
+    if (!debt) redirect('/app/metas/nueva?error=' + encodeURIComponent(GOAL_DEBT_ERROR));
+  }
+
   const raw = {
     name: formData.get('name'),
     description: formData.get('description') || undefined,
     type: goalType.behavior,
     goal_type_id: goalType.id,
     target_amount: Number(formData.get('target_amount')),
-    currency: formData.get('currency'),
+    currency: debt?.currency ?? formData.get('currency'),
     account_id: formData.get('account_id') || undefined,
     target_date: formData.get('target_date') || undefined,
     monthly_contribution: formData.get('monthly_contribution')
@@ -74,13 +96,11 @@ export async function createGoalAction(formData: FormData) {
     redirect('/app/metas/nueva?error=' + encodeURIComponent(message));
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const targetError = debt && debtTargetError(parsed.data.target_amount, debt.balance, debt.currency);
+  if (targetError) redirect('/app/metas/nueva?error=' + encodeURIComponent(targetError));
 
-  if (!user) redirect('/login');
-
-  if (parsed.data.auto_contribution_pct) {
+  // El avance de una meta ligada sale del saldo: no aparta un % de los ingresos.
+  if (parsed.data.auto_contribution_pct && !debt) {
     const existingSum = await activeAutoContributionSum(supabase, user.id);
     if (existingSum + parsed.data.auto_contribution_pct > 100) {
       redirect(
@@ -106,6 +126,7 @@ export async function createGoalAction(formData: FormData) {
     auto_contribution_pct: parsed.data.auto_contribution_pct ?? null,
     priority: parsed.data.priority ?? 5,
     collab_space_id: parsed.data.collab_space_id ?? null,
+    ...(debt ? goalDebtLink(debt.ref) : {}),
   });
 
   if (error) {
@@ -167,7 +188,29 @@ export async function editGoalAction(formData: FormData) {
     if (!goalType) redirect(`/app/metas/${goalId}/editar?error=` + encodeURIComponent(GOAL_TYPE_ERROR));
   }
 
-  if (parsed.data.auto_contribution_pct && parsed.data.status !== 'paused' && parsed.data.status !== 'abandoned') {
+  // Solo se toca la liga si el formulario la trae: quien edita desde un espacio compartido no ve las deudas del dueño.
+  const debtRef = formData.get('debt_ref');
+  let link: ReturnType<typeof goalDebtLink> | undefined;
+  if (typeof debtRef === 'string') {
+    const { data: goal } = await supabase
+      .from('goals')
+      .select('user_id, currency, debt_id, credit_card_id, liability_id, debt_start_balance')
+      .eq('id', goalId)
+      .maybeSingle();
+    if (!goal) redirect('/app/metas');
+    const current = goalDebtRef(goal);
+    const debt = debtRef
+      ? (await loadGoalDebts(supabase, goal.user_id, current)).find((d) => d.ref === debtRef)
+      : undefined;
+    if (debtRef && !debt) redirect(`/app/metas/${goalId}/editar?error=` + encodeURIComponent(GOAL_DEBT_ERROR));
+    const start = debt && (debt.ref === current ? (goal.debt_start_balance ?? debt.balance) : debt.balance);
+    const targetError =
+      debt && start !== undefined && debtTargetError(parsed.data.target_amount, start, debt.currency);
+    if (targetError) redirect(`/app/metas/${goalId}/editar?error=` + encodeURIComponent(targetError));
+    link = goalDebtLink(debtRef);
+  }
+
+  if (!debtRef && parsed.data.auto_contribution_pct && parsed.data.status !== 'paused' && parsed.data.status !== 'abandoned') {
     const existingSum = await activeAutoContributionSum(supabase, user.id, goalId);
     if (existingSum + parsed.data.auto_contribution_pct > 100) {
       redirect(
@@ -193,6 +236,7 @@ export async function editGoalAction(formData: FormData) {
       collab_space_id: parsed.data.collab_space_id ?? null,
       ...(goalType ? { type: goalType.behavior as GoalType, goal_type_id: goalType.id } : {}),
       ...(parsed.data.status ? { status: parsed.data.status } : {}),
+      ...(link ?? {}),
     })
     .eq('id', goalId);
 
@@ -246,7 +290,17 @@ export async function createGoalContributionAction(formData: FormData) {
 
   if (!user) redirect('/login');
 
-  const { data: goalBefore } = await supabase.from('goals').select('status').eq('id', goalId).single();
+  const { data: goalBefore } = await supabase
+    .from('goals')
+    .select('status, debt_start_balance')
+    .eq('id', goalId)
+    .single();
+  if (goalBefore?.debt_start_balance != null) {
+    redirect(
+      `/app/metas/${goalId}?error=` +
+        encodeURIComponent('Esta meta avanza sola: registra el pago en la deuda.'),
+    );
+  }
 
   const { error } = await supabase.from('goal_contributions').insert({
     user_id: user.id,

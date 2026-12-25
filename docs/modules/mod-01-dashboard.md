@@ -132,7 +132,17 @@ En el panel del inicio y en Gastos → Por fuente y categoría, «Guardar esta v
 - Tabla `saved_views` (solo el dueño); guarda lo mismo que va en la dirección de la página. Código: `lib/saved-views/` y
   `components/panel/saved-views.tsx`.
 
-**Pendiente:** mover las sumas a SQL si un usuario pasa de unos 10,000 movimientos en dos años (**Opus**).
+#### 2.2.3 Con muchos movimientos (2026-12-25)
+
+La API entrega 1,000 filas como máximo por consulta y no avisa si faltan. Toda lectura que pueda pasar de ahí usa
+`readAllPages` (`lib/read-all-pages.ts`), que pide las páginas de cuatro en cuatro y falla si alguna no llega: mejor un
+error que un total incompleto.
+
+- Se midió el panel con 12,000 movimientos: arma los datos en 81 ms y envía 576 KB comprimidos. Con 30,000 envía 1.4 MB.
+  Por eso **no se movieron las sumas a SQL**: habría que mantener la regla de qué cuenta como gasto en dos lugares. Conviene
+  revisarlo si alguien pasa de unos 30,000 en dos años.
+- Las listas de gastos e ingresos muestran 200 y un botón «Ver más», sin partir un día. El total y el archivo exportado
+  llevan todo; por eso la lista de gastos aún envía unos 465 KB comprimidos con 12,000 movimientos.
 
 ### 2.3 🔔 Top 5 Alertas del Día
 - **Fuente:** `finn_insights` y `notifications` con prioridad alta + no dismissed + no expired.

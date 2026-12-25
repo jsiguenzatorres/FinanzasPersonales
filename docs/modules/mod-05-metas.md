@@ -33,7 +33,7 @@ Permite al usuario definir metas de ahorro con un monto objetivo, fecha límite 
 
 ---
 
-## 2. Campos (ya existen, sin cambios de esquema)
+## 2. Campos
 
 ### 2.1 Meta (`goals`)
 | Campo | Tipo | Notas |
@@ -49,6 +49,8 @@ Permite al usuario definir metas de ahorro con un monto objetivo, fecha límite 
 | `auto_contribution_pct` | numeric | % de cada ingreso confirmado que se aporta automáticamente (ver §3) |
 | `priority` | smallint | default 5, para ordenar la lista |
 | `status` | enum `goal_status` | `active, paused, completed, abandoned` |
+| `debt_id` / `credit_card_id` / `liability_id` | uuid, nullable | la deuda que sigue la meta; una como máximo (ver §6) |
+| `debt_start_balance` | numeric, nullable | lo que se debía al ligarla; lo pone la base |
 
 ### 2.2 Abono (`goal_contributions`)
 | Campo | Tipo | Notas |
@@ -87,4 +89,25 @@ No existe hoy un trigger que mantenga `goals.current_amount` — hay que agregar
 1. ✅ **Aporte automático "de verdad"** — diseño de §3 tal cual, con el límite de 100% entre metas activas y cada aporte visible/reversible en el historial.
 2. ✅ **Tarjeta de dashboard condicional** — mismo patrón que "Préstamos activos": solo aparece si hay al menos una meta activa.
 3. ✅ **`get_goals` se agrega en este mismo corte** — mismo patrón que `get_family_loans`.
-4. ✅ **Metas de pagar deudas (2026-12-24)** — el formulario ofrece como monto objetivo las deudas propias, las de familiares o todas. Solo llena el monto: la meta no guarda la elección (`mod-16-deudas-propias.md` §5.5).
+4. ✅ **Metas de pagar deudas (2026-12-24)** — el formulario ofrece como monto objetivo las deudas propias, las de familiares o todas. Solo llena el monto. Para que avance sola, se elige una deuda concreta (§6).
+
+---
+
+## 6. Metas ligadas a una deuda (2026-12-25)
+
+En una meta de pagar deudas se puede elegir **una** deuda: un crédito, una tarjeta de crédito o un pasivo manual. Desde ahí
+el avance sale del saldo de esa deuda y no se registran abonos a mano.
+
+- **Avance** = lo que se debía al ligarla − lo que se debe hoy, y nunca menos de cero. Si la deuda crece por encima del
+  punto de partida, el avance queda en cero hasta que vuelva a bajar.
+- El objetivo no puede pasar de lo que se debía al empezar. La moneda es la de la deuda.
+- Se completa sola al llegar al objetivo y **se queda completada** aunque la deuda vuelva a subir (una tarjeta que se sigue
+  usando, por ejemplo).
+- No admite abonos manuales ni un % automático de los ingresos: el mismo dinero contaría dos veces.
+- Quitar la deuda devuelve el avance a la suma de los abonos. Si la deuda se elimina, la meta conserva lo avanzado.
+- En una meta compartida, los demás ven el avance, pero no la deuda. Al editarla, la deuda no se toca.
+- Para varias deudas a la vez se usa una meta sin ligar, con el monto propuesto (§5, punto 4).
+
+**Cómo está hecho:** `20261226110000_goals_linked_to_debt.sql`. El cálculo vive en la base (`track_goal_debt()`), porque el
+saldo cambia desde muchos sitios: pagos, compras, ediciones y borrados. **Se aplica antes de publicar la app que la usa.**
+En la app: `apps/web/src/lib/goals/debts.ts`. Pruebas: `supabase/tests/database/metas_de_deuda.test.sql`.

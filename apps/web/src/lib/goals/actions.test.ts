@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as debtsModule from './debts';
 
 class RedirectSignal extends Error {
   constructor(public url: string) {
@@ -19,12 +20,18 @@ vi.mock('@/lib/catalogs/queries', () => ({
   resolveCatalogItem: (...args: unknown[]) => resolveCatalogItemMock(...args),
 }));
 
+const loadGoalDebts = vi.fn();
+vi.mock('./debts', async (original) => ({
+  ...(await original<typeof debtsModule>()),
+  loadGoalDebts: (...args: unknown[]) => loadGoalDebts(...args),
+}));
+
 const insertMock = vi.fn((payload: Record<string, unknown>) => {
   void payload;
   return Promise.resolve({ error: null });
 });
 // Editar: lee el tipo actual de la meta (select → eq → maybeSingle) y actualiza (update → eq).
-const currentTypeMock = vi.fn<() => Promise<{ data: { goal_type_id: string | null } | null }>>();
+const currentTypeMock = vi.fn<() => Promise<{ data: Record<string, unknown> | null }>>();
 const updateEq = vi.fn(() => Promise.resolve({ error: null }));
 const updateMock = vi.fn((payload: Record<string, unknown>) => {
   void payload;
@@ -35,14 +42,14 @@ const mockSupabase = {
   from: vi.fn(() => ({
     insert: insertMock,
     update: updateMock,
-    select: () => ({ eq: () => ({ maybeSingle: currentTypeMock }) }),
+    select: () => ({ eq: () => ({ maybeSingle: currentTypeMock, single: currentTypeMock }) }),
   })),
 };
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
 
-const { createGoalAction, editGoalAction } = await import('./actions');
+const { createGoalAction, createGoalContributionAction, editGoalAction } = await import('./actions');
 
 const USER_ID = '22222222-2222-4222-8222-222222222222';
 const TYPE_ID = 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1';
@@ -195,5 +202,77 @@ describe('meta editada: tipo del catálogo', () => {
     updateEq.mockResolvedValueOnce({ error: { message: 'no se pudo' } } as never);
     const url = await redirectOf(() => editGoalAction(edicion()));
     expect(url).toContain(`/app/metas/${GOAL_ID}/editar?error=`);
+  });
+});
+
+describe('meta ligada a una deuda', () => {
+  const DEBT = '66666666-6666-4666-8666-666666666666';
+  const CARD = '77777777-7777-4777-8777-777777777777';
+  const debts = [
+    { ref: `debt:${DEBT}`, kind: 'debt', name: 'Crédito', balance: 800, currency: 'EUR', href: '', open: true },
+    { ref: `card:${CARD}`, kind: 'card', name: 'Tarjeta', balance: 300, currency: 'USD', href: '', open: true },
+  ];
+  const linkedGoal = {
+    goal_type_id: TYPE_ID,
+    user_id: USER_ID,
+    currency: 'EUR',
+    debt_id: DEBT,
+    credit_card_id: null,
+    liability_id: null,
+    debt_start_balance: 1000,
+  };
+
+  beforeEach(() => {
+    loadGoalDebts.mockResolvedValue(debts);
+    resolveCatalogItemMock.mockResolvedValue({ id: TYPE_ID, label: 'Pago de deuda', behavior: 'debt_payoff' });
+  });
+
+  it('al crearla guarda la deuda y usa su moneda', async () => {
+    const url = await redirectOf(() => createGoalAction(meta({ debt_ref: `debt:${DEBT}`, target_amount: '800' })));
+    expect(url).toBe('/app/metas');
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ debt_id: DEBT, credit_card_id: null, liability_id: null, currency: 'EUR' }),
+    );
+  });
+
+  it.each([
+    ['una deuda que no está en la lista', { debt_ref: 'debt:88888888-8888-4888-8888-888888888888' }, 'Elige la deuda'],
+    ['un objetivo mayor que la deuda', { debt_ref: `card:${CARD}`, target_amount: '301' }, 'no puede pasar de'],
+  ])('no guarda con %s', async (_name, extra, message) => {
+    const url = await redirectOf(() => createGoalAction(meta(extra)));
+    expect(decodeURIComponent(url)).toContain(message);
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it('una meta de otro tipo ignora la deuda', async () => {
+    resolveCatalogItemMock.mockResolvedValue({ id: TYPE_ID, label: 'Viaje', behavior: 'travel' });
+    await redirectOf(() => createGoalAction(meta({ debt_ref: `debt:${DEBT}` })));
+    expect(insertMock.mock.calls[0]![0]).not.toHaveProperty('debt_id');
+  });
+
+  it('al editarla el tope es lo que se debía al empezar, no lo de hoy', async () => {
+    currentTypeMock.mockResolvedValue({ data: linkedGoal });
+    const edit = (target: string) =>
+      redirectOf(() => editGoalAction(edicion({ debt_ref: `debt:${DEBT}`, target_amount: target })));
+    expect(await edit('1000')).toBe(`/app/metas/${GOAL_ID}`);
+    expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ debt_id: DEBT }));
+    expect(decodeURIComponent(await edit('1001'))).toContain('no puede pasar de');
+  });
+
+  it('se puede quitar la deuda, y un formulario que no la trae no la toca', async () => {
+    currentTypeMock.mockResolvedValue({ data: linkedGoal });
+    await redirectOf(() => editGoalAction(edicion({ debt_ref: '' })));
+    expect(updateMock).toHaveBeenLastCalledWith(expect.objectContaining({ debt_id: null }));
+    await redirectOf(() => editGoalAction(edicion()));
+    expect(updateMock.mock.lastCall![0]).not.toHaveProperty('debt_id');
+  });
+
+  it('no acepta abonos a mano', async () => {
+    currentTypeMock.mockResolvedValue({ data: { status: 'active', debt_start_balance: 1000 } });
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ goal_id: GOAL_ID, amount: '10', currency: 'USD', contribution_date: '2026-12-25' }))
+      fd.set(k, v);
+    expect(decodeURIComponent(await redirectOf(() => createGoalContributionAction(fd)))).toContain('registra el pago en la deuda');
+    expect(insertMock).not.toHaveBeenCalled();
   });
 });

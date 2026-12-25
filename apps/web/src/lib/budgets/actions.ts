@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { budgetCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { spentInCategory } from '@/lib/expenses/category-spend';
 import { periodOf, todayIn } from '@flowfinance/shared/utils';
 
 export async function createBudgetAction(formData: FormData) {
@@ -81,35 +82,6 @@ export async function createBudgetAction(formData: FormData) {
   redirect('/app/presupuesto');
 }
 
-/**
- * spent_amount de budget_categories solo lo mantiene al día el trigger de
- * transactions hacia adelante — una categoría agregada a mitad de mes no
- * hereda automáticamente el gasto ya ejecutado. Lo calculamos a mano al
- * insertar una categoría nueva en un presupuesto existente.
- */
-async function computeSpentForCategory(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  userId: string,
-  categoryId: string,
-  periodStart: string,
-  periodEnd: string,
-): Promise<number> {
-  const { data: children } = await supabase.from('categories').select('id').eq('parent_id', categoryId);
-  const relevantIds = [categoryId, ...(children ?? []).map((c) => c.id)];
-
-  const { data: txs } = await supabase
-    .from('transactions')
-    .select('amount, kind')
-    .eq('user_id', userId)
-    .in('category_id', relevantIds)
-    .in('kind', ['expense', 'cc_charge', 'refund'])
-    .is('deleted_at', null)
-    .gte('transaction_date', periodStart)
-    .lte('transaction_date', periodEnd);
-
-  return (txs ?? []).reduce((sum, t) => sum + (t.kind === 'refund' ? -t.amount : t.amount), 0);
-}
-
 export async function editBudgetAction(formData: FormData) {
   const budgetId = formData.get('budget_id');
   if (typeof budgetId !== 'string') return;
@@ -162,6 +134,22 @@ export async function editBudgetAction(formData: FormData) {
   const existingByCategoryId = new Map((existingCats ?? []).map((c) => [c.category_id, c.id]));
   const newCategoryIds = new Set(parsed.data.categories.map((c) => c.category_id));
 
+  // spent_amount solo lo mantiene al día el trigger de transactions hacia adelante: una categoría agregada a mitad de
+  // mes no hereda lo ya gastado, así que se calcula aquí. Va antes de guardar nada: si falla, el presupuesto no cambia.
+  const spentByNewCategory = new Map<string, number>();
+  try {
+    for (const { category_id: id } of parsed.data.categories) {
+      if (existingByCategoryId.has(id)) continue;
+      const period = { from: budget.period_start, to: budget.period_end };
+      spentByNewCategory.set(id, await spentInCategory(supabase, user.id, id, period));
+    }
+  } catch {
+    redirect(
+      `/app/presupuesto/${budgetId}/editar?error=` +
+        encodeURIComponent('No se pudo calcular lo ya gastado. Intenta de nuevo.'),
+    );
+  }
+
   const toRemove = (existingCats ?? []).filter((c) => !newCategoryIds.has(c.category_id));
   if (toRemove.length > 0) {
     await supabase.from('budget_categories').delete().in('id', toRemove.map((c) => c.id));
@@ -175,18 +163,11 @@ export async function editBudgetAction(formData: FormData) {
         .update({ allocated_amount: c.allocated_amount })
         .eq('id', existingId);
     } else {
-      const spentAmount = await computeSpentForCategory(
-        supabase,
-        user.id,
-        c.category_id,
-        budget.period_start,
-        budget.period_end,
-      );
       await supabase.from('budget_categories').insert({
         budget_id: budgetId,
         category_id: c.category_id,
         allocated_amount: c.allocated_amount,
-        spent_amount: spentAmount,
+        spent_amount: spentByNewCategory.get(c.category_id) ?? 0,
       });
     }
   }

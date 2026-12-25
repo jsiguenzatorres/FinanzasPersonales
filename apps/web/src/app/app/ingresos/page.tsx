@@ -2,6 +2,10 @@ import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { TrendingUp, Trash2, Clock } from 'lucide-react';
 import { ExportButton } from '@/components/export-button';
+import { ShowMore } from '@/components/show-more';
+import { cutByDate, visibleCount } from '@/lib/lists/visible';
+import { readAllPages } from '@/lib/read-all-pages';
+import type { Database } from '@flowfinance/shared/types';
 import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -9,14 +13,25 @@ import { deleteIncomeAction } from '@/lib/income/actions';
 import { INCOME_TYPE_LABELS } from '@/lib/income/labels';
 import { listCatalogRows } from '@/lib/catalogs/queries';
 
-export default async function IncomePage() {
+type IncomeRow = Database['public']['Tables']['income_entries']['Row'];
+
+export default async function IncomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ n?: string | string[] }>;
+}) {
+  const { n } = await searchParams;
   const supabase = await createSupabaseServerClient();
-  const [{ data: incomes }, typeRows] = await Promise.all([
-    supabase
-      .from('income_entries')
-      .select('*')
-      .is('deleted_at', null)
-      .order('income_date', { ascending: false }),
+  const [incomes, typeRows] = await Promise.all([
+    readAllPages<IncomeRow>((from, to) =>
+      supabase
+        .from('income_entries')
+        .select('*')
+        .is('deleted_at', null)
+        .order('income_date', { ascending: false })
+        .order('id')
+        .range(from, to),
+    ),
     listCatalogRows(supabase, 'income_type'),
   ]);
   // Nombre que el usuario le puso al tipo; si el ingreso no tiene tipo del catálogo, el nombre del valor interno.
@@ -27,7 +42,7 @@ export default async function IncomePage() {
     INCOME_TYPE_LABELS[income.type] ??
     income.type;
 
-  const buildReport = (rows: NonNullable<typeof incomes>): Report => {
+  const buildReport = (rows: IncomeRow[]): Report => {
     const table = tableWithTotals(
       {
         title: 'Ingresos',
@@ -59,7 +74,8 @@ export default async function IncomePage() {
       tables: [table],
     };
   };
-  const report = incomes?.length ? buildReport(incomes) : null;
+  const visible = cutByDate(incomes, visibleCount(n), (i) => i.income_date);
+  const report = incomes.length ? buildReport(incomes) : null;
 
   return (
     <div className="space-y-6">
@@ -76,7 +92,7 @@ export default async function IncomePage() {
         </div>
       </div>
 
-      {!incomes || incomes.length === 0 ? (
+      {incomes.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full animate-empty-breathe bg-ff-green/10">
@@ -90,7 +106,7 @@ export default async function IncomePage() {
         </Card>
       ) : (
         <div className="animate-fade-in-up overflow-hidden rounded-xl border border-border bg-card">
-          {incomes.map((income, i) => {
+          {visible.map((income, i) => {
             const initial = income.source_name.charAt(0).toUpperCase();
             return (
               <div
@@ -137,6 +153,7 @@ export default async function IncomePage() {
           })}
         </div>
       )}
+      <ShowMore shown={visible.length} total={incomes.length} path="/app/ingresos" />
     </div>
   );
 }
