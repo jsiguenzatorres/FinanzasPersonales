@@ -7,6 +7,9 @@ import { AppNav } from '@/components/app-nav';
 import { InstallBanner } from '@/components/pwa/install-banner';
 import { PlusLockedProvider } from '@/components/plus/plus-context';
 import { plusLocked } from '@/lib/plans/access';
+import { AssistantFab } from '@/components/finn/assistant-fab';
+import { AssistantLookProvider } from '@/components/finn/look-context';
+import { lookFrom } from '@/lib/assistant/look';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createSupabaseServerClient();
@@ -47,12 +50,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     // Columna en celular/tablet (la barra superior móvil va arriba, a todo el ancho) y fila desde lg
     // (barra lateral + contenido). Sin flex-col, la barra móvil quedaba como una columna de 170 px a pantalla completa.
-    <div className="flex min-h-screen flex-col lg:flex-row">
-      <AppNav isSuperadmin={profile?.is_superadmin ?? false} />
-      <main className="min-w-0 flex-1 p-6 pb-24 lg:pb-6">
-        <PlusLockedProvider locked={plusLocked(profile)}>{children}</PlusLockedProvider>
-      </main>
-      <InstallBanner />
-    </div>
+    <AssistantLookProvider look={lookFrom(user.user_metadata?.gender)}>
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <AppNav isSuperadmin={profile?.is_superadmin ?? false} />
+        {/* El relleno de abajo deja que lo último de cada pantalla quede por encima del botón de MiCartera. */}
+        <main className="min-w-0 flex-1 p-6 pb-40 lg:pb-24">
+          <PlusLockedProvider locked={plusLocked(profile)}>{children}</PlusLockedProvider>
+        </main>
+        <AssistantFab />
+        <InstallBanner />
+      </div>
+    </AssistantLookProvider>
   );
 }

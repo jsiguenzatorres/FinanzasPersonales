@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { LEAKED_PASSWORD, isLeakedPassword } from '@/lib/auth/leaked-password';
 import { adminCreateUserSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireSuperadmin } from './guard';
@@ -25,6 +26,10 @@ export async function createUserAction(formData: FormData) {
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? 'Datos inválidos.';
     redirect('/app/admin/nuevo?error=' + encodeURIComponent(message));
+  }
+
+  if (await isLeakedPassword(parsed.data.password)) {
+    redirect('/app/admin/nuevo?error=' + encodeURIComponent(LEAKED_PASSWORD));
   }
 
   const admin = createSupabaseAdminClient();

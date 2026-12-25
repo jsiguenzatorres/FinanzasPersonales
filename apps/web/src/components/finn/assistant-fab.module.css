@@ -1,0 +1,80 @@
+/* Colores que no usa el resto de la app, para que se note. */
+.female {
+  --aro: #d946ef;
+}
+.male {
+  --aro: #0ea5e9;
+}
+.neutral {
+  --aro: #7c3aed;
+}
+
+.fab {
+  display: block;
+  box-shadow: 0 8px 24px -4px var(--aro);
+}
+.fab:focus-visible {
+  outline: 3px solid var(--aro);
+  outline-offset: 3px;
+}
+.fab:active {
+  transform: scale(0.94);
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 3px solid var(--aro);
+  opacity: 0;
+  animation: onda 3s ease-out infinite;
+  pointer-events: none;
+}
+.ring + .ring {
+  animation-delay: 0.6s;
+}
+
+.body {
+  position: relative;
+  display: block;
+  transform-origin: 50% 90%;
+  animation: saluda 6s ease-in-out infinite;
+}
+
+@keyframes onda {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  60%,
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+@keyframes saluda {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  74% {
+    transform: translateY(-9px) rotate(-10deg);
+  }
+  78% {
+    transform: translateY(0) rotate(9deg);
+  }
+  82% {
+    transform: translateY(-5px) rotate(-6deg);
+  }
+  86% {
+    transform: translateY(0) rotate(3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .body {
+    animation: none;
+  }
+}

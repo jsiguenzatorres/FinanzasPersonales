@@ -14,6 +14,7 @@ Delegado de protección de datos: ${info.dpoName}, ${info.dpoEmail}.
 ## 2. Qué datos guardamos
 
 - **Tu cuenta:** nombre, correo y contraseña. La contraseña se guarda cifrada de forma irreversible; no podemos verla.
+- **Si quieres decirlo**, si eres mujer u hombre: solo cambia el icono de MiCartera y puedes quitarlo en tu perfil.
 - **Tus finanzas, tal como las escribes o importas:** ingresos, gastos, cuentas, tarjetas, deudas, préstamos, inversiones, presupuestos, metas y viajes. No nos conectamos a tu banco y no pedimos claves bancarias ni números completos de tarjeta.
 - **Archivos:** fotos de recibos y comprobantes.
 - **Personas a las que prestas o con las que compartes:** nombre, correo y lo que te deben.
@@ -59,6 +60,7 @@ Usamos estos proveedores, que pueden tratar los datos fuera de El Salvador, sobr
 | Supabase (Virginia, Estados Unidos) | Base de datos, acceso y archivos | [supabase.com](https://supabase.com/privacy) |
 | Hostinger | Servidor de la app y copias de respaldo | [hostinger.com](https://www.hostinger.com/legal/privacy-policy) |
 | Resend | Envío de correos | [resend.com](https://resend.com/legal/privacy-policy) |
+| Have I Been Pwned | Al crear o cambiar tu contraseña, revisar que no esté filtrada; recibe solo 5 caracteres de una huella, nunca la contraseña | [haveibeenpwned.com](https://haveibeenpwned.com/Privacy) |
 | OpenRouter, con modelos de Anthropic y Google, solo con proveedores que no guardan ni entrenan con tus datos | Inteligencia artificial | [openrouter.ai](https://openrouter.ai/privacy) |
 | Google, de forma directa, para los itinerarios, la voz y cuando el anterior falla | Inteligencia artificial | [google.com](https://policies.google.com/privacy) |
 | Open-Meteo | Clima de tus viajes; recibe el destino | [open-meteo.com](https://open-meteo.com/en/terms) |
