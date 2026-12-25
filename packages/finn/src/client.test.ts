@@ -50,7 +50,7 @@ describe('createFinnClient', () => {
     expect(() => createFinnClient({})).toThrow(/OPENROUTER_API_KEY o GEMINI_API_KEY/);
   });
 
-  it('usa OpenRouter con Haiku 5.5 y no toca Gemini cuando responde bien', async () => {
+  it('clasifica con Gemma en OpenRouter, Haiku de respaldo, y no toca Gemini cuando responde bien', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(completion('```json\n{"category_name":"Comida"}\n```')));
     const client = createFinnClient({ openRouterApiKey: 'or-key', apiKey: 'g-key' });
 
@@ -59,8 +59,43 @@ describe('createFinnClient', () => {
     expect(result).toEqual({ category_name: 'Comida' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]![0]).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(lastRequestBody()).toMatchObject({
+      model: 'google/gemma-4-26b-a4b-it',
+      models: ['google/gemma-4-26b-a4b-it', 'anthropic/claude-haiku-5.5'],
+      reasoning: { enabled: false },
+    });
+    expect(geminiGenerate).not.toHaveBeenCalled();
+  });
+
+  it('si Gemma contesta algo que no es JSON, lo pide una vez a Haiku', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(completion('No estoy seguro')))
+      .mockResolvedValueOnce(jsonResponse(completion('{"total":5}')));
+    const client = createFinnClient({ openRouterApiKey: 'or-key' });
+
+    const receipt = { imageBase64: 'AAAA', mimeType: 'image/jpeg', prompt: 'lee' };
+    await expect(client.extractFromImage(receipt)).resolves.toEqual({ total: 5 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(lastRequestBody().model).toBe('anthropic/claude-haiku-5.5');
+  });
+
+  it('si el modelo rechaza la petición, la atiende Haiku sin pasar a Gemini', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'Reasoning is mandatory' } }, 400))
+      .mockResolvedValueOnce(jsonResponse(completion('{"a":1}')));
+    const client = createFinnClient({ openRouterApiKey: 'or-key', apiKey: 'g-key' });
+
+    await expect(client.classifyJson('x')).resolves.toEqual({ a: 1 });
     expect(lastRequestBody().model).toBe('anthropic/claude-haiku-5.5');
     expect(geminiGenerate).not.toHaveBeenCalled();
+  });
+
+  it('sin saldo no insiste con otro modelo de OpenRouter', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ error: { message: 'Insufficient credits' } }, 402));
+    const client = createFinnClient({ openRouterApiKey: 'or-key' });
+
+    await expect(client.classifyJson('x')).rejects.toThrow(/402/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('solo acepta proveedores que no guardan ni entrenan con los datos', async () => {
