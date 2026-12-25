@@ -14,7 +14,7 @@ NovaCashtera te ayuda a registrar y entender tus finanzas personales.
 - **No es un banco ni una financiera.** No guarda ni mueve dinero, no presta y no cobra deudas por ti.
 - **No es asesoría** financiera, tributaria, contable ni legal. Los cálculos de renta, AFP, ISSS, intereses y proyecciones son
   estimaciones: compruébalos con tu banco, tu contador o el Ministerio de Hacienda antes de decidir.
-- **Neto usa inteligencia artificial** y puede equivocarse, también al leer recibos o clasificar gastos. Revisa lo que propone.
+- **MiCartera usa inteligencia artificial** y puede equivocarse, también al leer recibos o clasificar gastos. Revisa lo que propone.
 
 ## 3. Tu cuenta
 

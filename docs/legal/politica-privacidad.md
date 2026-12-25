@@ -15,7 +15,7 @@ Delegado de protección de datos: `[nombre]`, `[correo]`.
   presupuestos, metas y viajes. No nos conectamos a tu banco y no pedimos claves bancarias ni números completos de tarjeta.
 - **Archivos:** fotos de recibos y comprobantes.
 - **Personas a las que prestas o con las que compartes:** nombre, correo y lo que te deben.
-- **Lo que hablas con Neto**, nuestro asistente.
+- **Lo que hablas con MiCartera**, nuestro asistente.
 - **Datos técnicos** mínimos para que el servicio funcione, como la dirección IP y los errores.
 
 Tus finanzas pueden revelar aspectos de tu vida privada. Las tratamos con el cuidado que la ley pide para los datos
@@ -39,8 +39,8 @@ Algunas funciones envían datos a proveedores de inteligencia artificial para da
 
 | Función | Qué se envía |
 |---|---|
-| Neto, el asistente | Tu pregunta y los datos financieros necesarios para responderla: saldos, tarjetas, presupuesto y movimientos |
-| Nota de voz a Neto | El audio |
+| MiCartera, el asistente | Tu pregunta y los datos financieros necesarios para responderla: saldos, tarjetas, presupuesto y movimientos |
+| Nota de voz a MiCartera | El audio |
 | Leer un recibo | La foto |
 | Sugerir categoría de un gasto o tipo de ingreso | La descripción que escribiste |
 | Detectar suscripciones | Comercios, montos y fechas de tus gastos |
@@ -57,10 +57,9 @@ Usamos estos proveedores, que pueden tratar los datos fuera de El Salvador, sobr
 | Supabase (Virginia, Estados Unidos) | Base de datos, acceso y archivos |
 | Hostinger | Servidor de la app y copias de respaldo |
 | Resend | Envío de correos |
-| OpenRouter, que usa modelos de Anthropic y Google; Google y NVIDIA de forma directa cuando hace falta | Inteligencia artificial |
+| OpenRouter, que usa modelos de Anthropic y Google y solo con proveedores que no guardan ni entrenan con tus datos; Google de forma directa cuando hace falta | Inteligencia artificial |
 | Open-Meteo | Clima de tus viajes; recibe el destino |
 | CoinGecko | Precio de criptomonedas; recibe qué moneda se consulta |
-| Google Fonts | Tipografías; recibe la dirección IP de tu navegador |
 
 `[Agregar el contacto de cada proveedor, art. 24-h, y las condiciones de retención de los de inteligencia artificial]`
 

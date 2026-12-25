@@ -36,11 +36,9 @@ Ciberseguridad del Estado (ACE). No se comprobó si hubo reformas ni qué lineam
 | Casilla de aceptación en el registro, con fecha y versión guardadas; y pedirla a las cuentas que ya existen | 24, 26, 27 | Sonnet |
 | Páginas `/privacidad` y `/terminos`, enlazadas en el pie, el registro, el portal y los correos | 7, 24 | Sonnet |
 | Eliminar la cuenta desde la app, con sus archivos y su registro de borrados | 10, 29 | Opus |
-| Descargar todos los datos en un solo archivo (hoy se exporta reporte por reporte) | 8, 14 | Sonnet |
 | Usar la app sin enviar datos a la IA, con un permiso aparte | 27-b, 29 | Opus |
 | Plazo de conservación del registro de borrados (`audit_log`), que hoy no caduca | 10-a | Sonnet |
 | Procedimiento escrito para avisar de una vulneración en 72 horas a la ACE, la Fiscalía y los afectados | 25 | Sonnet |
-| Servir las tipografías desde el propio sitio, para no pasar la dirección IP de cada visita a Google | 40 | Haiku |
 
 Además, dos frases de la página de inicio prometen de más y conviene suavizarlas (`components/marketing/security.tsx`):
 «ni siquiera un bug en el código podría filtrar tus datos» y «está construido desde el primer día».
