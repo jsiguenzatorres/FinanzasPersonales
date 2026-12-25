@@ -13,9 +13,12 @@ import type {
  * como respaldo en client.ts (si OpenRouter falla por saldo 402, cuota 429,
  * caída o cualquier otro error). No usa SDK: un fetch al endpoint de chat.
  *
- * Elección de modelos (precios por millón de tokens, OpenRouter, 2026-12-22):
+ * Elección de modelos (precios por millón de tokens, OpenRouter, 2026-12-25;
+ * mediciones en docs/modelos-ia.md):
+ * - Gemma 4 26B ($0.075 / $0.225) para clasificar y leer recibos: igual de
+ *   precisa que Haiku en la prueba y cerca de un tercio del costo.
  * - Haiku 5.5 ($0.10 entrada / $0.50 salida, 1M de contexto, herramientas e
- *   imagen) para chat con herramientas, clasificación y OCR. En la evaluación
+ *   imagen) para el chat con herramientas y de respaldo de Gemma. En la evaluación
  *   de AsistentesPersonales (36 casos reales, español, herramientas) sacó 95 %
  *   de calidad y 100 % en herramientas, a ~USD 2 por 1.000 chats.
  * - Gemini 2.5 Flash Lite ($0.10 / $0.40) solo para audio: Haiku no recibe
@@ -44,10 +47,13 @@ export interface OpenRouterModels {
 
 export const DEFAULT_OPENROUTER_MODELS: OpenRouterModels = {
   chat: 'anthropic/claude-haiku-5.5',
-  fast: 'anthropic/claude-haiku-5.5',
-  vision: 'anthropic/claude-haiku-5.5',
+  fast: 'google/gemma-4-26b-a4b-it',
+  vision: 'google/gemma-4-26b-a4b-it',
   audio: 'google/gemini-2.5-flash-lite',
 };
+
+/** Atiende las tareas sencillas si su modelo no responde o contesta algo que no es JSON. */
+const JSON_BACKUP_MODEL = 'anthropic/claude-haiku-5.5';
 
 export class OpenRouterError extends Error {
   constructor(
@@ -57,6 +63,17 @@ export class OpenRouterError extends Error {
     super(message);
     this.name = 'OpenRouterError';
   }
+}
+
+class EmptyAnswerError extends OpenRouterError {}
+
+/**
+ * ¿Falló este modelo en concreto? Sí si rechazó la petición o contestó algo que no sirve. Sin clave válida, sin saldo,
+ * sin cupo o sin conexión, otro modelo de OpenRouter fallaría igual: ahí toca pasar a Gemini.
+ */
+function isModelFault(err: unknown): boolean {
+  if (err instanceof SyntaxError || err instanceof EmptyAnswerError) return true;
+  return err instanceof OpenRouterError && [400, 404, 413, 422].includes(err.status ?? 0);
 }
 
 type ContentPart =
@@ -180,6 +197,8 @@ export function createOpenRouterBackend(opts: {
     temperature?: number;
     maxTokens?: number;
     json?: boolean;
+    /** Modelo que OpenRouter prueba si el principal falla o está saturado. */
+    backup?: string;
   }): Promise<CompletionResponse> {
     const body: Record<string, unknown> = {
       model: params.model,
@@ -192,7 +211,12 @@ export function createOpenRouterBackend(opts: {
     if (params.maxTokens !== undefined) body.max_tokens = params.maxTokens;
     if (params.tools && params.tools.length > 0) body.tools = params.tools;
     if (params.toolChoice) body.tool_choice = params.toolChoice;
-    if (params.json) body.response_format = { type: 'json_object' };
+    if (params.json) {
+      body.response_format = { type: 'json_object' };
+      // Sin razonar antes: en estas tareas no mejora el resultado y consume el tope de respuesta.
+      body.reasoning = { enabled: false };
+    }
+    if (params.backup && params.backup !== params.model) body.models = [params.model, params.backup];
 
     let res: Response;
     try {
@@ -221,7 +245,7 @@ export function createOpenRouterBackend(opts: {
 
   function textOf(data: CompletionResponse, model: string): string {
     const text = data.choices?.[0]?.message?.content;
-    if (!text || !text.trim()) throw new OpenRouterError(`OpenRouter ${model} no devolvió contenido`);
+    if (!text || !text.trim()) throw new EmptyAnswerError(`OpenRouter ${model} no devolvió contenido`);
     return text;
   }
 
@@ -230,22 +254,36 @@ export function createOpenRouterBackend(opts: {
     return textOf(data, models.chat);
   }
 
+  /**
+   * Pide un JSON. OpenRouter ya pasa solo al respaldo si el modelo está caído o saturado (`backup`), pero no si este
+   * rechaza la petición o contesta algo ilegible: en esos dos casos se le pide aquí, una sola vez.
+   */
+  async function completeJson<T>(params: { model: string; messages: Message[]; maxTokens: number }): Promise<T> {
+    const request = { ...params, temperature: 0.1, json: true };
+    try {
+      const data = await complete({ ...request, backup: JSON_BACKUP_MODEL });
+      return parseJsonLoose<T>(textOf(data, params.model));
+    } catch (err) {
+      if (params.model === JSON_BACKUP_MODEL || !isModelFault(err)) throw err;
+      console.warn(`[FINN] ${params.model} no sirvió para esta petición, probando ${JSON_BACKUP_MODEL}`);
+      const retry = await complete({ ...request, model: JSON_BACKUP_MODEL });
+      return parseJsonLoose<T>(textOf(retry, JSON_BACKUP_MODEL));
+    }
+  }
+
   async function classifyJson<T>(prompt: string): Promise<T> {
-    const data = await complete({
+    return completeJson<T>({
       model: models.fast,
       messages: [
         { role: 'system', content: JSON_ONLY_SYSTEM },
         { role: 'user', content: prompt },
       ],
-      temperature: 0.1,
       maxTokens: 300,
-      json: true,
     });
-    return parseJsonLoose<T>(textOf(data, models.fast));
   }
 
   async function extractFromImage<T>(params: ExtractFromImageParams): Promise<T> {
-    const data = await complete({
+    return completeJson<T>({
       model: models.vision,
       messages: [
         { role: 'system', content: JSON_ONLY_SYSTEM },
@@ -257,11 +295,8 @@ export function createOpenRouterBackend(opts: {
           ],
         },
       ],
-      temperature: 0.1,
       maxTokens: 1500,
-      json: true,
     });
-    return parseJsonLoose<T>(textOf(data, models.vision));
   }
 
   async function transcribeAudio(params: TranscribeAudioParams): Promise<string> {

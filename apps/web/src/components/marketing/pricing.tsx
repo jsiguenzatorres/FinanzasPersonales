@@ -39,7 +39,7 @@ const PLANS = [
     price: '$24.99',
     period: '/mes',
     description: 'Libertad Financiera',
-    features: ['Préstamos con interés', 'Control fiscal multi-país', 'Hasta 4 usuarios', 'Soporte prioritario'],
+    features: ['Préstamos con interés', 'Estimación de renta (El Salvador)', 'Hasta 4 usuarios', 'Soporte prioritario'],
     featured: false,
   },
 ];

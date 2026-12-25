@@ -190,11 +190,11 @@ Ver MOD-17 CU-07. MiCartera identifica top 2 fuentes de cambio y explica.
 3. Búsqueda por texto (MVP: contains simple; Fase 2: semantic search).
 
 ### CU-10 — Rate limit alcanzado
-**Actor:** Usuario Free excede 5 mensajes/día.
+**Actor:** Usuario Free pasa de 5 mensajes en el día o de 15 en el mes.
 **Flujo:**
-1. Edge Function `finn-chat` verifica contador diario (tabla `rate_limits`).
-2. Si excede, retorna error 429 con message: "Alcanzaste tu límite diario de Tu Asistente. Con Starter tienes 30/mes, con Pro mensajes ilimitados. Vuelve mañana o mejora tu plan."
-3. UI muestra estado con countdown y CTA upgrade.
+1. `sendFinnMessageAction` cuenta en `finn_messages` lo enviado hoy y este mes (día y mes de El Salvador) y lo compara con los
+   límites de `plans.ts`, que es la única fuente (`lib/finn/message-limit.ts`).
+2. Si pasa, no llama al modelo y dice cuál límite se alcanzó y cuándo se renueva.
 
 ### CU-11 — Modo crisis
 **Actor:** Usuario activa `crisis_mode` en settings (o el sistema lo activa automáticamente al detectar liquidez crítica — ver alerta `crisis_mode` en taxonomía §6.4).

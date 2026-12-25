@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { defaultsFor, estimateFrom, groupIncome, personalSpending, type TaxIncomeRow } from './annual';
+import { filingText, taxLines, taxReport } from './report';
+
+const row = (over: Partial<TaxIncomeRow>): TaxIncomeRow => ({
+  gross_amount: 1_500,
+  net_amount: 1_361.25,
+  currency: 'USD',
+  income_date: '2026-01-31',
+  type: 'salary',
+  income_type_id: null,
+  source_name: 'Empresa Ejemplo',
+  ...over,
+});
+const label = (r: TaxIncomeRow) => r.type;
+const noExtras = { costs: 0, medical: 0, education: 0 };
+
+describe('groupIncome', () => {
+  it('separa ISSS, AFP y renta aunque el mes venga en dos quincenas', () => {
+    // $1,500: ISSS 30 (tope de $1,000), AFP 108.75; lo demás, 124.25, es renta.
+    const half = { gross_amount: 750, net_amount: 618.5 };
+    const [salary] = groupIncome([row(half), row({ ...half, income_date: '2026-01-15' })], label);
+    expect(salary).toMatchObject({ gross: 1_500, isss: 30, afp: 108.75, withheld: 124.25, taxable: true });
+  });
+
+  it('reconoce el aguinaldo hasta $1,500 y la quincena 25 completa, sin cotizaciones', () => {
+    const [salary] = groupIncome(
+      [
+        row({ source_name: 'Aguinaldo 2026', gross_amount: 1_800, net_amount: 1_770 }),
+        row({ source_name: 'Quincena 25', gross_amount: 600, net_amount: 600 }),
+      ],
+      label,
+    );
+    expect(salary).toMatchObject({ exempt: 2_100, isss: 0, afp: 0, withheld: 30, missingDeductions: false });
+  });
+
+  it('avisa si un salario no trae ningún descuento y no inventa cotizaciones', () => {
+    const [salary] = groupIncome([row({ net_amount: 1_500 })], label);
+    expect(salary).toMatchObject({ missingDeductions: true, isss: 0, afp: 0, withheld: 0 });
+  });
+
+  it('deja sin marcar lo que quizá no paga renta y no cuenta otras monedas', () => {
+    const groups = groupIncome(
+      [row({}), row({ type: 'loan_payment' }), row({ type: 'eventual' }), row({ currency: 'EUR' })],
+      label,
+    );
+    expect(groups.map((g) => [g.label, g.taxable])).toEqual([
+      ['salary', true],
+      ['loan_payment', false],
+      ['eventual', false],
+    ]);
+  });
+});
+
+it('gastos médicos y colegiatura: resta reembolsos y lo prestado a otra persona', () => {
+  const categories = [
+    { id: 'm', name: 'Médico / Consultas' },
+    { id: 'c', name: 'Colegiatura / Universidad' },
+    { id: 'g', name: 'Gimnasio / Deporte' },
+  ];
+  const tx = (id: string, category_id: string, amount: number, kind = 'expense') => ({
+    id,
+    kind,
+    amount,
+    currency: 'USD',
+    category_id,
+  });
+  expect(
+    personalSpending(
+      [tx('1', 'm', 200), tx('2', 'm', 50, 'refund'), tx('3', 'm', 100), tx('4', 'c', 300), tx('5', 'g', 40)],
+      categories,
+      new Map([
+        ['3', Infinity],
+        ['4', 100],
+      ]),
+    ),
+  ).toEqual({ medical: 150, education: 200 });
+});
+
+describe('estimateFrom', () => {
+  const year = Array.from({ length: 12 }, (_, i) =>
+    row({ income_date: `2026-${String(i + 1).padStart(2, '0')}-28`, net_amount: 1_237 }),
+  );
+
+  it('un asalariado de $1,500 al mes con la retención de las tablas', () => {
+    const groups = groupIncome(year, label);
+    const e = estimateFrom(groups, { ...defaultsFor(groups), ...noExtras, medical: 1_000 });
+    // 18,000 − AFP 1,305 − ISSS 360 − médicos 800 = 15,535
+    expect(e).toMatchObject({ taxable: 15_535, tax: 1_998.43, withheld: 1_491, balance: 507.43, filing: 'required' });
+    const lines = taxLines(e);
+    expect(lines.reduce((t, l) => t + l.amount, 0)).toBeCloseTo(e.taxable, 2);
+    expect(filingText(e, 2026)).toContain('30 de abril de 2027');
+    expect(taxReport(e, 2026, ['Laboral']).tables[0]!.rows.at(-1)!.cells).toEqual(['Renta imponible', 15_535]);
+  });
+
+  it('lo exento nunca pasa del salario', () => {
+    const groups = groupIncome([row({})], label);
+    expect(estimateFrom(groups, { ...noExtras, exempt: 9_999, withheld: 0 }).exempt).toBe(1_500);
+  });
+});
