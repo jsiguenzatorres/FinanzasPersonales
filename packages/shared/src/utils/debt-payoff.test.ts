@@ -83,3 +83,35 @@ describe('simulateDebtPayoff — caso degenerado', () => {
     expect(result.months_to_freedom).toBeNull();
   });
 });
+
+describe('simulateDebtPayoff — plan mes a mes', () => {
+  const debts = [
+    { id: 'a', current_balance: 300, interest_rate_annual: 0, monthly_payment: 100 },
+    { id: 'b', current_balance: 500, interest_rate_annual: 0, monthly_payment: 50 },
+  ];
+  const plan = simulateDebtPayoff(debts, 50, 'snowball');
+
+  it('paga la misma cantidad todos los meses, salvo el último', () => {
+    const paid = plan.schedule.map(({ lines }) => lines.reduce((sum, l) => sum + l.payment, 0));
+    expect(paid).toEqual([200, 200, 200, 200]);
+    expect(plan.months_to_freedom).toBe(4);
+  });
+
+  it('lo que le sobra a una deuda pasa a la siguiente el mismo mes', () => {
+    expect(plan.payoff_month_by_debt).toEqual({ a: 2, b: 4 });
+    expect(plan.schedule[1]!.lines).toEqual([
+      { id: 'a', interest: 0, payment: 150, balance: 0 },
+      { id: 'b', interest: 0, payment: 50, balance: 400 },
+    ]);
+  });
+
+  it('una deuda que se salda con un solo pago dura un mes, no dos', () => {
+    const one = simulateDebtPayoff([{ ...debts[0]!, current_balance: 80 }], 0, 'avalanche');
+    expect(one.months_to_freedom).toBe(1);
+  });
+
+  it('sin saldo no hay nada que pagar', () => {
+    const none = simulateDebtPayoff([{ ...debts[0]!, current_balance: 0 }], 0, 'avalanche');
+    expect(none).toMatchObject({ months_to_freedom: 0, schedule: [] });
+  });
+});

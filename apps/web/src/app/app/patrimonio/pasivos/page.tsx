@@ -3,14 +3,17 @@ import { Button, Card, CardContent, CardHeader, CardTitle } from '@flowfinance/u
 import { TrendingDown } from 'lucide-react';
 import { LIABILITY_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
 import { ownershipOf, scopedAmount } from '@flowfinance/shared/utils';
+import { ExportButton } from '@/components/export-button';
 import { OwnershipBadge, OwnershipSummary, ScopeTabs } from '@/components/debts/ownership';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 import { fetchContactOptions } from '@/lib/contacts/queries';
 import { splitManualLiability, splitsByCurrency } from '@/lib/debts/ownership';
-import { parseScope } from '@/lib/debts/scope';
+import { parseScope, SCOPE_LABELS } from '@/lib/debts/scope';
 import { deleteManualLiabilityAction } from '@/lib/net-worth/actions';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { LiabilityForm } from './liability-form';
 
 const money = (amount: number, currency: string) =>
@@ -52,10 +55,63 @@ export default async function ManualLiabilitiesPage({
     (l) => scope === 'all' || ownershipOf(l.split) === 'mixed' || ownershipOf(l.split) === scope,
   );
 
+  const buildReport = (): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Pasivos manuales',
+        columns: [
+          { label: 'Pasivo', type: 'text' },
+          { label: 'Tipo', type: 'text' },
+          { label: 'Para', type: 'text' },
+          { label: 'Propio', type: 'money' },
+          { label: 'De familiares o amigos', type: 'money' },
+          { label: 'Total', type: 'money' },
+        ],
+        rows: shown.map((l) => {
+          const own = scope === 'family' ? 0 : l.split.own;
+          const family = scope === 'own' ? 0 : l.split.family;
+          return {
+            currency: l.currency,
+            cells: [
+              l.name,
+              typeLabel(
+                liabilityTypeLabels,
+                l.liability_type_id,
+                l.type,
+                LIABILITY_BEHAVIOR_LABELS,
+              ),
+              ownershipOf(l.split) === 'own'
+                ? 'Propio'
+                : l.split.people.map((person) => person.name).join(', '),
+              own,
+              family,
+              scopedAmount(l.split, scope),
+            ],
+          };
+        }),
+      },
+      [3, 4, 5],
+    );
+    return {
+      title: 'Pasivos manuales',
+      fileName: 'pasivos-manuales',
+      subtitle: hasFamily
+        ? scope === 'own'
+          ? 'Propios'
+          : SCOPE_LABELS[scope].replace('Todas', 'Todos')
+        : undefined,
+      kpis: totalKpis('Total', table, 5),
+      tables: [table],
+    };
+  };
+
   return (
     <div className="mx-auto max-w-md space-y-6">
       <div>
-        <h1 className="font-display text-2xl">Pasivos manuales</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-2xl">Pasivos manuales</h1>
+          {shown.length > 0 && <ExportButton report={buildReport()} />}
+        </div>
         <p className="mt-1 text-sm text-muted-foreground">
           Lo que debes y no está en Tarjetas ni en Deudas, tuyo o adquirido para un familiar o
           amigo.

@@ -1,10 +1,16 @@
 'use server';
 
 import { buildDetectSubscriptionPrompt, subscriptionDetectionSchema } from '@flowfinance/finn/prompts';
-import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
+import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
+import { takeAiUse } from '@/lib/finn/daily-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { advanceByFrequency } from '@flowfinance/shared/utils';
 import type { RecurrenceFreq } from '@flowfinance/shared/schemas';
+
+const MAX_CANDIDATES = 20;
+
+export type AnalyzeSubscriptionsResult =
+  { ok: true; suggestions: SubscriptionSuggestion[] } | { ok: false; error: string };
 
 export interface SubscriptionSuggestion {
   merchant_name: string;
@@ -96,14 +102,14 @@ function findCandidateGroups(
  * No persiste resultados: si el usuario recarga la página sin confirmar,
  * simplemente vuelve a analizar.
  */
-export async function analyzeSubscriptionsAction(): Promise<SubscriptionSuggestion[]> {
-  if (!isAiConfigured()) return [];
+export async function analyzeSubscriptionsAction(): Promise<AnalyzeSubscriptionsResult> {
+  if (!isAiConfigured()) return { ok: false, error: AI_NOT_CONFIGURED_MESSAGE };
 
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return [];
+  if (!user) return { ok: false, error: 'Sesión expirada. Vuelve a iniciar sesión.' };
 
   const fourMonthsAgo = new Date();
   fourMonthsAgo.setMonth(fourMonthsAgo.getMonth() - 4);
@@ -119,19 +125,26 @@ export async function analyzeSubscriptionsAction(): Promise<SubscriptionSuggesti
     supabase.from('subscriptions').select('service_name'),
   ]);
 
-  if (!transactions || transactions.length === 0) return [];
+  if (!transactions || transactions.length === 0) return { ok: true, suggestions: [] };
 
   const existingNames = new Set((existingSubs ?? []).map((s) => s.service_name.toLowerCase()));
   const candidates = findCandidateGroups(transactions).filter(
     (g) => !existingNames.has(g.merchant_name.toLowerCase()),
   );
 
-  if (candidates.length === 0) return [];
+  if (candidates.length === 0) return { ok: true, suggestions: [] };
+
+  const limited = takeAiUse(user.id, 'subscriptions');
+  if (limited) return { ok: false, error: limited };
 
   const client = getFinnClient();
 
   const results = await Promise.all(
-    candidates.map(async (group) => {
+    // Una consulta al modelo por comercio: se revisan los que más se repiten.
+    candidates
+      .sort((a, b) => b.dates.length - a.dates.length)
+      .slice(0, MAX_CANDIDATES)
+      .map(async (group) => {
       try {
         const prompt = buildDetectSubscriptionPrompt({
           merchant_name: group.merchant_name,
@@ -165,5 +178,8 @@ export async function analyzeSubscriptionsAction(): Promise<SubscriptionSuggesti
     }),
   );
 
-  return results.filter((r): r is SubscriptionSuggestion => r !== null);
+  return {
+    ok: true,
+    suggestions: results.filter((r): r is SubscriptionSuggestion => r !== null),
+  };
 }

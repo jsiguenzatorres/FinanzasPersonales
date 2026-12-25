@@ -17,12 +17,14 @@ const FREQ_LABELS: Record<string, string> = {
 
 export function SubscriptionScanner() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
+  const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<SubscriptionSuggestion[]>([]);
 
   async function handleAnalyze() {
     setStatus('loading');
-    const results = await analyzeSubscriptionsAction();
-    setSuggestions(results);
+    const result = await analyzeSubscriptionsAction();
+    setError(result.ok ? null : result.error);
+    setSuggestions(result.ok ? result.suggestions : []);
     setStatus('done');
   }
 
@@ -36,7 +38,13 @@ export function SubscriptionScanner() {
         {status === 'loading' ? 'Analizando tus gastos...' : '🔍 Analizar mis gastos'}
       </Button>
 
-      {status === 'done' && suggestions.length === 0 && (
+      {error && (
+        <p role="alert" className="text-sm text-ff-red">
+          {error}
+        </p>
+      )}
+
+      {status === 'done' && !error && suggestions.length === 0 && (
         <p className="text-sm text-muted-foreground">
           No encontré cargos recurrentes nuevos en tus últimos 4 meses de gastos.
         </p>

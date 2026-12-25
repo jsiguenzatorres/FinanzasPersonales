@@ -2,6 +2,10 @@
 
 import { createFinnTtsClient } from '@flowfinance/finn/tts';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { takeAiUse } from './daily-limit';
+
+/** Google cobra por carácter y rechaza más de 5,000 bytes; con tildes, 4,000 caracteres caben. */
+const MAX_CHARS = 4000;
 
 export type SpeakResult = { ok: true; audioBase64: string } | { ok: false; error: string };
 
@@ -27,9 +31,12 @@ export async function speakTextAction(text: string): Promise<SpeakResult> {
     return { ok: false, error: 'La voz de Neto todavía no está configurada.' };
   }
 
+  const limited = takeAiUse(user.id, 'listen');
+  if (limited) return { ok: false, error: limited };
+
   try {
     const tts = createFinnTtsClient({ serviceAccountJson: credentialsJson });
-    const audioBuffer = await tts.synthesizeSpeech({ text });
+    const audioBuffer = await tts.synthesizeSpeech({ text: text.slice(0, MAX_CHARS) });
     return { ok: true, audioBase64: audioBuffer.toString('base64') };
   } catch (err) {
     console.error('[Neto speak] error:', err);

@@ -3,7 +3,9 @@
 import { randomUUID } from 'node:crypto';
 import { RECEIPT_OCR_PROMPT, receiptOcrSchema, type ReceiptOcrData } from '@flowfinance/finn/prompts/extract-receipt';
 import { getPlanLimits } from '@flowfinance/shared/config';
+import { startOfToday } from '@flowfinance/shared/utils';
 import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
+import { takeAiUse } from '@/lib/finn/daily-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export type ScanReceiptResult =
@@ -46,14 +48,12 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
   if (!profile?.is_superadmin) {
     const limit = getPlanLimits(profile?.plan).limits.ocrScansPerDay;
 
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
     const { count: todayScans } = await supabase
       .from('transactions')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
       .eq('capture_source', 'ocr_receipt')
-      .gte('created_at', startOfDay.toISOString());
+      .gte('created_at', startOfToday().toISOString());
 
     if ((todayScans ?? 0) >= limit) {
       return {
@@ -61,6 +61,10 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
         error: `Alcanzaste tu límite diario de escaneos (${limit}). Vuelve mañana o captura manual.`,
       };
     }
+
+    // Lo anterior cuenta los recibos guardados; esto, también las lecturas que no se guardaron.
+    const limited = takeAiUse(user.id, 'receipt', { max: limit });
+    if (limited) return { ok: false, error: limited };
   }
 
   const arrayBuffer = await file.arrayBuffer();

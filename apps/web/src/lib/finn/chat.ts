@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { buildFinnSystemPrompt } from '@flowfinance/finn/prompts/system';
 import { FINN_TOOLS } from '@flowfinance/finn/tools/definitions';
+import { startOfToday } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from './ai-client';
 import { buildFinnContext } from './context';
@@ -42,14 +43,12 @@ export async function sendFinnMessageAction(formData: FormData) {
 
   const plan = profile?.plan ?? 'free';
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
   const { count: todayCount } = await supabase
     .from('finn_messages')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
     .eq('role', 'user')
-    .gte('created_at', startOfDay.toISOString());
+    .gte('created_at', startOfToday().toISOString());
 
   const limit = RATE_LIMITS[plan] ?? RATE_LIMITS.free!;
   if ((todayCount ?? 0) >= limit) {

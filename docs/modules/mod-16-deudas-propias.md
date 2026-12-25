@@ -50,9 +50,10 @@ Si `current_balance` llega a 0, `status` pasa a `'paid'`.
 Página aparte (`/app/deudas/estrategia`) que corre esta simulación con los saldos actuales:
 
 1. **Toma** todas las deudas activas (`saldo`, `tasa anual`, `pago mínimo mensual`) + un monto extra mensual que el usuario indica que puede destinar a pagar deuda más rápido de lo mínimo.
-2. **Para cada estrategia** (bola de nieve: ordena por saldo ascendente; avalancha: ordena por tasa descendente), simula mes a mes: paga el mínimo a todas las deudas, y el monto extra completo a la deuda de mayor prioridad — cuando esa se salda, su pago mínimo se suma al monto extra disponible para la siguiente (el efecto "bola de nieve" real, aplica a ambas estrategias por igual, es el mecanismo de acumulación, no el nombre).
+2. **Para cada estrategia** (bola de nieve: ordena por saldo ascendente; avalancha: ordena por tasa descendente), simula mes a mes: cada mes se destina la misma cantidad (todos los mínimos más el extra). Primero se paga el mínimo de cada deuda, y lo que sobra va a la de mayor prioridad; si con eso se salda, lo que queda pasa a la siguiente ese mismo mes (el efecto "bola de nieve" real, aplica a ambas estrategias por igual, es el mecanismo de acumulación, no el nombre).
 3. **Muestra lado a lado**: meses hasta quedar libre de deudas, interés total pagado, para que el usuario compare y decida.
 4. **Al confirmar una estrategia**, se guarda `debts.strategy` (mismo valor en todas las deudas activas del usuario) y `debts.payoff_priority` (1, 2, 3... según el orden calculado) — así el dashboard y Neto pueden mostrar "tu próxima deuda a atacar" sin re-simular cada vez.
+5. **Exporta cada estrategia** a PDF o Excel (`lib/debts/payoff-report.ts`): orden de ataque, cuándo se termina cada deuda, pagos e intereses mes a mes y comparación con la otra estrategia. El Excel trae además cada pago de cada deuda. El mes 1 del plan es el siguiente al actual.
 
 **Nota de diseño:** el esquema tiene `strategy` a nivel de fila (`debts.strategy`), pero conceptualmente la estrategia es una decisión de portafolio completo, no por deuda individual — por eso se escribe el mismo valor a todas las deudas activas al confirmar, en vez de permitir que cada una tenga una estrategia distinta (no tendría sentido: "bola de nieve" en una deuda y "avalancha" en otra no es una estrategia coherente).
 
