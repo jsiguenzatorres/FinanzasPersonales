@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { AlertTriangle, ChevronRight, Mail } from 'lucide-react';
-import { todayIn } from '@/lib/dashboard/panel/load';
 import { loadStatementLoans } from '@/lib/statements/load';
 import { groupByPerson } from '@/lib/statements/people';
 import { buildStatement } from '@/lib/statements/statement';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { todayIn } from '@flowfinance/shared/utils';
 
 const money = (amount: number, currency: string) =>
   new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(amount);

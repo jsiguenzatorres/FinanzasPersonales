@@ -1,6 +1,6 @@
-import { shiftPeriod } from '@flowfinance/shared/utils';
+import { shiftPeriod, todayIn } from '@flowfinance/shared/utils';
 import { loadCommitments } from '@/lib/commitments/load';
-import { loadPanelData, todayIn } from '@/lib/dashboard/panel/load';
+import { loadPanelData } from '@/lib/dashboard/panel/load';
 import { readAllPages } from '@/lib/read-all-pages';
 import { buildUnsubscribeUrl } from '@/lib/reminders/unsubscribe';
 import { loadStatementLoans } from '@/lib/statements/load';

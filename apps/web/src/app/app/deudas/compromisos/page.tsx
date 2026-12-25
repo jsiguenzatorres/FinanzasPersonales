@@ -4,10 +4,10 @@ import { InterestReport } from '@/components/commitments/interest-report';
 import { OwnershipUnavailable } from '@/components/debts/ownership';
 import { ViewTabs } from '@/components/view-tabs';
 import { loadCommitments, loadInterest } from '@/lib/commitments/load';
-import { todayIn } from '@/lib/dashboard/panel/load';
 import { postDueInterest } from '@/lib/installments/interest';
 import { todayIso } from '@/lib/installments/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { todayIn } from '@flowfinance/shared/utils';
 
 const TABS = [
   { value: 'cuotas', label: 'Cuotas por mes', href: '/app/deudas/compromisos' },

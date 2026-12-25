@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { budgetCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { periodOf, todayIn } from '@flowfinance/shared/utils';
 
 export async function createBudgetAction(formData: FormData) {
   const mode = formData.get('mode');
@@ -37,9 +38,7 @@ export async function createBudgetAction(formData: FormData) {
     redirect('/login');
   }
 
-  const today = new Date();
-  const periodStart = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
-  const periodEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().slice(0, 10);
+  const month = periodOf(todayIn(null), 'month');
 
   const totalAllocated = parsed.data.categories.reduce((sum, c) => sum + c.allocated_amount, 0);
 
@@ -47,8 +46,8 @@ export async function createBudgetAction(formData: FormData) {
     .from('budgets')
     .insert({
       user_id: user.id,
-      period_start: periodStart,
-      period_end: periodEnd,
+      period_start: month.from,
+      period_end: month.to,
       mode: parsed.data.mode,
       total_income_expected: parsed.data.total_income_expected,
       total_allocated: totalAllocated,

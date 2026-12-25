@@ -15,7 +15,7 @@ import { TrendingUp } from 'lucide-react';
 import type { CatalogOption } from '@flowfinance/shared/schemas';
 import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
-import { calculateSvPayrollDeductions } from '@flowfinance/shared/utils';
+import { calculateSvPayrollDeductions, todayIn } from '@flowfinance/shared/utils';
 import { createIncomeAction, editIncomeAction } from '@/lib/income/actions';
 import { classifyIncomeType, type IncomeTypeSuggestion } from '@/lib/income/classify';
 
@@ -279,7 +279,7 @@ export function IncomeForm({
                 name="income_date"
                 type="date"
                 required
-                defaultValue={initialValues?.income_date ?? new Date().toISOString().slice(0, 10)}
+                defaultValue={initialValues?.income_date ?? todayIn(null)}
               />
             </div>
           </div>

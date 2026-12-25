@@ -1,25 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import type { Database } from '@flowfinance/shared/types';
+import { addDays, movePeriod, periodOf, todayIn } from '@flowfinance/shared/utils';
 
 function resolvePeriod(period: string): { start: string; end: string } {
-  const now = new Date();
+  const today = todayIn(null);
 
-  if (period === 'last_month') {
-    const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const end = new Date(now.getFullYear(), now.getMonth(), 0);
-    return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
-  }
+  if (period === 'last_30_days') return { start: addDays(today, -30), end: today };
 
-  if (period === 'last_30_days') {
-    const start = new Date(now);
-    start.setDate(start.getDate() - 30);
-    return { start: start.toISOString().slice(0, 10), end: now.toISOString().slice(0, 10) };
-  }
-
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+  const month = periodOf(today, 'month');
+  const { from, to } = period === 'last_month' ? movePeriod(month, -1) : month;
+  return { start: from, end: to };
 }
 
 /**
@@ -87,7 +78,7 @@ export async function executeFinnTool(
     }
 
     case 'get_budget_status': {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayIn(null);
       const { data: budget } = await supabase
         .from('budgets')
         .select('id, mode, total_income_expected, total_allocated, period_start, period_end')
@@ -153,7 +144,7 @@ export async function executeFinnTool(
       }
 
       const { data } = await query;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayIn(null);
       const loans = (data ?? []).map((l) => ({
         ...l,
         is_overdue: l.status === 'active' && !!l.agreed_payment_date && l.agreed_payment_date < today,
@@ -264,7 +255,7 @@ export async function executeFinnTool(
         paidCountByLoan.set(p.loan_id, (paidCountByLoan.get(p.loan_id) ?? 0) + 1);
       }
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayIn(null);
       const result = loans.map((loan) => {
         const paidCount = paidCountByLoan.get(loan.id) ?? 0;
         const schedule = (loan.amortization as unknown as Array<{ scheduled_date: string }>) ?? [];
@@ -317,7 +308,7 @@ export async function executeFinnTool(
         return { ...d, own_balance: split.own, family_balance: split.family, for_people: split.people };
       });
       const activeDebts = debts.filter((d) => d.status === 'active');
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayIn(null);
 
       return {
         debts: debts.map((d) => ({

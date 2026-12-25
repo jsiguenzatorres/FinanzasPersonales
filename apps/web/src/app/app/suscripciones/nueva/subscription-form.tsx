@@ -17,6 +17,7 @@ import { mergeById } from '@/lib/merge-by-id';
 import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
 import { SubmitButton } from '@/components/submit-button';
 import { createSubscriptionAction, editSubscriptionAction } from '@/lib/subscriptions/actions';
+import { todayIn } from '@flowfinance/shared/utils';
 
 interface CategoryOption {
   id: string;
@@ -71,7 +72,7 @@ export function SubscriptionForm({
     setCategoryId(category.id);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
 
   return (
     <Card className="animate-fade-in-up">

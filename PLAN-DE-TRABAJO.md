@@ -618,6 +618,30 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - **Pendiente (con migración):** guardar en la meta de qué deudas se trata (diseño **Opus**, ejecución **Sonnet**).
 - Realtime subscriptions de Supabase para actualizar al instante
 
+### Revisión general (2026-12-24)
+
+Corregido:
+
+- [x] Next.js 15.5.31 y procesador de imágenes cerrado (`docs/seguridad.md` §3)
+- [x] Tabla de renta del Decreto Ejecutivo 10 de 2025: exento hasta $550 (`mod-00-ingresos.md` §4.2)
+- [x] «Hoy» es el día de El Salvador, no el de UTC: usar siempre `todayIn()` de `@flowfinance/shared/utils`
+- [x] La alerta de liquidez cuenta las compras con tarjeta, con el mismo criterio que el panel
+
+Pendiente, en orden sugerido:
+
+| Tarea | Modelo |
+|---|---|
+| Copias automáticas de la base (el plan Free no ofrece copias recuperables) | Opus |
+| Términos y privacidad, con revisión legal | Sonnet |
+| Contraseñas más fuertes (hoy bastan 6 caracteres), CAPTCHA y verificación en dos pasos | Opus |
+| Aviso automático de errores (Sentry u otro) | Sonnet |
+| Límite diario de uso para todas las funciones de IA; los de chat y recibos se reinician a las 6 p. m. | Opus |
+| Actualizar las demás dependencias con avisos de seguridad | Sonnet |
+| Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
+| Guía de bienvenida e importación desde CSV | Sonnet |
+| Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
+| Módulo fiscal para El Salvador (el diseño de MOD-19 es para México) | Opus |
+
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 
 - [x] Gastos y préstamos por fuente y categoría, o al revés (`mod-04-gastos.md` CU-08b, `mod-13-prestamos-familiares.md` §6.1)

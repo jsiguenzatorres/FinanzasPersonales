@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
-import { dueNow } from '@flowfinance/shared/utils';
+import { dueNow, addDays, daysBetween, periodEnd, todayIn } from '@flowfinance/shared/utils';
 import { peopleLabel } from '@/lib/debts/scope';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { computePersonalExpenseTotal } from '@/lib/expenses/personal-spend';
@@ -32,12 +32,12 @@ const SEVERITY_ORDER: Record<DashboardAlert['severity'], number> = {
 export async function computeDashboardAlerts(
   supabase: SupabaseClient<Database>,
   userId: string,
-  /** El día donde vive el usuario: decide de qué mes son los límites de gasto. */
-  localToday = new Date().toISOString().slice(0, 10),
+  /** El día donde vive el usuario: de él salen los vencimientos y el mes de los límites. */
+  todayStr = todayIn(null),
 ): Promise<DashboardAlert[]> {
   const alerts: DashboardAlert[] = [];
-  const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
+  const dayOfMonth = Number(todayStr.slice(8));
+  const inThreeDays = addDays(todayStr, 3);
 
   // ─── Presupuesto ──────────────────────────────────────────────────────
   const { data: budget } = await supabase
@@ -108,10 +108,10 @@ export async function computeDashboardAlerts(
     }
 
     if (card.current_balance > 0 && card.payment_due_day !== null) {
-      const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-      let daysUntilDue = card.payment_due_day - today.getDate();
+      const daysInMonth = Number(periodEnd(todayStr, 'month').slice(8));
+      let daysUntilDue = card.payment_due_day - dayOfMonth;
       if (daysUntilDue < 0) {
-        daysUntilDue = daysInMonth - today.getDate() + card.payment_due_day;
+        daysUntilDue = daysInMonth - dayOfMonth + card.payment_due_day;
       }
       // Con compras a cuotas sin intereses, solo cuenta lo que el banco ya habrá facturado para esa fecha de pago.
       const owedByDueDate = dueNow(
@@ -196,7 +196,7 @@ export async function computeDashboardAlerts(
 
   // ─── Límite mensual por tarjeta o cuenta ───────────────────────────────
   // Si no se pudieron leer, el resto de las alertas se muestra igual.
-  const limits = await loadLimits(supabase, userId, localToday).catch(() => []);
+  const limits = await loadLimits(supabase, userId, todayStr).catch(() => []);
   for (const status of ['over', 'near'] as const) {
     const reached = limits.filter((limit) => limit.status === status);
     const [first] = reached;
@@ -216,8 +216,6 @@ export async function computeDashboardAlerts(
   }
 
   // ─── Deudas propias: próximo pago vencido o cercano ────────────────────
-  const inThreeDaysDebts = new Date(today);
-  inThreeDaysDebts.setDate(inThreeDaysDebts.getDate() + 3);
   const { data: dueDebts } = await supabase
     .from('debts')
     .select('id, name, next_payment_date, current_balance, original_amount, currency')
@@ -225,7 +223,7 @@ export async function computeDashboardAlerts(
     .eq('status', 'active')
     .is('deleted_at', null)
     .not('next_payment_date', 'is', null)
-    .lte('next_payment_date', inThreeDaysDebts.toISOString().slice(0, 10));
+    .lte('next_payment_date', inThreeDays);
 
   if (dueDebts && dueDebts.length > 0) {
     const people = peopleLabel(ownership.debt(dueDebts[0]!));
@@ -242,19 +240,17 @@ export async function computeDashboardAlerts(
   }
 
   // ─── Viajes próximos ────────────────────────────────────────────────────
-  const inSevenDaysTrips = new Date(today);
-  inSevenDaysTrips.setDate(inSevenDaysTrips.getDate() + 7);
   const { data: upcomingTrips } = await supabase
     .from('trips')
     .select('id, destination, start_date')
     .eq('user_id', userId)
     .in('status', ['planning', 'active'])
     .gte('start_date', todayStr)
-    .lte('start_date', inSevenDaysTrips.toISOString().slice(0, 10));
+    .lte('start_date', addDays(todayStr, 7));
 
   if (upcomingTrips && upcomingTrips.length > 0) {
     const next = upcomingTrips[0]!;
-    const daysUntil = Math.ceil((new Date(next.start_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    const daysUntil = daysBetween(todayStr, next.start_date);
     alerts.push({
       severity: 'info',
       title:
@@ -267,15 +263,13 @@ export async function computeDashboardAlerts(
   }
 
   // ─── Suscripciones por cobrarse pronto ─────────────────────────────────
-  const inThreeDays = new Date(today);
-  inThreeDays.setDate(inThreeDays.getDate() + 3);
   const { data: upcomingSubs } = await supabase
     .from('subscriptions')
     .select('service_name')
     .eq('user_id', userId)
     .eq('is_active', true)
     .gte('next_charge_date', todayStr)
-    .lte('next_charge_date', inThreeDays.toISOString().slice(0, 10));
+    .lte('next_charge_date', inThreeDays);
 
   if (upcomingSubs && upcomingSubs.length > 0) {
     alerts.push({
@@ -299,13 +293,11 @@ export async function computeDashboardAlerts(
 
   const liquidBalance = (accounts ?? []).reduce((sum, a) => sum + a.balance, 0);
 
-  const threeMonthsAgo = new Date();
-  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-  const pastExpensesTotal = await computePersonalExpenseTotal(
-    supabase,
-    userId,
-    threeMonthsAgo.toISOString().slice(0, 10),
-  );
+  // Si no se pudieron leer los gastos, se omite solo esta alerta.
+  const pastExpensesTotal = await computePersonalExpenseTotal(supabase, userId, {
+    from: addDays(todayStr, -90),
+    to: todayStr,
+  }).catch(() => 0);
 
   const avgMonthlyExpense = pastExpensesTotal / 3;
 

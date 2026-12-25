@@ -8,6 +8,7 @@ import { CatalogSelect } from '@/components/catalog-select';
 import { ContactSelect } from '@/components/contact-select';
 import { SubmitButton } from '@/components/submit-button';
 import { createDebtAction, editDebtAction } from '@/lib/debts/actions';
+import { todayIn } from '@flowfinance/shared/utils';
 
 export interface DebtInitialValues {
   id: string;
@@ -51,7 +52,7 @@ export function DebtForm({
   const [contact, setContact] = useState<ContactOption | null>(
     contacts.find((c) => c.id === initialValues?.contact_id) ?? null,
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
 
   return (
     <Card className="animate-fade-in-up">

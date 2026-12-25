@@ -7,6 +7,7 @@ import { Plus } from 'lucide-react';
 import type { DebtOption } from '@flowfinance/shared/schemas';
 import { createDebtQuickAction } from '@/lib/debts/actions';
 import { debtOptionLabel } from '@/lib/debts/rules';
+import { todayIn } from '@flowfinance/shared/utils';
 
 const FIELD_CLASS =
   'flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -45,7 +46,7 @@ export function DebtSelect({
     currencies.some((c) => c.code === 'USD') ? 'USD' : (currencies[0]?.code ?? 'USD'),
   );
   const [rate, setRate] = useState('0');
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(() => todayIn(null));
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
 

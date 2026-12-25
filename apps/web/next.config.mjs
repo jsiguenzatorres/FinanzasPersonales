@@ -10,14 +10,10 @@ const nextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts'],
   },
-  images: {
-    remotePatterns: [
-      // Avatares Supabase Storage
-      { protocol: 'https', hostname: '*.supabase.co', pathname: '/storage/v1/object/public/**' },
-      // Avatares Google OAuth
-      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
-    ],
-  },
+  // La app solo muestra sus logos SVG, sin optimizar. Con esto `/_next/image` responde 404: ese procesador de imágenes
+  // ha tenido fallos graves y aceptaba archivos de cualquier proyecto de Supabase. Si algún día se necesita, permitir
+  // solo el host del proyecto propio, nunca `*.supabase.co`.
+  images: { unoptimized: true },
   async headers() {
     return [
       {

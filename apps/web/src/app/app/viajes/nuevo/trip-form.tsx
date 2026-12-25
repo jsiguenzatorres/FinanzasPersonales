@@ -6,6 +6,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { SpaceSelect } from '@/components/space-select';
 import { createTripAction, editTripAction } from '@/lib/trips/actions';
 import type { MySpace } from '@/lib/collab/get-my-spaces';
+import { todayIn } from '@flowfinance/shared/utils';
 
 export interface TripInitialValues {
   id: string;
@@ -29,7 +30,7 @@ export function TripForm({
   initialValues?: TripInitialValues;
 }) {
   const isEditing = !!initialValues;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
 
   return (
     <Card className="animate-fade-in-up">

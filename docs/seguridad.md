@@ -84,6 +84,11 @@ $cfg | Select-Object mailer_autoconfirm, disable_signup, smtp_host, mailer_otp_e
 
 ## 3. Límites conocidos
 
+- **Imágenes:** `/_next/image` está cerrado (`images.unoptimized` en `next.config.mjs`). La app solo muestra logos SVG
+  y ese procesador ha tenido fallos críticos (2026-09 y 2026-10). Si se vuelve a usar, permitir solo el host del
+  proyecto propio, nunca `*.supabase.co`: cualquiera puede publicar un archivo en su propio proyecto.
+- **Dependencias:** revisar `pnpm audit --prod` cada mes y actualizar Next.js en cuanto salga un arreglo crítico.
+
 - El límite de intentos del portal vive en memoria: se reinicia al reiniciar el contenedor y no se comparte entre
   réplicas. Con más de una réplica hay que moverlo a Redis/Postgres.
 - Los correos de cobro salen del dominio verificado hacia direcciones que escribe cada titular. Hay escape de

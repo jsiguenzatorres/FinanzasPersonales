@@ -237,18 +237,18 @@ Cuando el usuario captura `type = 'salary'` y país = SV, app ofrece auto-calcul
 | Concepto | Tasa | Tope mensual (USD) |
 |---|---|---|
 | ISSS (salud) | 3% del salario | $1,000 |
-| AFP (pensión) | 7.25% del salario | $7,471.92 |
+| AFP (pensión) | 7.25% del salario | $7,471.92 (sin confirmar) |
 | Renta (ISR) | Tabla escalonada DGII | — |
 
-Tabla ISR mensual SV (vigente 2025-2026, **ajustar al desplegar**):
+Tabla ISR mensual SV (Decreto Ejecutivo 10 de 2025, vigente desde el 8 de mayo de 2025; **revisar cada enero**):
 | Tramo (USD) | % | Sobre exceso |
 |---|---|---|
-| 0 - 472 | 0% | — |
-| 472.01 - 895.24 | 10% | + $17.67 |
+| 0 - 550 | 0% | — |
+| 550.01 - 895.24 | 10% | + $17.67 |
 | 895.25 - 2,038.10 | 20% | + $60.00 |
 | 2,038.11+ | 30% | + $288.57 |
 
-**Implementación:** función PL/pgSQL `calculate_sv_payroll_deductions(gross)` opcional. NO se aplica automáticamente — solo es una sugerencia que el usuario acepta o ignora.
+**Implementación:** `calculateSvPayrollDeductions` en `packages/shared/src/utils/sv-payroll.ts`, con pruebas. NO se aplica automáticamente — solo es una sugerencia que el usuario acepta o ignora.
 
 ### 4.3 Multi-moneda y FX
 - Toda captura conserva `currency` y `gross_amount`/`net_amount` en esa moneda.
