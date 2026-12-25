@@ -5,6 +5,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deletePortalAccessAction, portalSignOutAction } from '@/lib/portal/actions';
 import { parsePortalStatement } from '@/lib/portal/statement';
+import { LegalLinks } from '@/components/legal/legal-links';
 
 const FAMILY_STATUS_LABELS: Record<string, string> = {
   active: 'Pendiente',
@@ -207,6 +208,8 @@ export default async function PortalDashboardPage() {
           </div>
         </details>
       )}
+
+      <LegalLinks className="text-center text-xs text-muted-foreground" />
     </div>
   );
 }

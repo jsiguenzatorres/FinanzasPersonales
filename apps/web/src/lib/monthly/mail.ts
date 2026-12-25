@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Resend } from 'resend';
+import { privacyUrl } from '@/lib/legal/info';
 import { escapeHtml, sanitizeForSubject } from '@/lib/reminders/email';
 import { reportFileName } from '@/lib/reports/format';
 import { buildPdf } from '@/lib/reports/pdf';
@@ -81,6 +82,7 @@ export function mailLayout(input: {
   closing: string;
   footer: string;
 }): string {
+  const privacy = privacyUrl();
   return `
     <div style="font-family:Arial,Helvetica,sans-serif;color:#2b211c;font-size:15px;line-height:1.5;max-width:560px">
       <p>${escapeHtml(input.greeting)}</p>
@@ -91,7 +93,7 @@ export function mailLayout(input: {
       ${input.note ? `<p><strong>${escapeHtml(input.note)}</strong></p>` : ''}
       <p>${escapeHtml(input.closing)}</p>
       <hr style="border:none;border-top:1px solid #e5e5e5;margin:24px 0 12px" />
-      <p style="font-size:12px;color:#737373;line-height:1.5">${input.footer}</p>
+      <p style="font-size:12px;color:#737373;line-height:1.5">${input.footer}${privacy ? ` <a href="${escapeHtml(privacy)}">Política de privacidad</a>.` : ''}</p>
     </div>
   `;
 }

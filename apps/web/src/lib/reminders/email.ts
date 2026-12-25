@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { privacyUrl } from '@/lib/legal/info';
 
 export type ReminderTrigger = 'preventive_3d' | 'preventive_2d' | 'overdue';
 
@@ -60,12 +61,13 @@ export function buildLoanReminderEmail(input: LoanReminderEmailInput): { subject
   const person = escapeHtml(input.personName);
   const dueDate = escapeHtml(input.dueDate);
 
+  const privacy = privacyUrl();
   const footer = `
     <hr style="border:none;border-top:1px solid #e5e5e5;margin:24px 0 12px" />
     <p style="font-size:12px;color:#737373;line-height:1.5">
       Este recordatorio lo programó <strong>${lender}</strong> en NovaCashtera. Si no conoces a esta persona
       o ya no quieres recibir estos mensajes,
-      <a href="${escapeHtml(input.unsubscribeUrl)}">deja de recibirlos aquí</a>.
+      <a href="${escapeHtml(input.unsubscribeUrl)}">deja de recibirlos aquí</a>.${privacy ? ` <a href="${escapeHtml(privacy)}">Política de privacidad</a>.` : ''}
     </p>
   `;
 

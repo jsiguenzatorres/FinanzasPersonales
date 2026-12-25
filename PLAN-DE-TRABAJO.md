@@ -661,6 +661,7 @@ Corregido:
 - [x] Quien solo usa el portal puede eliminar su acceso
 - [x] Comprobantes de gastos deducibles por año, gastos de la actividad y documentos del año
 - [x] Recordatorio de la declaración de renta en marzo y abril
+- [x] Páginas de privacidad y términos, aceptación en el registro y permiso aparte para la IA (ocultos hasta tener los datos)
 - [x] Planes Gratis y Plus: cupos mensuales, página de precios, pantalla «Tu plan» y encuesta (`MD/FLOWFINANCE-SPEC.md` §6)
 
 Pendiente, en orden sugerido:
@@ -668,7 +669,7 @@ Pendiente, en orden sugerido:
 | Tarea | Modelo |
 |---|---|
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
-| Términos y privacidad: borrador en `docs/legal/`; faltan datos del responsable, revisión legal y los cambios en la app de su lista | Sonnet y Opus, según la lista |
+| Publicar términos y privacidad (las páginas y el consentimiento ya están, ocultos): datos del responsable en el servidor y revisión legal (`docs/legal/README.md`) | Haiku (servidor) |
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |

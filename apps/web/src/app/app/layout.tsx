@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 import { needsSecondStep } from '@/lib/auth/second-step';
+import { hasAccepted } from '@/lib/legal/acceptance';
+import { legalInfo } from '@/lib/legal/info';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AppNav } from '@/components/app-nav';
 import { InstallBanner } from '@/components/pwa/install-banner';
@@ -33,6 +35,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Solo si la consulta respondió sin error: un fallo momentáneo no debe sacar a nadie.
   if (!profile && !profileError) {
     redirect('/portal/dashboard');
+  }
+
+  // Con los textos publicados, la app se usa después de aceptar la versión vigente.
+  if (profile && legalInfo() && (await hasAccepted(supabase, user.id)) === false) {
+    redirect('/aceptar');
   }
 
   return (

@@ -2,6 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { loginSchema, signupSchema, forgotPasswordSchema, updatePasswordSchema } from '@flowfinance/shared/schemas';
+import { recordAcceptance } from '@/lib/legal/acceptance';
+import { legalInfo } from '@/lib/legal/info';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { needsSecondStep } from './second-step';
 
@@ -54,10 +57,15 @@ export async function signUpAction(formData: FormData) {
     redirect('/signup?error=' + encodeURIComponent(message));
   }
 
+  const legal = legalInfo();
+  if (legal && formData.get('acceptLegal') !== 'on') {
+    redirect('/signup?error=' + encodeURIComponent('Para crear tu cuenta, acepta los términos y la política de privacidad.'));
+  }
+
   const supabase = await createSupabaseServerClient();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
@@ -68,6 +76,12 @@ export async function signUpAction(formData: FormData) {
 
   if (error) {
     redirect('/signup?error=' + encodeURIComponent(translateAuthError(error.message)));
+  }
+
+  // Todavía sin sesión (falta confirmar el correo): se anota con la llave de servidor. Si falla, o si el correo ya
+  // tenía cuenta, la app pide la aceptación al entrar.
+  if (legal && data.user) {
+    await recordAcceptance(createSupabaseAdminClient(), data.user.id, formData.get('aiConsent') === 'on').catch(() => false);
   }
 
   redirect('/login?message=' + encodeURIComponent('Revisa tu correo para confirmar tu cuenta.'));
