@@ -7,7 +7,7 @@ import type {
 } from './client';
 
 /**
- * Backend OpenRouter (API compatible con OpenAI) para Neto.
+ * Backend OpenRouter (API compatible con OpenAI) para MiCartera.
  *
  * Es el proveedor PRINCIPAL cuando hay OPENROUTER_API_KEY; Gemini directo queda
  * como respaldo en client.ts (si OpenRouter falla por saldo 402, cuota 429,
@@ -32,7 +32,7 @@ const REQUEST_TIMEOUT_MS = 60_000;
 const JSON_ONLY_SYSTEM = 'Responde únicamente con un objeto JSON válido, sin texto adicional ni bloques de código.';
 
 export interface OpenRouterModels {
-  /** Conversación de Neto con herramientas. */
+  /** Conversación de MiCartera con herramientas. */
   chat: string;
   /** Clasificación JSON corta (categoría de gasto, detección de suscripciones). */
   fast: string;
@@ -181,7 +181,13 @@ export function createOpenRouterBackend(opts: {
     maxTokens?: number;
     json?: boolean;
   }): Promise<CompletionResponse> {
-    const body: Record<string, unknown> = { model: params.model, messages: params.messages };
+    const body: Record<string, unknown> = {
+      model: params.model,
+      messages: params.messages,
+      // Son finanzas de personas: solo proveedores que no guardan ni entrenan con lo que se les envía. Los modelos
+      // «:free» sí entrenan, así que con esto OpenRouter los rechaza (ver docs/modelos-ia.md).
+      provider: { data_collection: 'deny' },
+    };
     if (params.temperature !== undefined) body.temperature = params.temperature;
     if (params.maxTokens !== undefined) body.max_tokens = params.maxTokens;
     if (params.tools && params.tools.length > 0) body.tools = params.tools;

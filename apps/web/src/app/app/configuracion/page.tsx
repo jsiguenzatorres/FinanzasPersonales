@@ -119,7 +119,7 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
   {
     href: '/app/configuracion/preferencias-de-viaje',
     title: 'Preferencias de viaje',
-    description: 'Lo que te gusta hacer al viajar: playas, museos, aventura. Neto las lee al armar tu itinerario.',
+    description: 'Lo que te gusta hacer al viajar: playas, museos, aventura. MiCartera las lee al armar tu itinerario.',
     icon: Compass,
   },
 ];

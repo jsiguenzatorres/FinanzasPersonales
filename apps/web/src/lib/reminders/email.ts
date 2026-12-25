@@ -48,7 +48,7 @@ export function sanitizeForSubject(value: string): string {
 
 /**
  * Préstamo familiar (sin interés, sourceLabel 'préstamo') = tono cálido y
- * breve. Cuota de Mi Cartera (con interés, 'cuota') = cordial pero más
+ * breve. Cuota de préstamo con interés ('cuota') = cordial pero más
  * neutral — suele ser un préstamo más formal. Ambos lo más cortos posible.
  */
 export function buildLoanReminderEmail(input: LoanReminderEmailInput): { subject: string; html: string } {

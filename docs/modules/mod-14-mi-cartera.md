@@ -1,5 +1,7 @@
 # MOD-14 — Mi Cartera (Préstamos con Interés)
 
+> En la app se muestra como **Préstamos con interés** desde 2026-12-24, para no confundirlo con el asistente MiCartera. La ruta y las tablas no cambian.
+
 > **Versión:** 1.1 — **APROBADA** (2026-07-20)
 > **Fase:** 2
 > **Tablas core:** `loan_portfolio`, `loan_payments`, `v_net_worth_current` (se modifica)

@@ -63,6 +63,12 @@ describe('createFinnClient', () => {
     expect(geminiGenerate).not.toHaveBeenCalled();
   });
 
+  it('solo acepta proveedores que no guardan ni entrenan con los datos', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(completion('{"ok":true}')));
+    await createFinnClient({ openRouterApiKey: 'or-key' }).classifyJson('x');
+    expect(lastRequestBody()).toMatchObject({ provider: { data_collection: 'deny' } });
+  });
+
   it('cae a Gemini directo cuando OpenRouter responde 402 (saldo agotado)', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ error: { message: 'Insufficient credits' } }, 402));
     geminiGenerate.mockResolvedValueOnce({ text: '{"via":"gemini"}' });
@@ -165,7 +171,7 @@ describe('chatWithTools por OpenRouter', () => {
     const client = createFinnClient({ openRouterApiKey: 'or-key' });
 
     const result = await client.chatWithTools({
-      systemPrompt: 'Eres Neto',
+      systemPrompt: 'Eres MiCartera',
       history: [{ role: 'model', parts: [{ text: 'Hola' }] }],
       message: '¿Cómo van mis metas?',
       tools,
@@ -182,7 +188,7 @@ describe('chatWithTools por OpenRouter', () => {
     });
 
     const secondBody = lastRequestBody();
-    expect(secondBody.messages[0]).toEqual({ role: 'system', content: 'Eres Neto' });
+    expect(secondBody.messages[0]).toEqual({ role: 'system', content: 'Eres MiCartera' });
     expect(secondBody.messages[1]).toEqual({ role: 'assistant', content: 'Hola' });
     expect(secondBody.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'call_1' });
   });

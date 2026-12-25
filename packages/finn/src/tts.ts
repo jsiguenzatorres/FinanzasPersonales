@@ -27,7 +27,7 @@ interface CreateTtsOptions {
 }
 
 /**
- * Cliente de Google Cloud Text-to-Speech para la voz de Neto. Requiere una
+ * Cliente de Google Cloud Text-to-Speech para la voz de MiCartera. Requiere una
  * cuenta de servicio de GCP con el rol "Cloud Text-to-Speech User" — no usa
  * la misma API key de Gemini (son productos distintos de Google, con
  * facturación separada). Ver docs/modules/mod-08-finn.md para el paso a paso

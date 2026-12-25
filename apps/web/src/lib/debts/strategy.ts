@@ -9,7 +9,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
  * Confirma una estrategia calculada por el simulador (§3 de
  * docs/modules/mod-16-deudas-propias.md) — escribe el mismo strategy a
  * TODAS las deudas activas (es una decisión de portafolio, no por deuda) y
- * payoff_priority según el orden calculado, para que el dashboard y Neto
+ * payoff_priority según el orden calculado, para que el dashboard y MiCartera
  * puedan mostrar "tu próxima deuda a atacar" sin re-simular cada vez.
  */
 export async function confirmDebtStrategyAction(formData: FormData) {

@@ -1,0 +1,67 @@
+# Modelos de IA: qué se usa y por qué no uno gratuito
+
+Prueba del 2026-12-24 con el código real de la app y datos ficticios: 12 gastos salvadoreños por clasificar, 5 imágenes
+(tres tickets, un crédito fiscal y una foto que no es recibo), 4 preguntas al asistente y 1 itinerario.
+
+## Decisión
+
+**Haiku 5.5 para todo, más Gemini 2.5 Flash Lite para notas de voz.** Las llamadas a OpenRouter llevan
+`provider.data_collection = 'deny'`: solo proveedores que no guardan ni entrenan con los datos.
+
+**No usar modelos gratuitos con usuarios reales**, por dos motivos comprobados:
+
+1. **Entrenan con los datos.** Con `data_collection: 'deny'`, OpenRouter rechaza Particle 1 y Nemotron 3.5 Super VL
+   gratuitos («No endpoints found matching your data policy»). Aquí los datos son finanzas de personas.
+2. **No responden de forma estable.** El tope es de 20 llamadas por minuto para toda la cuenta, y 1,000 al día si se han
+   comprado 10 créditos o más (50 si no). Además, cada proveedor corta antes por saturación.
+
+El acceso gratuito de **NVIDIA** queda descartado: sus condiciones lo limitan a pruebas internas, prohíben usarlo en
+producción y enviarle datos personales. Se quitó el respaldo que apuntaba allí.
+
+## Resultados
+
+| Modelo | Categorías | Recibos (datos correctos) | Asistente | Respuesta | Qué pasó |
+|---|---|---|---|---|---|
+| **Haiku 5.5** | 12/12 | 21/22 | Bien, con herramientas | 1 a 3 s | Sin fallos |
+| Gemini 2.5 Flash Lite | 12/12 | 20/22 | Contestó sin consultar los datos | 1 a 3 s | Sirve para clasificar y leer, no para el asistente |
+| Particle 1 (gratis) | 7 de 8 contestadas | 22/22 cuando contestó | Sin medir: no contestó | 2 a 11 s | De 9 a 13 rechazos por saturación en cada ronda |
+| Nemotron 3.5 Super VL (gratis) | 11/12 | Ninguno: error 503 | Consultó bien los datos | 1 a 3 s | No aceptó imágenes en ninguna ronda |
+| Gemma 4 31B, GLM 5.3 (gratis) | — | — | — | — | Saturados: ninguna respuesta |
+| Qwen4 35B (NVIDIA) | 12/12 | Ninguno: error 503 | Consultó bien los datos | hasta 19 s | No permitido en producción |
+
+«Datos correctos» cuenta total, fecha, forma de pago, IVA y número de líneas. El punto que perdió Haiku fue de la app:
+rechazaba recibos con líneas sin precio unitario. Ya los acepta.
+
+La muestra es pequeña: sirve para descartar, no para afinar entre modelos parecidos.
+
+## Cuánto cuesta Haiku 5.5
+
+Medido en la prueba, en USD:
+
+| Tarea | Por 1,000 usos |
+|---|---|
+| Sugerir categoría | 0.09 |
+| Leer un recibo | 0.32 |
+| Itinerario de viaje (solo el texto) | 0.34 |
+| Mensaje al asistente | 0.66 en la prueba; cerca de 2 con el contexto de un usuario real |
+
+El itinerario usa hoy Gemini con Google Maps, que tiene su propia tarifa.
+
+El gasto lo mueve el **asistente**, no las tareas sencillas. Para limitarlo sin perder calidad:
+
+- La categoría sale primero del historial del usuario para ese comercio (`usual-category.ts`); la IA solo entra si no hay.
+- Cada función tiene un tope diario por persona (`daily-limit.ts`) y el asistente y los recibos, además, el del plan
+  (`plans.ts`).
+- La clave de OpenRouter debe ser exclusiva de esta app y tener su propio tope mensual: al llegar, deja de gastar. Ojo:
+  entonces la app pasa a Gemini directo si `GEMINI_API_KEY` está puesta. En su nivel gratuito Google usa los datos para
+  mejorar sus productos, así que esa clave debe ser de un proyecto con facturación.
+
+## Cambiar de modelo
+
+`OPENROUTER_MODEL_CHAT`, `_FAST`, `_VISION` y `_AUDIO` cambian el modelo de cada tarea sin tocar código. Un modelo `:free`
+fallará por el `data_collection: 'deny'`; quitarlo es una decisión de privacidad, no de configuración.
+
+Fuentes: [límites de OpenRouter](https://openrouter.ai/docs/api-reference/limits),
+[privacidad de OpenRouter](https://openrouter.ai/docs/features/privacy-and-logging),
+[condiciones de prueba de NVIDIA](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf),
+[condiciones de Gemini](https://ai.google.dev/gemini-api/terms).

@@ -48,7 +48,7 @@ export default async function LoanPortfolioDetailPage({
       <ConfettiBurst active={celebrate === '1'} />
 
       <Link href="/app/mi-cartera" className="text-sm text-muted-foreground hover:underline">
-        ← Mi Cartera
+        ← Préstamos con interés
       </Link>
 
 

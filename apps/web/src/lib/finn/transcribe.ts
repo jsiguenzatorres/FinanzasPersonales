@@ -38,7 +38,7 @@ export async function transcribeAudioAction(audioBase64: string, mimeType: strin
     }
     return { ok: true, text };
   } catch (err) {
-    console.error('[Neto transcribe] error:', err);
+    console.error('[MiCartera transcribe] error:', err);
     return { ok: false, error: 'No se pudo transcribir el audio. Intenta de nuevo.' };
   }
 }

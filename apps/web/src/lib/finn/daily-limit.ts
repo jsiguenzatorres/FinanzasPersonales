@@ -2,7 +2,7 @@ import { todayIn } from '@flowfinance/shared/utils';
 
 /**
  * Cuántas veces al día puede cada usuario usar cada función de IA. Es un techo contra el abuso y el gasto, holgado
- * para el uso normal. Los mensajes a Neto y los recibos tienen además su límite por plan, contado en la base.
+ * para el uso normal. Los mensajes a MiCartera y los recibos tienen además su límite por plan, contado en la base.
  */
 const DAILY_LIMITS = {
   category: { max: 60, label: 'sugerencias de categoría' },

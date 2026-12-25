@@ -637,6 +637,9 @@ Corregido:
 - [x] `zod` 4, con sus mensajes en español
 - [x] Configuración → Mis datos: descarga de todo lo registrado en un archivo
 - [x] Las tipografías se sirven desde la app; la visita ya no contacta a Google
+- [x] El asistente se llama MiCartera (antes Neto), con icono animado; el módulo «Mi Cartera» (MOD-14) se muestra como «Préstamos con interés»
+- [x] Modelos gratuitos de IA evaluados y descartados para usuarios reales (`docs/modelos-ia.md`); la IA solo usa proveedores que no entrenan con los datos
+- [x] La categoría de un gasto se sugiere primero del historial del usuario, sin IA
 
 Pendiente, en orden sugerido:
 
@@ -651,9 +654,7 @@ Pendiente, en orden sugerido:
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
 | Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
 | Módulo fiscal para El Salvador (el diseño de MOD-19 es para México) | Opus |
-| Modelos gratuitos de IA para la etapa de prueba: evaluar OpenRouter y NVIDIA en recibos, categorías, viajes y chat | Opus (evaluar), Sonnet (configurar) |
-| Cambiar el nombre del asistente de Neto a MiCartera, sin confundirlo con el módulo «Mi Cartera» (MOD-14) | Sonnet |
-| Icono animado para el asistente | Opus |
+| Definir qué incluye el plan gratuito, sobre todo cuántos mensajes al asistente: es casi todo el gasto de IA (`docs/modelos-ia.md`) | Fable/Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 

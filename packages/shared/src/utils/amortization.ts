@@ -45,7 +45,7 @@ function installmentDate(startDate: string, monthsAhead: number, paymentDay: num
 
 /**
  * Genera la tabla de amortización completa de un préstamo con interés —
- * MOD-14 Mi Cartera. Ver docs/modules/mod-14-mi-cartera.md §2 para las
+ * MOD-14 Préstamos con interés. Ver docs/modules/mod-14-mi-cartera.md §2 para las
  * fórmulas. La última cuota absorbe el residuo de redondeo acumulado para
  * que la suma cuadre exacto contra el principal.
  */

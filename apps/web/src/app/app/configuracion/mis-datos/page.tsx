@@ -12,7 +12,7 @@ export default function MyDataPage() {
         <h1 className="mt-2 font-display text-2xl">Mis datos</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Una copia de todo lo que has registrado: movimientos, cuentas, deudas, metas, contactos y
-          tus conversaciones con Neto.
+          tus conversaciones con MiCartera.
         </p>
       </div>
 

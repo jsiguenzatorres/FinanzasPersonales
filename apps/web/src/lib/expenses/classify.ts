@@ -9,13 +9,14 @@ import { takeAiUse } from '@/lib/finn/daily-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
+import { findUsualCategory } from './usual-category';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
 export type ClassifyExpenseResult =
-  | { ok: true; category_id: string; category_name: string; confidence: number }
+  | { ok: true; category_id: string; category_name: string; confidence: number; source: 'history' | 'ai' }
   | { ok: false; error: string };
 
-const UNDECIDED = { ok: false, error: 'Neto no pudo decidir una categoría. Elígela tú.' } as const;
+const UNDECIDED = { ok: false, error: 'MiCartera no pudo decidir una categoría. Elígela tú.' } as const;
 
 export async function classifyExpenseCategory(input: {
   merchant_name?: string;
@@ -23,13 +24,11 @@ export async function classifyExpenseCategory(input: {
   amount: number;
   currency: string;
 }): Promise<ClassifyExpenseResult> {
-  if (!isAiConfigured()) return { ok: false, error: AI_NOT_CONFIGURED_MESSAGE };
-
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: 'Inicia sesión para pedirle una sugerencia a Neto.' };
+  if (!user) return { ok: false, error: 'Inicia sesión para pedirle una sugerencia a MiCartera.' };
 
   const [{ data: categoryRows }, hiddenCategoryIds, ownNames] = await Promise.all([
     supabase.from('categories').select('id, name, parent_id').is('archived_at', null).not('parent_id', 'is', null),
@@ -40,6 +39,20 @@ export async function classifyExpenseCategory(input: {
   const categories = applyCategoryNames(withoutHidden(categoryRows ?? [], hiddenCategoryIds), ownNames);
 
   if (categories.length === 0) return UNDECIDED;
+
+  // Primero, lo que el usuario ya eligió para ese comercio: es gratis, inmediato y no sale de la app.
+  const usual = await findUsualCategory(
+    supabase,
+    user.id,
+    input.merchant_name,
+    new Set(categories.map((c) => c.id)),
+  );
+  if (usual) {
+    const { name } = categories.find((c) => c.id === usual.id)!;
+    return { ok: true, category_id: usual.id, category_name: name, confidence: usual.share, source: 'history' };
+  }
+
+  if (!isAiConfigured()) return { ok: false, error: AI_NOT_CONFIGURED_MESSAGE };
 
   const limited = takeAiUse(user.id, 'category');
   if (limited) return { ok: false, error: limited };
@@ -68,6 +81,7 @@ export async function classifyExpenseCategory(input: {
       category_id: match.id,
       category_name: match.name,
       confidence: parsed.data.confidence,
+      source: 'ai',
     };
   } catch {
     return UNDECIDED;

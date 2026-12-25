@@ -200,7 +200,7 @@ export default async function TripDetailPage({
             </>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Elige tus preferencias y Neto arma un itinerario día por día con lugares reales (datos de
+              Elige tus preferencias y MiCartera arma un itinerario día por día con lugares reales (datos de
               Google Maps, no inventados).
             </p>
           )}
