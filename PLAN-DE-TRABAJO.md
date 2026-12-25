@@ -648,12 +648,17 @@ Corregido:
 - [x] Procedimiento ante una vulneración de datos (`docs/vulneracion-de-datos.md`)
 - [x] El segundo paso se exige también en la base de datos (`docs/seguridad.md` §1)
 - [x] Estados de cuenta de tarjetas (`mod-15-tarjetas.md` §5.8)
+- [x] Eliminar la cuenta desde la app (Configuración → Mis datos). Antes, borrar un usuario con movimientos fallaba en la base
+- [x] Apagar la inteligencia artificial (Configuración → Inteligencia artificial)
+- [x] El registro de borrados caduca a los doce meses
+- [x] La limpieza de archivos sobrantes ya no borra recibos en uso si falla la lectura o hay más de 1,000. No está programada en el servidor
 
 Pendiente, en orden sugerido:
 
 | Tarea | Modelo |
 |---|---|
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
+| Aplicar en producción la migración para eliminar la cuenta y apagar la IA, con copia previa (`docs/seguridad.md` §1) | Opus |
 | Términos y privacidad: borrador en `docs/legal/`; faltan datos del responsable, revisión legal y los cambios en la app de su lista | Sonnet y Opus, según la lista |
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |

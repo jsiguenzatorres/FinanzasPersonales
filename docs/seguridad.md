@@ -68,10 +68,19 @@ Opcional, en Configuración → Verificación en dos pasos, con una aplicación 
 - Quitar un dispositivo pide un código vigente.
 - **También en la base** (`20261225100000_second_step_in_database.sql`; en producción desde el 2026-12-25): todas las
   tablas y los archivos tienen una política restrictiva `second_step`, que en las cuentas que la activaron solo deja pasar
-  sesiones con el código (`second_step_done()`). Mientras no se aplique, quien tenga la contraseña y sepa llamar directo
-  a la API de Supabase puede leer esa cuenta. Quien no la activó no nota nada.
+  sesiones con el código (`second_step_done()`). Quien no la activó no nota nada.
 - **Si alguien pierde sus dispositivos:** no hay códigos de respaldo. Tras comprobar que es la persona, quitarle el factor
   en Supabase, en Authentication → Users.
+
+### Eliminar la cuenta y apagar la IA (2026-12-25)
+
+- **Eliminar** (Configuración → Mis datos): pide la contraseña, el segundo paso si lo activó y escribir ELIMINAR. Borra los
+  archivos y luego llama a `delete_account()`, que solo puede ejecutar el servidor y es todo o nada. Migración
+  `20261226100000_delete_account_and_ai_switch.sql`, **pendiente de aplicar en producción**: el código no se publica antes.
+- **Al crear una tabla del usuario** que apunte a otra sin `on delete cascade` ni `set null`, agregarla a `delete_account()`
+  en el orden correcto y a su prueba (`eliminar_cuenta.test.sql`).
+- **IA apagada:** todo envío a un proveedor de IA pasa antes por `aiPermissionError()` (`lib/finn/permission.ts`); una prueba
+  falla si un archivo nuevo no lo hace.
 
 ### Avisos de error (2026-12-25)
 

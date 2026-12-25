@@ -14,6 +14,7 @@ import {
   Receipt,
   Send,
   ShieldCheck,
+  Sparkles,
   Tags,
   Target,
   Users,
@@ -35,8 +36,14 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
   {
     href: '/app/configuracion/mis-datos',
     title: 'Mis datos',
-    description: 'Descarga una copia de todo lo que has registrado.',
+    description: 'Descarga una copia de todo lo que has registrado, o elimina tu cuenta.',
     icon: Download,
+  },
+  {
+    href: '/app/configuracion/inteligencia-artificial',
+    title: 'Inteligencia artificial',
+    description: 'Qué datos se envían a la IA y cómo apagarla.',
+    icon: Sparkles,
   },
   {
     href: '/app/configuracion/correos',

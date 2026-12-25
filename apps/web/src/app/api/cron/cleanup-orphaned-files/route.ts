@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { readAllPages } from '@/lib/read-all-pages';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
 export const maxDuration = 60;
@@ -70,15 +71,23 @@ export async function GET(request: NextRequest) {
 
   const admin = createSupabaseAdminClient();
 
-  const [{ data: receiptRows }, { data: attachmentRows }] = await Promise.all([
-    admin.from('transactions').select('receipt_url').not('receipt_url', 'is', null),
-    admin.from('attachments').select('storage_path'),
-  ]);
-
-  const referencedReceipts = new Set(
-    (receiptRows ?? []).map((r) => r.receipt_url).filter((v): v is string => !!v),
-  );
-  const referencedAttachments = new Set((attachmentRows ?? []).map((a) => a.storage_path));
+  // Lo que no aparezca en estas listas se borra: deben estar completas. Si una lectura falla, no se borra nada.
+  let referencedReceipts: Set<string>;
+  let referencedAttachments: Set<string>;
+  try {
+    const [receiptRows, attachmentRows] = await Promise.all([
+      readAllPages<{ receipt_url: string | null }>((from, to) =>
+        admin.from('transactions').select('receipt_url').not('receipt_url', 'is', null).order('id').range(from, to),
+      ),
+      readAllPages<{ storage_path: string }>((from, to) =>
+        admin.from('attachments').select('storage_path').order('id').range(from, to),
+      ),
+    ]);
+    referencedReceipts = new Set(receiptRows.map((r) => r.receipt_url!));
+    referencedAttachments = new Set(attachmentRows.map((a) => a.storage_path));
+  } catch {
+    return NextResponse.json({ error: 'No se pudo leer qué archivos están en uso; no se borró nada' }, { status: 500 });
+  }
 
   const [receiptsResult, attachmentsResult] = await Promise.all([
     cleanupBucket(admin, 'receipts', referencedReceipts),

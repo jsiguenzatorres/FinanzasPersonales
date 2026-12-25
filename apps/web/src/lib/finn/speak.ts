@@ -3,6 +3,7 @@
 import { createFinnTtsClient } from '@flowfinance/finn/tts';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { takeAiUse } from './daily-limit';
+import { aiPermissionError } from './permission';
 
 /** Google cobra por carácter y rechaza más de 5,000 bytes; con tildes, 4,000 caracteres caben. */
 const MAX_CHARS = 4000;
@@ -30,6 +31,9 @@ export async function speakTextAction(text: string): Promise<SpeakResult> {
   if (!credentialsJson) {
     return { ok: false, error: 'La voz de MiCartera todavía no está configurada.' };
   }
+
+  const aiOff = await aiPermissionError(supabase, user.id);
+  if (aiOff) return { ok: false, error: aiOff };
 
   const limited = takeAiUse(user.id, 'listen');
   if (limited) return { ok: false, error: limited };

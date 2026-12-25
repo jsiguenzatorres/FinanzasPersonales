@@ -7,6 +7,7 @@ import { buildTripItineraryPrompt } from '@flowfinance/finn/prompts/trip-itinera
 import { generateItineraryInputSchema } from '@flowfinance/shared/schemas';
 import { resolveCatalogItems } from '@/lib/catalogs/queries';
 import { takeAiUse } from '@/lib/finn/daily-limit';
+import { aiPermissionError } from '@/lib/finn/permission';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function generateTripItineraryAction(formData: FormData) {
@@ -53,6 +54,9 @@ export async function generateTripItineraryAction(formData: FormData) {
   if (!trip) {
     redirect('/app/viajes?error=' + encodeURIComponent('No se encontró el viaje.'));
   }
+
+  const aiOff = await aiPermissionError(supabase, user!.id);
+  if (aiOff) redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent(aiOff));
 
   const limited = takeAiUse(user!.id, 'itinerary');
   if (limited) redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent(limited));

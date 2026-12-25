@@ -35,9 +35,10 @@ Ciberseguridad del Estado (ACE). No se comprobó si hubo reformas ni qué lineam
 |---|---|---|
 | Casilla de aceptación en el registro, con fecha y versión guardadas; y pedirla a las cuentas que ya existen | 24, 26, 27 | Sonnet |
 | Páginas `/privacidad` y `/terminos`, enlazadas en el pie, el registro, el portal y los correos | 7, 24 | Sonnet |
-| Eliminar la cuenta desde la app, con sus archivos y su registro de borrados | 10, 29 | Opus |
-| Usar la app sin enviar datos a la IA, con un permiso aparte | 27-b, 29 | Opus |
-| Plazo de conservación del registro de borrados (`audit_log`), que hoy no caduca | 10-a | Sonnet |
+| ~~Eliminar la cuenta desde la app, con sus archivos y su registro de borrados~~ Hecho: Configuración → Mis datos | 10, 29 | — |
+| ~~Usar la app sin enviar datos a la IA~~ Hecho: Configuración → Inteligencia artificial, encendida por defecto. Falta pedir el permiso aparte, junto con la casilla del registro | 27-b, 29 | Sonnet |
+| ~~Plazo de conservación del registro de borrados (`audit_log`)~~ Hecho: 12 meses (`lib/account/retention.ts`) | 10-a | — |
+| Los deudores que solo usan el portal no pueden eliminar su acceso desde la app: hoy hay que pedirlo | 10, 29 | Sonnet |
 | ~~Procedimiento escrito para avisar de una vulneración en 72 horas~~ Hecho: `docs/vulneracion-de-datos.md`; falta llenar los contactos | 25 | Haiku |
 
 Las dos frases de la página de inicio que prometían de más ya se corrigieron.

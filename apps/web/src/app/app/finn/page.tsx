@@ -1,5 +1,7 @@
-import { Card, CardContent } from '@flowfinance/ui';
+import Link from 'next/link';
+import { Button, Card, CardContent } from '@flowfinance/ui';
 import { FINN_NAME_BY_PLAN } from '@flowfinance/finn/prompts/system';
+import { AI_SETTINGS_PATH, readAiEnabled } from '@/lib/finn/permission';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { VoiceMessageForm } from '@/components/finn/voice-message-form';
 import { AssistantMark } from '@/components/finn/assistant-mark';
@@ -23,11 +25,10 @@ export default async function FinnPage({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: profile } = await supabase
-    .from('users')
-    .select('plan')
-    .eq('id', user!.id)
-    .single();
+  const [{ data: profile }, aiEnabled] = await Promise.all([
+    supabase.from('users').select('plan').eq('id', user!.id).single(),
+    readAiEnabled(supabase, user!.id),
+  ]);
 
   const role = FINN_NAME_BY_PLAN[profile?.plan ?? 'free'];
 
@@ -55,7 +56,18 @@ export default async function FinnPage({
 
 
       <div className="flex-1 space-y-3 overflow-y-auto">
+        {aiEnabled === false && (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+              <p className="text-muted-foreground">Apagaste la inteligencia artificial, así que MiCartera no puede responder.</p>
+              <Button asChild size="sm">
+                <Link href={AI_SETTINGS_PATH}>Ver la configuración</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
         {messages.length === 0 ? (
+          aiEnabled !== false && (
           <Card className="animate-fade-in-up">
             <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
               <AssistantMark size={112} className="shadow-xl shadow-landing-ink/25" />
@@ -72,6 +84,7 @@ export default async function FinnPage({
               </div>
             </CardContent>
           </Card>
+          )
         ) : (
           messages.map((m, i) => (
             <div
@@ -91,14 +104,14 @@ export default async function FinnPage({
                 >
                   {m.content}
                 </div>
-                {m.role === 'assistant' && m.content && canSpeak && <SpeakButton text={m.content} />}
+                {m.role === 'assistant' && m.content && canSpeak && aiEnabled !== false && <SpeakButton text={m.content} />}
               </div>
             </div>
           ))
         )}
       </div>
 
-      <VoiceMessageForm conversationId={conversationId ?? null} />
+      {aiEnabled !== false && <VoiceMessageForm conversationId={conversationId ?? null} />}
     </div>
   );
 }

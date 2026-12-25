@@ -3,6 +3,7 @@
 import { buildDetectSubscriptionPrompt, subscriptionDetectionSchema } from '@flowfinance/finn/prompts';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { takeAiUse } from '@/lib/finn/daily-limit';
+import { aiPermissionError } from '@/lib/finn/permission';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { advanceByFrequency } from '@flowfinance/shared/utils';
 import type { RecurrenceFreq } from '@flowfinance/shared/schemas';
@@ -133,6 +134,9 @@ export async function analyzeSubscriptionsAction(): Promise<AnalyzeSubscriptions
   );
 
   if (candidates.length === 0) return { ok: true, suggestions: [] };
+
+  const aiOff = await aiPermissionError(supabase, user.id);
+  if (aiOff) return { ok: false, error: aiOff };
 
   const limited = takeAiUse(user.id, 'subscriptions');
   if (limited) return { ok: false, error: limited };

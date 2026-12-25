@@ -9,6 +9,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from './ai-client';
 import { buildFinnContext } from './context';
 import { messageLimitError, startOfMonth } from './message-limit';
+import { aiPermissionError } from './permission';
 import { executeFinnTool } from './tools';
 
 /** Mensajes anteriores de la conversación que se le mandan al modelo: los más recientes. */
@@ -30,6 +31,9 @@ export async function sendFinnMessageAction(formData: FormData) {
   if (!user) {
     redirect('/login');
   }
+
+  const aiOff = await aiPermissionError(supabase, user.id);
+  if (aiOff) redirect('/app/finn?error=' + encodeURIComponent(aiOff));
 
   const { data: profile } = await supabase
     .from('users')

@@ -6,6 +6,7 @@ import {
 } from '@flowfinance/finn/prompts/classify-expense';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { takeAiUse } from '@/lib/finn/daily-limit';
+import { aiPermissionError } from '@/lib/finn/permission';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
@@ -53,6 +54,9 @@ export async function classifyExpenseCategory(input: {
   }
 
   if (!isAiConfigured()) return { ok: false, error: AI_NOT_CONFIGURED_MESSAGE };
+
+  const aiOff = await aiPermissionError(supabase, user.id);
+  if (aiOff) return { ok: false, error: aiOff };
 
   const limited = takeAiUse(user.id, 'category');
   if (limited) return { ok: false, error: limited };
