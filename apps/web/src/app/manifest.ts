@@ -33,8 +33,8 @@ export default function manifest(): MetadataRoute.Manifest {
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
       {
-        name: 'Hablar con Neto',
-        short_name: 'Neto',
+        name: 'Hablar con MiCartera',
+        short_name: 'MiCartera',
         url: '/app/finn',
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },

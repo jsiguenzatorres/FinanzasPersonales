@@ -44,7 +44,7 @@ export const incomeRecurrenceSchema = z.object({
 });
 
 /**
- * Lo que se le manda a Neto para sugerir el tipo de un ingreso: la fuente y las notas, que escribe el usuario, y el
+ * Lo que se le manda a MiCartera para sugerir el tipo de un ingreso: la fuente y las notas, que escribe el usuario, y el
  * monto. Con los mismos límites que el ingreso (`source_name` y `notes`), para no mandar de más al proveedor de IA.
  */
 export const classifyIncomeInputSchema = z.object({

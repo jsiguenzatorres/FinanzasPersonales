@@ -323,7 +323,7 @@ export async function deleteDebtAction(formData: FormData) {
 /**
  * Registra un abono con estimación simple de interés/capital (§2 de
  * docs/modules/mod-16-deudas-propias.md) — sin tabla de amortización
- * pre-generada como en Mi Cartera (MOD-14).
+ * pre-generada como en Préstamos con interés (MOD-14).
  */
 export async function createDebtPaymentAction(formData: FormData) {
   const debtId = formData.get('debt_id');

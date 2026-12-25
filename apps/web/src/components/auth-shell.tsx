@@ -31,7 +31,7 @@ export function AuthShell({
               en orden.
             </p>
             <p className="mt-2.5 text-sm text-landing-cream/70">
-              La cartera inteligente de Nova para tu día a día: cuentas, tarjetas, metas, deudas y tu asistente Neto en un
+              La cartera inteligente de Nova para tu día a día: cuentas, tarjetas, metas, deudas y tu asistente MiCartera en un
               solo lugar.
             </p>
           </div>

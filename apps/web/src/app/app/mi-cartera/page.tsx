@@ -67,7 +67,7 @@ export default async function LoanPortfolioPage() {
       [4, 5],
     );
     return {
-      title: 'Mi cartera',
+      title: 'Préstamos con interés',
       fileName: 'mi-cartera',
       kpis: totalKpis('Pendiente de cobrar', table, 5),
       tables: [table],
@@ -78,7 +78,7 @@ export default async function LoanPortfolioPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl">Mi Cartera</h1>
+        <h1 className="font-display text-2xl">Préstamos con interés</h1>
         <div className="flex shrink-0 gap-2">
           {report && <ExportButton report={report} />}
           <Button asChild>

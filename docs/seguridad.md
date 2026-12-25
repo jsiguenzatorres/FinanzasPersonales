@@ -49,7 +49,9 @@ Usa dos usuarios, una deudora invitada y una con correo sin confirmar, y falla s
 3. Si el portal debe mostrar un campo nuevo: agregarlo a `portal_get_statement()`, a
    `lib/portal/statement.ts` y a la lista cerrada de la prueba. No abrir políticas SELECT para deudores.
 4. Una tabla compartida en espacios colaborativos NO debe agregarse a `same_owner_parent_tables()`.
-5. Una política no debe consultar con RLS otra tabla cuyas políticas la consulten de vuelta: PostgreSQL falla con
+5. Si guarda datos del usuario, agregarla a la descarga «Mis datos» (`apps/web/src/lib/my-data/tables.ts`; una prueba avisa si
+   se olvida).
+6. Una política no debe consultar con RLS otra tabla cuyas políticas la consulten de vuelta: PostgreSQL falla con
    `infinite recursion detected in policy` (pasó entre `users`, `collab_members` y `collab_spaces`). Para romper el
    ciclo se usa una función `SECURITY DEFINER` con `search_path` fijo, como `is_collab_member()` y
    `has_pending_collab_invite()`. La prueba de aislamiento lee esas tablas como usuario normal y avisaría.

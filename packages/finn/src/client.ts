@@ -1,5 +1,4 @@
 import { GoogleGenAI, type Content, type FunctionDeclaration } from '@google/genai';
-import { nimJsonCascade, NIM_CLASSIFY_CASCADE, NIM_OCR_CASCADE } from './nim-fallback';
 import { createOpenRouterBackend, type OpenRouterBackend, type OpenRouterModels } from './openrouter';
 
 // Alias "latest" de Google — apuntan siempre al modelo flash vigente, evita
@@ -56,17 +55,10 @@ export interface FinnClient {
 interface GeminiOptions {
   apiKey: string;
   defaultModel?: FinnModel;
-  /**
-   * Opcional — si se provee, classifyJson() y extractFromImage() caen a una
-   * cascada de modelos NVIDIA NIM cuando Gemini falla. chatWithTools() NO usa
-   * este respaldo (ver nim-fallback.ts). Sin esta key, el comportamiento es
-   * idéntico al anterior: un fallo de Gemini simplemente se propaga.
-   */
-  nvidiaApiKey?: string;
 }
 
 /**
- * Cliente Gemini para Neto. Usa @google/genai (SDK vigente — el anterior
+ * Cliente Gemini para MiCartera. Usa @google/genai (SDK vigente — el anterior
  * @google/generative-ai entró en mantenimiento limitado con EOL nov-2025).
  * - Usa Flash (más capaz) por defecto para conversación.
  * - Usa Flash-Lite para clasificación y daily brief (más barato).
@@ -74,7 +66,6 @@ interface GeminiOptions {
 function createGeminiClient(opts: GeminiOptions): FinnClient {
   const genAI = new GoogleGenAI({ apiKey: opts.apiKey });
   const defaultModel = opts.defaultModel ?? 'gemini-flash-latest';
-  const nvidiaApiKey = opts.nvidiaApiKey;
 
   async function chat(prompt: string, model?: FinnModel): Promise<string> {
     const result = await genAI.models.generateContent({
@@ -85,27 +76,16 @@ function createGeminiClient(opts: GeminiOptions): FinnClient {
   }
 
   async function classifyJson<T>(prompt: string, model?: FinnModel): Promise<T> {
-    try {
-      const result = await genAI.models.generateContent({
-        model: model ?? 'gemini-flash-lite-latest',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.1,
-          maxOutputTokens: 200,
-        },
-      });
-      return JSON.parse(result.text ?? '') as T;
-    } catch (err) {
-      if (!nvidiaApiKey) throw err;
-      console.warn('[FINN] Gemini falló en classifyJson, probando cascada NIM:', err);
-      return nimJsonCascade<T>({
-        apiKey: nvidiaApiKey,
-        models: NIM_CLASSIFY_CASCADE,
-        content: prompt,
-        maxTokens: 200,
-      });
-    }
+    const result = await genAI.models.generateContent({
+      model: model ?? 'gemini-flash-lite-latest',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.1,
+        maxOutputTokens: 200,
+      },
+    });
+    return JSON.parse(result.text ?? '') as T;
   }
 
   /**
@@ -162,40 +142,25 @@ function createGeminiClient(opts: GeminiOptions): FinnClient {
    * lectura de imágenes con texto denso.
    */
   async function extractFromImage<T>(params: ExtractFromImageParams): Promise<T> {
-    try {
-      const result = await genAI.models.generateContent({
-        model: params.model ?? 'gemini-flash-latest',
-        contents: [
-          { inlineData: { data: params.imageBase64, mimeType: params.mimeType } },
-          { text: params.prompt },
-        ],
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.1,
-          maxOutputTokens: 1500,
-        },
-      });
+    const result = await genAI.models.generateContent({
+      model: params.model ?? 'gemini-flash-latest',
+      contents: [
+        { inlineData: { data: params.imageBase64, mimeType: params.mimeType } },
+        { text: params.prompt },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.1,
+        maxOutputTokens: 1500,
+      },
+    });
 
-      return JSON.parse(result.text ?? '') as T;
-    } catch (err) {
-      if (!nvidiaApiKey) throw err;
-      console.warn('[FINN] Gemini falló en extractFromImage, probando cascada NIM:', err);
-      return nimJsonCascade<T>({
-        apiKey: nvidiaApiKey,
-        models: NIM_OCR_CASCADE,
-        maxTokens: 1500,
-        content: [
-          { type: 'text', text: params.prompt },
-          { type: 'image_url', image_url: { url: `data:${params.mimeType};base64,${params.imageBase64}` } },
-        ],
-      });
-    }
+    return JSON.parse(result.text ?? '') as T;
   }
 
   /**
-   * Transcribe un audio corto (nota de voz del chat) a texto plano. Sin
-   * cascada NIM — es una pieza nueva, sin volumen de producción todavía que
-   * justifique un respaldo; si Gemini falla, el error se propaga y el chat
+   * Transcribe un audio corto (nota de voz del chat) a texto plano. Si
+   * Gemini falla, el error se propaga y el chat
    * le pide al usuario que reintente o escriba en su lugar.
    */
   async function transcribeAudio(params: TranscribeAudioParams): Promise<string> {
@@ -216,8 +181,8 @@ function createGeminiClient(opts: GeminiOptions): FinnClient {
    * Genera texto grounded en datos reales de Google Maps (250M+ lugares) —
    * MOD-18 WanderFinance. Se factura dentro de este mismo proyecto de
    * Gemini, sin cuenta nueva de Google Cloud (decisión documentada en
-   * docs/modules/mod-18-wanderfinance.md §1.2). Sin cascada NIM: el
-   * grounding de Maps es exclusivo de Gemini, no hay equivalente en NIM.
+   * docs/modules/mod-18-wanderfinance.md §1.2). El
+   * grounding de Maps es exclusivo de Gemini.
    */
   async function generateGroundedItinerary(prompt: string, model?: FinnModel): Promise<GroundedItineraryResult> {
     const result = await genAI.models.generateContent({
@@ -253,8 +218,6 @@ interface CreateOptions {
    */
   apiKey?: string;
   defaultModel?: FinnModel;
-  /** Respaldo opcional NVIDIA NIM dentro de Gemini (ver GeminiOptions). */
-  nvidiaApiKey?: string;
 }
 
 function describeError(err: unknown): string {
@@ -262,17 +225,17 @@ function describeError(err: unknown): string {
 }
 
 /**
- * Cliente de IA de Neto. Con OPENROUTER_API_KEY, todas las llamadas van primero
+ * Cliente de IA de MiCartera. Con OPENROUTER_API_KEY, todas las llamadas van primero
  * a OpenRouter y, si fallan por cualquier motivo, se repiten en Gemini directo
  * (si hay GEMINI_API_KEY). Sin OpenRouter se comporta como antes: solo Gemini.
  *
- * Las herramientas de Neto son de solo lectura (ver tools/definitions.ts), así
+ * Las herramientas de MiCartera son de solo lectura (ver tools/definitions.ts), así
  * que repetir chatWithTools() en Gemini tras un fallo a mitad de camino no
  * duplica ningún efecto.
  */
 export function createFinnClient(opts: CreateOptions): FinnClient {
   const gemini = opts.apiKey
-    ? createGeminiClient({ apiKey: opts.apiKey, defaultModel: opts.defaultModel, nvidiaApiKey: opts.nvidiaApiKey })
+    ? createGeminiClient({ apiKey: opts.apiKey, defaultModel: opts.defaultModel })
     : null;
   const router = opts.openRouterApiKey
     ? createOpenRouterBackend({ apiKey: opts.openRouterApiKey, models: opts.openRouterModels })

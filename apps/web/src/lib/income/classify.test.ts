@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const isAiConfigured = vi.fn();
 const classifyJson = vi.fn();
 vi.mock('@/lib/finn/ai-client', () => ({
-  AI_NOT_CONFIGURED_MESSAGE: 'Neto no está configurado.',
+  AI_NOT_CONFIGURED_MESSAGE: 'MiCartera no está configurado.',
   isAiConfigured: () => isAiConfigured(),
   getFinnClient: () => ({ classifyJson }),
 }));
@@ -91,13 +91,13 @@ describe('classifyIncomeType', () => {
     classifyJson.mockRejectedValue(new Error('sin servicio'));
     const result = await classifyIncomeType(input);
     expect(result.ok).toBe(false);
-    expect(!result.ok && result.error).toContain('Neto no respondió');
+    expect(!result.ok && result.error).toContain('MiCartera no respondió');
   });
 
   it('sin proveedor de IA configurado avisa y no consulta nada', async () => {
     isAiConfigured.mockReturnValue(false);
     const result = await classifyIncomeType(input);
-    expect(result).toEqual({ ok: false, error: 'Neto no está configurado.' });
+    expect(result).toEqual({ ok: false, error: 'MiCartera no está configurado.' });
     expect(fetchOptions).not.toHaveBeenCalled();
     expect(classifyJson).not.toHaveBeenCalled();
   });

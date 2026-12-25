@@ -57,7 +57,7 @@ async function byIds<T>(
 }
 
 /**
- * Todo lo que le deben al usuario (préstamos familiares y Mi Cartera), listo para el estado de cuenta. Los incobrables
+ * Todo lo que le deben al usuario (préstamos familiares y Préstamos con interés), listo para el estado de cuenta. Los incobrables
  * no se incluyen: el usuario ya decidió no cobrarlos. Si algo no se puede leer, lanza: un estado de cuenta incompleto
  * es peor que ninguno.
  *

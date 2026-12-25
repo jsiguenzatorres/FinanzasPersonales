@@ -45,7 +45,7 @@ function suggestButton(salida: string): string {
   return match[0];
 }
 
-describe('IncomeForm: sugerencia de tipo de Neto', () => {
+describe('IncomeForm: sugerencia de tipo de MiCartera', () => {
   it('ofrece sugerir el tipo, pero deshabilitado mientras no haya fuente', () => {
     expect(suggestButton(html(base))).toContain(' disabled=""');
   });

@@ -11,7 +11,7 @@ import {
 /** Un préstamo tal como puede verlo quien lo debe: sin notas, números de cuenta ni saldos de quien prestó. */
 export interface StatementLoan {
   id: string;
-  /** Con intereses = Mi Cartera; sin intereses = préstamo a un familiar o amigo. */
+  /** Con intereses = Préstamos con interés; sin intereses = préstamo a un familiar o amigo. */
   kind: 'family' | 'portfolio';
   person: string;
   email: string | null;

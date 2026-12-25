@@ -1,8 +1,8 @@
 import { Card, CardContent } from '@flowfinance/ui';
-import { Bot } from 'lucide-react';
 import { FINN_NAME_BY_PLAN } from '@flowfinance/finn/prompts/system';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { VoiceMessageForm } from '@/components/finn/voice-message-form';
+import { AssistantMark } from '@/components/finn/assistant-mark';
 import { SpeakButton } from '@/components/finn/speak-button';
 
 const SUGGESTED_QUESTIONS = [
@@ -29,7 +29,7 @@ export default async function FinnPage({
     .eq('id', user!.id)
     .single();
 
-  const finnName = FINN_NAME_BY_PLAN[profile?.plan ?? 'free'] ?? 'Neto';
+  const role = FINN_NAME_BY_PLAN[profile?.plan ?? 'free'];
 
   let messages: Array<{ role: string; content: string | null }> = [];
   if (conversationId) {
@@ -44,14 +44,12 @@ export default async function FinnPage({
   const canSpeak = Boolean(process.env.GOOGLE_CLOUD_TTS_CREDENTIALS);
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-2xl flex-col">
+    <div className="mx-auto flex h-[calc(100dvh-11.5rem)] max-w-2xl flex-col lg:h-[calc(100dvh-8rem)]">
       <div className="mb-4 flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-landing-forest">
-          <Bot className="h-5 w-5 text-landing-cream" aria-hidden="true" />
-        </div>
+        <AssistantMark size={48} />
         <div>
-          <h1 className="font-display text-2xl">{finnName}</h1>
-          <p className="text-sm text-muted-foreground">Pregúntale sobre tus finanzas reales</p>
+          <h1 className="font-display text-2xl">MiCartera</h1>
+          <p className="text-sm text-muted-foreground">{role ? `${role} · ` : ''}Pregúntale sobre tus finanzas reales</p>
         </div>
       </div>
 
@@ -60,10 +58,8 @@ export default async function FinnPage({
         {messages.length === 0 ? (
           <Card className="animate-fade-in-up">
             <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full animate-empty-breathe bg-landing-forest/10">
-                <Bot className="h-6 w-6 text-landing-forest" aria-hidden="true" />
-              </div>
-              <p className="text-muted-foreground">¡Hola! Soy {finnName}. Pregúntame cosas como:</p>
+              <AssistantMark size={112} className="shadow-xl shadow-landing-ink/25" />
+              <p className="text-muted-foreground">¡Hola! Soy MiCartera. Pregúntame cosas como:</p>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGGESTED_QUESTIONS.map((q) => (
                   <span
@@ -83,9 +79,7 @@ export default async function FinnPage({
               className={`flex items-end gap-2 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
             >
               {m.role === 'assistant' && (
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-landing-forest">
-                  <Bot className="h-3.5 w-3.5 text-landing-cream" aria-hidden="true" />
-                </div>
+                <AssistantMark size={28} still />
               )}
               <div className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                 <div
