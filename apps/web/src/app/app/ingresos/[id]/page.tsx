@@ -6,17 +6,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { listAttachments } from '@/lib/attachments/actions';
 import { AttachmentsSection } from '@/components/attachments-section';
 import { listCatalogRows } from '@/lib/catalogs/queries';
-
-const INCOME_TYPE_LABELS: Record<string, string> = {
-  salary: 'Laboral',
-  freelance: 'Freelance',
-  rental: 'Renta',
-  investment_yield: 'Rendimientos',
-  loan_payment: 'Abono préstamo',
-  business: 'Negocio',
-  eventual: 'Eventual',
-  other: 'Otro',
-};
+import { INCOME_TYPE_LABELS } from '@/lib/income/labels';
 
 export default async function IncomeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

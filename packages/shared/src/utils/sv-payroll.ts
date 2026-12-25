@@ -42,14 +42,16 @@ export interface SvPayrollResult {
   netAmount: number;
 }
 
-export function calculateSvPayrollDeductions(grossMonthly: number): SvPayrollResult {
-  // ISSS: 3% sobre min(salario, tope)
-  const isssBase = Math.min(grossMonthly, ISSS_CAP_MONTHLY_USD);
-  const isss = roundMoney(isssBase * ISSS_RATE);
+/** ISSS y AFP que paga el trabajador por lo ganado en un mes. */
+export function svSocialContributions(grossMonthly: number): { isss: number; afp: number } {
+  return {
+    isss: roundMoney(Math.min(grossMonthly, ISSS_CAP_MONTHLY_USD) * ISSS_RATE),
+    afp: roundMoney(Math.min(grossMonthly, AFP_CAP_MONTHLY_USD) * AFP_RATE),
+  };
+}
 
-  // AFP: 7.25% sobre min(salario, tope)
-  const afpBase = Math.min(grossMonthly, AFP_CAP_MONTHLY_USD);
-  const afp = roundMoney(afpBase * AFP_RATE);
+export function calculateSvPayrollDeductions(grossMonthly: number): SvPayrollResult {
+  const { isss, afp } = svSocialContributions(grossMonthly);
 
   // ISR sobre (salario - ISSS - AFP)
   const taxableBase = roundMoney(grossMonthly - isss - afp);
