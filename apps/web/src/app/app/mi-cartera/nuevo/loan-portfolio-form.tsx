@@ -91,7 +91,7 @@ export function LoanPortfolioForm({
 
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input type="checkbox" name="reminders_enabled" defaultChecked className="h-4 w-4 rounded border-border" />
-            Enviarle recordatorios de pago
+            Enviarle recordatorios de pago y su estado de cuenta mensual
           </label>
 
           <div className="grid grid-cols-2 gap-4">

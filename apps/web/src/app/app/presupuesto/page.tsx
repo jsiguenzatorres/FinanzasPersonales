@@ -61,6 +61,12 @@ export default async function BudgetPage() {
             </Button>
           </CardContent>
         </Card>
+        <Link
+        href="/app/presupuesto/limites"
+        className="inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
+      >
+        Límites por tarjeta o cuenta
+      </Link>
       </div>
     );
   }
@@ -146,6 +152,12 @@ export default async function BudgetPage() {
           <p className="text-sm text-muted-foreground">
             Modo {MODE_LABELS[budget.mode] ?? budget.mode} · {budget.period_start} a {budget.period_end}
           </p>
+          <Link
+            href="/app/presupuesto/limites"
+            className="inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
+          >
+            Límites por tarjeta o cuenta
+          </Link>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {categories.length > 0 && <ExportButton report={report} />}

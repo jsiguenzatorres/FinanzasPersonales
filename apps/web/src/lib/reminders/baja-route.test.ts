@@ -66,6 +66,27 @@ describe('POST /api/recordatorios/baja', () => {
     expect(eqMock).toHaveBeenCalledWith('id', ID);
   });
 
+  it('la baja del estado de cuenta queda anotada para esa persona', async () => {
+    const res = await POST(new Request(buildUnsubscribeUrl('statement', ID)!, { method: 'POST' }));
+    expect(res.status).toBe(200);
+    expect(fromMock).toHaveBeenCalledWith('statement_recipients');
+    expect(updateMock).toHaveBeenCalledWith({ unsubscribed_at: expect.any(String) });
+    expect(eqMock).toHaveBeenCalledWith('id', ID);
+  });
+
+  it('la del reporte mensual solo apaga ese reporte', async () => {
+    await POST(new Request(buildUnsubscribeUrl('monthly_report', ID)!, { method: 'POST' }));
+    expect(fromMock).toHaveBeenCalledWith('user_settings');
+    expect(updateMock).toHaveBeenCalledWith({ send_monthly_report: false });
+    expect(eqMock).toHaveBeenCalledWith('user_id', ID);
+  });
+
+  it('una firma no sirve para apagar otra cosa', async () => {
+    const url = buildUnsubscribeUrl('statement', ID)!.replace('k=statement', 'k=monthly_report');
+    expect((await POST(new Request(url, { method: 'POST' }))).status).toBe(400);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
   it('acepta el POST de un clic que mandan los clientes de correo (RFC 8058)', async () => {
     const res = await POST(
       new Request(validUrl(), {

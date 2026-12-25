@@ -43,7 +43,7 @@ Presenta una vista **360°** del estado financiero del usuario en tiempo real: 8
 | Modo compacto móvil (bottom nav) | ✅ | — | — |
 | Deep links a módulos (tap widget → detalle) | ✅ | — | — |
 | Dashboard alternativo por perfil (Free/Pro/Elite) | ❌ | ✅ | — |
-| Panel de movimientos: filtrar, agrupar y cambiar el tiempo (§2.2) | ✅ | Vistas guardadas | — |
+| Panel de movimientos: filtrar, agrupar y cambiar el tiempo (§2.2) | ✅ con vistas guardadas | — | — |
 | Widget marketplace (comunidad) | ❌ | ❌ | ✅ |
 
 ---
@@ -122,7 +122,17 @@ patrimonio, calendario, viajes y presupuesto.
 gráficos, tablas) y `ExportButton` hace el resto. `pdf.ts` usa jsPDF; `xlsx.ts` escribe el archivo directamente sobre
 `fflate`. Ambos se descargan solo al exportar, así no pesan en las páginas.
 
-**Pendiente:** guardar vistas con nombre (**Sonnet**, necesita decidir dónde se guardan); mover las sumas a SQL si un usuario pasa de unos 10,000 movimientos en dos años (**Opus**).
+#### 2.2.2 Vistas guardadas (2026-12-24)
+
+En el panel del inicio y en Gastos → Por fuente y categoría, «Guardar esta vista» le pone nombre a lo que se está viendo
+(período, agrupación y filtros) y queda como un botón arriba del reporte. «Mis vistas» las abre o las borra.
+
+- Un período en curso se guarda como «este mes», no como una fecha: la vista siempre muestra el actual.
+- Guardar con un nombre que ya existe la reemplaza. Hasta 20 por pantalla.
+- Tabla `saved_views` (solo el dueño); guarda lo mismo que va en la dirección de la página. Código: `lib/saved-views/` y
+  `components/panel/saved-views.tsx`.
+
+**Pendiente:** mover las sumas a SQL si un usuario pasa de unos 10,000 movimientos en dos años (**Opus**).
 
 ### 2.3 🔔 Top 5 Alertas del Día
 - **Fuente:** `finn_insights` y `notifications` con prioridad alta + no dismissed + no expired.

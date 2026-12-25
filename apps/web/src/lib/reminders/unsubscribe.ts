@@ -13,9 +13,15 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * como CRON_SECRET ni al revés. Rotar CRON_SECRET invalida los enlaces ya enviados.
  */
 
-export type UnsubscribeKind = 'family_loan' | 'loan_portfolio';
+/** `statement`: el estado de cuenta mensual de un deudor (id del destinatario). `monthly_report`: el del propio usuario. */
+export type UnsubscribeKind = 'family_loan' | 'loan_portfolio' | 'statement' | 'monthly_report';
 
-export const UNSUBSCRIBE_KINDS: readonly UnsubscribeKind[] = ['family_loan', 'loan_portfolio'];
+export const UNSUBSCRIBE_KINDS: readonly UnsubscribeKind[] = [
+  'family_loan',
+  'loan_portfolio',
+  'statement',
+  'monthly_report',
+];
 
 const KEY_LABEL = 'flowfinance:reminders-unsubscribe:v1';
 

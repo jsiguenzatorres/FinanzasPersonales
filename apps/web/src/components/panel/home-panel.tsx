@@ -41,6 +41,7 @@ import {
   MEASURE_LABELS,
   PANEL_SCOPES,
   countFilters,
+  initialState,
   toggleFilter,
   usefulDimensions,
   withScope,
@@ -54,6 +55,7 @@ import {
   trendReportChart,
 } from '@/lib/reports/pivot-report';
 import type { Report } from '@/lib/reports/types';
+import type { SavedView } from '@/lib/saved-views/load';
 import { ExportButton } from '../export-button';
 import { BreakdownChart } from './breakdown-chart';
 import { ChipRow } from './chips';
@@ -62,6 +64,7 @@ import { Delta } from './delta';
 import { FilterSheet } from './filter-sheet';
 import { MovementsSheet } from './movements-sheet';
 import { PeriodSheet } from './period-sheet';
+import { SavedViews } from './saved-views';
 import { SummaryTable } from './summary-table';
 import { TrendChart } from './trend-chart';
 import { usePanel, type PanelSource } from './use-panel';
@@ -72,7 +75,7 @@ const INSIGHT_ICON: Record<InsightTone, { icon: typeof Info; className: string }
   neutral: { icon: Info, className: 'text-muted-foreground' },
 };
 
-export function HomePanel(source: PanelSource) {
+export function HomePanel({ views, ...source }: PanelSource & { views: SavedView[] }) {
   const { currency, today } = source;
   const {
     state,
@@ -234,6 +237,15 @@ export function HomePanel(source: PanelSource) {
         />
         <ExportButton report={buildReport} />
       </div>
+
+      <SavedViews
+        screen="home"
+        initialViews={views}
+        state={state}
+        base={initialState(today)}
+        today={today}
+        onApply={setState}
+      />
 
       {(hasFamily || state.scope !== 'own') && (
         <div>

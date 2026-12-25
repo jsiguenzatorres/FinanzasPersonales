@@ -13,14 +13,53 @@ export const dynamic = 'force-dynamic';
  * - GET  → página con un botón de confirmar. No apaga nada por sí mismo: los
  *          escáneres de enlaces de los correos abren los GET, y eso no debe dar de
  *          baja a nadie sin querer.
- * - POST → apaga `reminders_enabled` del préstamo. También lo usa el botón
+ * - POST → apaga lo que dice el enlace: los recordatorios de un préstamo, el estado
+ *          de cuenta mensual o el reporte mensual del propio usuario. También lo usa el botón
  *          "Cancelar suscripción" del cliente de correo (List-Unsubscribe-Post).
  *
  * La autorización es la firma HMAC del enlace (lib/reminders/unsubscribe.ts); el
- * único cambio posible es poner reminders_enabled = false en el préstamo firmado.
+ * único cambio posible es apagar el envío firmado, nunca encenderlo.
  */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const TEXT: Record<UnsubscribeKind, { title: string; ask: string; done: string }> = (() => {
+  const reminders = {
+    title: 'Dejar de recibir recordatorios',
+    ask: 'Si confirmas, no volverás a recibir recordatorios automáticos de este préstamo. Quien te prestó seguirá viendo su registro.',
+    done: 'Apagamos los recordatorios automáticos de este préstamo.',
+  };
+  return {
+    family_loan: reminders,
+    loan_portfolio: reminders,
+    statement: {
+      title: 'Dejar de recibir el estado de cuenta',
+      ask: 'Si confirmas, esta persona no podrá volver a enviarte tu estado de cuenta mensual con NovaCashtera.',
+      done: 'Ya no te enviaremos este estado de cuenta.',
+    },
+    monthly_report: {
+      title: 'Dejar de recibir el reporte mensual',
+      ask: 'Si confirmas, no volverás a recibir tu reporte mensual. Puedes encenderlo de nuevo en Configuración.',
+      done: 'Apagamos tu reporte mensual.',
+    },
+  };
+})();
+
+function turnOff(supabase: ReturnType<typeof createSupabaseAdminClient>, kind: UnsubscribeKind, id: string) {
+  switch (kind) {
+    case 'statement':
+      return supabase
+        .from('statement_recipients')
+        .update({ unsubscribed_at: new Date().toISOString() })
+        .eq('id', id);
+    case 'monthly_report':
+      return supabase.from('user_settings').update({ send_monthly_report: false }).eq('user_id', id);
+    case 'family_loan':
+      return supabase.from('family_loans').update({ reminders_enabled: false }).eq('id', id);
+    case 'loan_portfolio':
+      return supabase.from('loan_portfolio').update({ reminders_enabled: false }).eq('id', id);
+  }
+}
 
 interface ParsedLink {
   kind: UnsubscribeKind;
@@ -87,14 +126,14 @@ export async function GET(request: Request) {
   const link = parseLink(request);
   if (!link) return invalidLink();
 
-  // El enlace ya está validado: kind es uno de dos valores fijos, id es un UUID y la
+  // El enlace ya está validado: kind es uno de los valores fijos, id es un UUID y la
   // firma es base64url, así que reutilizar la misma query en el formulario es seguro.
   const action = `/api/recordatorios/baja?k=${link.kind}&id=${link.id}&s=${encodeURIComponent(link.signature)}`;
 
   return page(
-    'Dejar de recibir recordatorios',
-    'Si confirmas, no volverás a recibir recordatorios automáticos de este préstamo. Quien te prestó seguirá viendo su registro.',
-    `<form method="post" action="${action}"><button type="submit">Sí, dejar de recibirlos</button></form>`,
+    TEXT[link.kind].title,
+    TEXT[link.kind].ask,
+    `<form method="post" action="${action}"><button type="submit">Sí, confirmar</button></form>`,
   );
 }
 
@@ -103,9 +142,7 @@ export async function POST(request: Request) {
   if (!link) return invalidLink();
 
   const supabase = createSupabaseAdminClient();
-  const table = link.kind === 'family_loan' ? 'family_loans' : 'loan_portfolio';
-
-  const { error } = await supabase.from(table).update({ reminders_enabled: false }).eq('id', link.id);
+  const { error } = await turnOff(supabase, link.kind, link.id);
 
   if (error) {
     return page(
@@ -116,7 +153,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // Misma respuesta exista o no el préstamo: la firma ya autorizó la acción y no
+  // Misma respuesta exista o no el registro: la firma ya autorizó la acción y no
   // hay por qué confirmar a nadie si un id existe.
-  return page('Listo, no recibirás más recordatorios', 'Apagamos los recordatorios automáticos de este préstamo.');
+  return page('Listo', TEXT[link.kind].done);
 }

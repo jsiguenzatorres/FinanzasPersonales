@@ -198,6 +198,14 @@ export default async function CreditCardsPage({
           </Button>
         </div>
       </div>
+      {cards && cards.length > 0 && (
+        <Link
+          href="/app/presupuesto/limites"
+          className="!mt-2 inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
+        >
+          Límite de gasto por tarjeta
+        </Link>
+      )}
 
       {(hasFamily || scope !== 'all' || !ownership.complete) && (
         <>

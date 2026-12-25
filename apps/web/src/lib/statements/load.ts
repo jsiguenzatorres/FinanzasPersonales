@@ -43,6 +43,8 @@ function required<T>(result: { data: T[] | null; error: unknown }): T[] {
   return result.data ?? [];
 }
 
+const cleanEmail = (email: string | null) => email?.trim().toLowerCase() || null;
+
 /** De 100 en 100: los ids viajan en la dirección de la consulta y esta tiene un largo máximo. */
 async function byIds<T>(
   ids: readonly string[],
@@ -87,7 +89,7 @@ export async function loadStatementLoans(
     supabase
       .from('loan_portfolio')
       .select(
-        'id, borrower_name, borrower_email, principal, balance_pending, currency, start_date, term_months, interest_rate_monthly, account_id, amortization, status',
+        'id, borrower_name, borrower_email, principal, balance_pending, currency, start_date, term_months, interest_rate_monthly, account_id, amortization, status, reminders_enabled',
       )
       .eq('user_id', userId)
       .is('deleted_at', null)
@@ -174,7 +176,8 @@ export async function loadStatementLoans(
         id: loan.id,
         kind: 'family',
         person: loan.person_name.trim() || 'Sin nombre',
-        email: loan.person_email,
+        email: cleanEmail(loan.person_email),
+        reminders: loan.reminders_enabled,
         concept: loanConcept(loan, purchase),
         source: info?.source ?? OWN_MONEY,
         category: info?.category ?? 'Sin categoría',
@@ -203,7 +206,8 @@ export async function loadStatementLoans(
         id: loan.id,
         kind: 'portfolio',
         person: loan.borrower_name.trim() || 'Sin nombre',
-        email: loan.borrower_email,
+        email: cleanEmail(loan.borrower_email),
+        reminders: loan.reminders_enabled,
         concept: 'Préstamo con intereses',
         source: (loan.account_id && accountNames.get(loan.account_id)) || OWN_MONEY,
         category: 'Préstamo con intereses',

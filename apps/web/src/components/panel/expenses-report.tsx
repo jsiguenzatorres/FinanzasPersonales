@@ -34,22 +34,39 @@ import {
   pivotReportTable,
 } from '@/lib/reports/pivot-report';
 import type { Report } from '@/lib/reports/types';
+import type { SavedView } from '@/lib/saved-views/load';
 import { IconButton, PairPicker, PeriodNav, PeriodUnits, ScopeControl } from './controls';
 import { FilterSheet } from './filter-sheet';
 import { MovementsSheet } from './movements-sheet';
 import { PeriodSheet } from './period-sheet';
+import { SavedViews } from './saved-views';
 import { SummaryTable } from './summary-table';
 import { usePanel, type PanelSource } from './use-panel';
 
 /** Los gastos por dos variables a la vez: con qué se pagó y en qué categoría, o al revés. */
-export function ExpensesReport({ scope, ...source }: PanelSource & { scope: DebtScope }) {
+export function ExpensesReport({
+  scope,
+  views,
+  ...source
+}: PanelSource & { scope: DebtScope; views: SavedView[] }) {
   const { currency, today } = source;
-  const { state, update, data, scoped, grain, comparison, money, loading, incomplete, retry } =
-    usePanel(
-      source,
-      { ...initialState(today), scope, groupBy: 'payment', detailBy: 'category' },
-      scopeHref('?ver=resumen', scope).slice(1),
-    );
+  const {
+    state,
+    setState,
+    update,
+    data,
+    scoped,
+    grain,
+    comparison,
+    money,
+    loading,
+    incomplete,
+    retry,
+  } = usePanel(
+    source,
+    { ...initialState(today), scope, groupBy: 'payment', detailBy: 'category' },
+    scopeHref('?ver=resumen', scope).slice(1),
+  );
   const [sheet, setSheet] = useState<'filters' | 'period' | null>(null);
   const [movements, setMovements] = useState<{ title: string; facts: Fact[] } | null>(null);
   const { labels } = data;
@@ -156,6 +173,14 @@ export function ExpensesReport({ scope, ...source }: PanelSource & { scope: Debt
         />
         <ExportButton report={buildReport} />
       </div>
+      <SavedViews
+        screen="expenses"
+        initialViews={views}
+        state={state}
+        base={{ ...initialState(today), groupBy: 'payment', detailBy: 'category' }}
+        today={today}
+        onApply={setState}
+      />
       {(hasFamily || state.scope !== 'all') && (
         <ScopeControl value={state.scope} onChange={(value) => update({ scope: value })} />
       )}
