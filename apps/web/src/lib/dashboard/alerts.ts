@@ -5,6 +5,7 @@ import { peopleLabel } from '@/lib/debts/scope';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { computePersonalExpenseTotal } from '@/lib/expenses/personal-spend';
 import { loadLimits } from '@/lib/limits/load';
+import { filingAlert, loadFilingReminder } from '@/lib/tax/filing';
 import { addDaysIso, fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 
 export interface DashboardAlert {
@@ -34,6 +35,7 @@ export async function computeDashboardAlerts(
   userId: string,
   /** El día donde vive el usuario: de él salen los vencimientos y el mes de los límites. */
   todayStr = todayIn(null),
+  country?: string | null,
 ): Promise<DashboardAlert[]> {
   const alerts: DashboardAlert[] = [];
   const dayOfMonth = Number(todayStr.slice(8));
@@ -236,6 +238,16 @@ export async function computeDashboardAlerts(
           : `${dueDebts.length} pagos de deudas vencidos o próximos`,
       actionLabel: 'Ver deudas',
       actionHref: '/app/deudas',
+    });
+  }
+
+  // ─── Declaración de renta ───────────────────────────────────────────────
+  const filing = await loadFilingReminder(supabase, userId, country, todayStr).catch(() => null);
+  if (filing) {
+    alerts.push({
+      ...filingAlert(filing),
+      actionLabel: 'Ver impuesto',
+      actionHref: `/app/ingresos/renta?anio=${filing.year}`,
     });
   }
 

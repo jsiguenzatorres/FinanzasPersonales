@@ -5,6 +5,8 @@ import { Receipt } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { listAttachments } from '@/lib/attachments/actions';
 import { AttachmentsSection } from '@/components/attachments-section';
+import { ReceiptPhotoButton } from '@/components/receipt-photo-button';
+import { ActivityExpenseSwitch } from '@/components/tax-switches';
 import { InstallmentSummary } from '@/components/installment-summary';
 import { fetchPlanForTransaction, todayIso } from '@/lib/installments/queries';
 import { withCategoryNames } from '@/lib/categories/names';
@@ -22,7 +24,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
 
   if (!expense) notFound();
 
-  const [{ data: categoryRow }, attachments, { data: linkedLoan }, plan] = await Promise.all([
+  const [{ data: categoryRow }, attachments, { data: linkedLoan }, plan, { data: profile }, session] = await Promise.all([
     expense.category_id
       ? supabase.from('categories').select('id, name').eq('id', expense.category_id).single()
       : Promise.resolve({ data: null as { id: string; name: string } | null }),
@@ -33,7 +35,10 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
       .eq('transaction_id', id)
       .maybeSingle(),
     fetchPlanForTransaction(supabase, id),
+    supabase.from('users').select('country').eq('id', expense.user_id).maybeSingle(),
+    supabase.auth.getUser(),
   ]);
+  const { user } = session.data;
   // El nombre que el usuario le puso a la categoría (si es del sistema y la renombró).
   const [category] = categoryRow ? await withCategoryNames(supabase, [categoryRow]) : [];
   const { data: planCard } = plan
@@ -43,6 +48,11 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
         .eq('id', plan.card_id)
         .maybeSingle()
     : { data: null };
+
+  // En un espacio compartido se ven gastos de otras personas: solo su dueño los marca y abre su recibo.
+  const isMine = expense.user_id === user?.id;
+  // La renta que la app conoce es la de El Salvador, en dólares.
+  const canBeDeducted = isMine && (profile?.country ?? 'SV') === 'SV' && expense.currency === 'USD';
 
   const amountFmt = new Intl.NumberFormat('es-SV', {
     style: 'currency',
@@ -109,10 +119,19 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
       </Card>
 
       <Card>
-        <CardContent className="py-5">
+        <CardContent className="space-y-3 py-5">
+          {isMine && expense.receipt_url && <ReceiptPhotoButton transactionId={id} />}
           <AttachmentsSection entityType="transaction" entityId={id} initialAttachments={attachments} />
         </CardContent>
       </Card>
+
+      {canBeDeducted && (
+        <Card>
+          <CardContent className="py-2">
+            <ActivityExpenseSwitch transactionId={id} enabled={expense.is_tax_deductible} />
+          </CardContent>
+        </Card>
+      )}
 
       <Button asChild variant="outline" className="w-full">
         <Link href="/app/gastos">Volver</Link>

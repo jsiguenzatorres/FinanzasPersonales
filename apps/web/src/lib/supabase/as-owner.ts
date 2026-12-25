@@ -18,6 +18,7 @@ const OWNER: Partial<Record<Table, { column: string; shared?: true }>> = {
   income_entries: { column: 'user_id' },
   loan_payments: { column: 'user_id' },
   loan_portfolio: { column: 'user_id' },
+  tax_records: { column: 'user_id' },
   transactions: { column: 'user_id' },
   user_category_overrides: { column: 'user_id' },
 };

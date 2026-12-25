@@ -31,6 +31,12 @@ export type UploadAttachmentResult =
   | { ok: true; attachment: AttachmentRecord }
   | { ok: false; error: string };
 
+function revalidateAttachments() {
+  revalidatePath('/app/gastos');
+  revalidatePath('/app/ingresos');
+  revalidatePath('/app/ingresos/renta', 'layout');
+}
+
 /** Invocada directamente (RPC-style) desde el cliente. Sirve para cualquier entidad. */
 export async function uploadAttachmentAction(formData: FormData): Promise<UploadAttachmentResult> {
   const file = formData.get('file');
@@ -126,8 +132,7 @@ export async function uploadAttachmentAction(formData: FormData): Promise<Upload
     return { ok: false, error: 'No se pudo registrar el archivo.' };
   }
 
-  revalidatePath('/app/gastos');
-  revalidatePath('/app/ingresos');
+  revalidateAttachments();
 
   return { ok: true, attachment };
 }
@@ -156,8 +161,28 @@ export async function deleteAttachmentAction(formData: FormData) {
   await supabase.storage.from('attachments').remove([attachment.storage_path]);
   await supabase.from('attachments').delete().eq('id', attachmentId).eq('user_id', user.id);
 
-  revalidatePath('/app/gastos');
-  revalidatePath('/app/ingresos');
+  revalidateAttachments();
+}
+
+/** Abre la foto que se guardó al leer el recibo de un gasto. */
+export async function getReceiptUrlAction(transactionId: string): Promise<string | null> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: expense } = await supabase
+    .from('transactions')
+    .select('receipt_url')
+    .eq('id', transactionId)
+    .eq('user_id', user.id)
+    .single();
+  // La ruta llega del formulario del gasto: solo se firma si está en la carpeta del usuario.
+  if (!expense?.receipt_url?.startsWith(`${user.id}/`)) return null;
+
+  const { data, error } = await supabase.storage.from('receipts').createSignedUrl(expense.receipt_url, 60 * 10);
+  return error ? null : data.signedUrl;
 }
 
 /**

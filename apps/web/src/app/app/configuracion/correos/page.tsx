@@ -47,7 +47,7 @@ export default async function AutomaticMailsPage() {
             target={{ kind: 'report' }}
             enabled={settings.report}
             label="Mi reporte mensual"
-            description="Tus gastos por fuente y categoría, ingresos, quién te debe y las cuotas que vienen, en PDF."
+            description="Tus gastos por fuente y categoría, ingresos, quién te debe y las cuotas que vienen, en PDF. En marzo y abril te recuerda la declaración de renta."
           />
           <MailSwitch
             target={{ kind: 'statements' }}

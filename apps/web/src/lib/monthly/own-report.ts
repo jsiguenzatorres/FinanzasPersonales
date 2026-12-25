@@ -227,6 +227,8 @@ export function monthlyReportMail(
   currency: string,
   displayName: string,
   unsubscribeUrl: string,
+  /** Un aviso de temporada, antes de la despedida. */
+  note?: string,
 ): { subject: string; html: string } {
   const month = summary.label.toLowerCase();
   const change =
@@ -246,6 +248,7 @@ export function monthlyReportMail(
         { label: 'Te deben', value: money(summary.receivable, currency) },
         { label: 'Cuotas del mes que empieza', value: money(summary.committed, currency) },
       ],
+      note,
       closing: 'En el PDF adjunto está el detalle por fuente y categoría.',
       footer: `Recibes este reporte una vez al mes. Puedes apagarlo en Configuración → Correos automáticos o <a href="${escapeHtml(unsubscribeUrl)}">dejar de recibirlo aquí</a>.`,
     }),
