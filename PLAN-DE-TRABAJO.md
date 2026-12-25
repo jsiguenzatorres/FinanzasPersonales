@@ -637,7 +637,7 @@ Pendiente, en orden sugerido:
 
 | Tarea | Modelo |
 |---|---|
-| Copias automáticas de la base (el plan Free no ofrece copias recuperables) | Opus |
+| Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
 | Términos y privacidad, con revisión legal | Sonnet |
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas), CAPTCHA y verificación en dos pasos | Opus |
 | Aviso automático de errores (Sentry u otro) | Sonnet |

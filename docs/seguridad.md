@@ -101,5 +101,5 @@ $cfg | Select-Object mailer_autoconfirm, disable_signup, smtp_host, mailer_otp_e
   previa del deudor. Lo mismo vale para el estado de cuenta mensual, que lleva un PDF con el detalle de sus préstamos: si
   el titular escribe mal el correo, lo recibe otra persona. El titular recibe copia y puede ver a quién se envía en
   Configuración → Correos automáticos.
-- Los respaldos y la retención de datos dependen del plan de Supabase; el plan Free no ofrece respaldos
-  recuperables.
+- El plan Free de Supabase no ofrece copias recuperables. La copia diaria en el VPS está preparada, sin instalar
+  (`docs/respaldos.md`).
