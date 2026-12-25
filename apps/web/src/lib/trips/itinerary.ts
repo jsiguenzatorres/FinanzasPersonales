@@ -8,6 +8,7 @@ import { generateItineraryInputSchema } from '@flowfinance/shared/schemas';
 import { resolveCatalogItems } from '@/lib/catalogs/queries';
 import { takeAiUse } from '@/lib/finn/daily-limit';
 import { aiPermissionError } from '@/lib/finn/permission';
+import { returnUse, takeQuota } from '@/lib/plans/usage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function generateTripItineraryAction(formData: FormData) {
@@ -61,6 +62,10 @@ export async function generateTripItineraryAction(formData: FormData) {
   const limited = takeAiUse(user!.id, 'itinerary');
   if (limited) redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent(limited));
 
+  const { data: profile } = await supabase.from('users').select('plan, is_superadmin').eq('id', user!.id).single();
+  const quota = await takeQuota(supabase, profile, 'itinerary');
+  if (!quota.ok) redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent(quota.error));
+
   const client = createFinnClient({ apiKey: process.env.GEMINI_API_KEY });
   const prompt = buildTripItineraryPrompt({
     destination: trip!.destination,
@@ -90,6 +95,7 @@ export async function generateTripItineraryAction(formData: FormData) {
       .eq('id', tripId);
   } catch (err) {
     console.error('[WanderFinance itinerary] error:', err);
+    await returnUse(quota.useId);
     redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent('No se pudo generar el itinerario. Intenta de nuevo.'));
   }
 

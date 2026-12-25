@@ -62,6 +62,8 @@ export const MY_DATA = {
   devices: 'user_id',
   billing_customers: 'user_id',
   billing_subscriptions: 'user_id',
+  ai_usage: 'user_id',
+  plan_feedback: 'user_id',
   audit_log: 'user_id',
 } as const satisfies Partial<Record<Table, 'id' | 'user_id' | 'owner_id' | null>>;
 
@@ -79,6 +81,7 @@ export const WITH_SYSTEM_ROWS: ReadonlySet<string> = new Set(['categories']);
 /** Tablas sin columna `id`: tienen pocas filas por usuario y caben en una sola lectura. */
 export const WITHOUT_ID: ReadonlySet<string> = new Set([
   'billing_customers',
+  'plan_feedback',
   'user_category_overrides',
   'user_hidden_categories',
   'user_settings',

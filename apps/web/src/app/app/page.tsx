@@ -238,6 +238,10 @@ export default async function AppHomePage({
         <DebtSection userId={userId} currency={currency} />
       </Suspense>
 
+      <Suspense fallback={null}>
+        <EarlyAccess userId={userId} />
+      </Suspense>
+
       {/* ── Módulos (bento grid) ─────────────────────────────────────── */}
       <div
         className="grid animate-fade-in-up grid-cols-2 gap-3 sm:grid-cols-4"
@@ -301,6 +305,25 @@ export default async function AppHomePage({
         </span>
       </Link>
     </div>
+  );
+}
+
+/** Invita a la encuesta del acceso anticipado hasta que se responda. */
+async function EarlyAccess({ userId }: { userId: string }) {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from('plan_feedback').select('user_id').eq('user_id', userId).maybeSingle();
+  if (data || error) return null;
+  return (
+    <Link
+      href="/app/plan"
+      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm"
+    >
+      <span>
+        <span className="font-medium">Acceso anticipado.</span>{' '}
+        <span className="text-muted-foreground">Cuéntanos si pagarías por Plus.</span>
+      </span>
+      <span className="shrink-0 text-ff-blue">Responder</span>
+    </Link>
   );
 }
 

@@ -196,6 +196,36 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_usage: {
+        Row: {
+          created_at: string
+          feature: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          feature: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          feature?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       alert_rules: {
         Row: {
           channels: NonNullable<Json>
@@ -3231,6 +3261,39 @@ export type Database = {
           },
         ]
       }
+      plan_feedback: {
+        Row: {
+          created_at: string
+          missed_feature: string | null
+          updated_at: string
+          user_id: string
+          would_pay: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          missed_feature?: string | null
+          updated_at?: string
+          user_id: string
+          would_pay: string
+        }
+        Update: {
+          created_at?: string
+          missed_feature?: string | null
+          updated_at?: string
+          user_id?: string
+          would_pay?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_feedback_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recurrings: {
         Row: {
           account_id: string | null
@@ -4784,6 +4847,10 @@ export type Database = {
           p_kind: Database["public"]["Enums"]["transaction_kind"]
         }
         Returns: number
+      }
+      take_ai_use: {
+        Args: { p_feature: string; p_max_day?: number; p_max_month: number }
+        Returns: Json
       }
     }
     Enums: {

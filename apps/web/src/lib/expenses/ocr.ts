@@ -2,11 +2,10 @@
 
 import { randomUUID } from 'node:crypto';
 import { RECEIPT_OCR_PROMPT, receiptOcrSchema, type ReceiptOcrData } from '@flowfinance/finn/prompts/extract-receipt';
-import { getPlanLimits } from '@flowfinance/shared/config';
-import { startOfToday } from '@flowfinance/shared/utils';
 import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { takeAiUse } from '@/lib/finn/daily-limit';
 import { aiPermissionError } from '@/lib/finn/permission';
+import { returnUse, takeQuota } from '@/lib/plans/usage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export type ScanReceiptResult =
@@ -49,27 +48,20 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
     .eq('id', user.id)
     .single();
 
+  // El tope diario es contra el abuso: cuenta también las lecturas que fallan, que no gastan cupo del mes.
   if (!profile?.is_superadmin) {
-    const limit = getPlanLimits(profile?.plan).limits.ocrScansPerDay;
-
-    const { count: todayScans } = await supabase
-      .from('transactions')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .eq('capture_source', 'ocr_receipt')
-      .gte('created_at', startOfToday().toISOString());
-
-    if ((todayScans ?? 0) >= limit) {
-      return {
-        ok: false,
-        error: `Alcanzaste tu límite diario de escaneos (${limit}). Vuelve mañana o captura manual.`,
-      };
-    }
-
-    // Lo anterior cuenta los recibos guardados; esto, también las lecturas que no se guardaron.
-    const limited = takeAiUse(user.id, 'receipt', { max: limit });
+    const limited = takeAiUse(user.id, 'receipt');
     if (limited) return { ok: false, error: limited };
   }
+
+  const quota = await takeQuota(supabase, profile, 'receipt');
+  if (!quota.ok) return { ok: false, error: quota.error };
+
+  // Del cupo del mes solo quedan descontadas las lecturas que salen bien.
+  const failed = async (error: string): Promise<ScanReceiptResult> => {
+    await returnUse(quota.useId);
+    return { ok: false, error };
+  };
 
   const arrayBuffer = await file.arrayBuffer();
   const base64 = Buffer.from(arrayBuffer).toString('base64');
@@ -84,16 +76,16 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
       prompt: RECEIPT_OCR_PROMPT,
     });
   } catch {
-    return { ok: false, error: 'No pude leer el recibo. Intenta con otra foto o captura manual.' };
+    return failed('No pude leer el recibo. Intenta con otra foto o captura manual.');
   }
 
   const parsed = receiptOcrSchema.safeParse(extracted);
   if (!parsed.success) {
-    return { ok: false, error: 'El recibo no se pudo interpretar correctamente. Intenta otra foto.' };
+    return failed('El recibo no se pudo interpretar correctamente. Intenta otra foto.');
   }
 
   if (parsed.data.total <= 0) {
-    return { ok: false, error: 'No detecté un recibo válido en la imagen. Intenta otra foto o captura manual.' };
+    return failed('No detecté un recibo válido en la imagen. Intenta otra foto o captura manual.');
   }
 
   const path = `${user.id}/${randomUUID()}.jpg`;
@@ -102,7 +94,7 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
     .upload(path, arrayBuffer, { contentType: file.type || 'image/jpeg' });
 
   if (uploadError) {
-    return { ok: false, error: 'No se pudo guardar la imagen del recibo.' };
+    return failed('No se pudo guardar la imagen del recibo.');
   }
 
   return { ok: true, data: parsed.data, receiptPath: path };

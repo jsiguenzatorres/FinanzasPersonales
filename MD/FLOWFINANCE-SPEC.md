@@ -309,49 +309,105 @@ Recalculado semanalmente. 30 badges desbloqueables. Desafíos adaptativos genera
 
 ---
 
-## 6. Modelo de Suscripción — 4 Planes
+## 6. Modelo de suscripción: Gratis y Plus
 
-Organizados por **etapa de vida financiera**, no por cantidad de features. Todos los precios en USD (moneda base del sistema). Fuente de verdad en código: [`packages/shared/src/config/plans.ts`](../packages/shared/src/config/plans.ts) — si estos números cambian, cambian ahí primero.
+> **Aprobado el 2026-12-25.** Reemplaza los 4 planes de julio (Free, Starter $4.99, Pro $11.99 y Elite $24.99). Los números
+> salen de [`plans.ts`](../packages/shared/src/config/plans.ts). Todavía no se cobra: la app está en acceso anticipado.
 
-### ⚪ Free — $0
-**Perfil:** Prueba el producto antes de comprometerse.
-**Neto — "Neto Básico":** 5 mensajes/día · 15/mes, funcional y directo, sin ejecutar acciones.
-**Incluye:** Dashboard, registro de gastos/ingresos (manual, foto, voz), 3 escaneos OCR/día, 20 adjuntos de respaldo (100MB total), presupuesto modo Flexible, alertas básicas, FlowScore visible.
-**No incluye:** Préstamos familiares, inversiones, simulador, viajes, modo offline, multi-cuenta, Daily Brief automático.
+**Regla para decidir:** llevar las cuentas a mano es gratis. Se paga lo que cuesta dinero (IA, archivos, correos) o ahorra trabajo.
 
-### 🟢 Starter — "Claridad Financiera" — $4.99/mes ($47.90/año)
-**Perfil:** El que sobrevive quincena a quincena, sin presupuesto formal.
-**Neto — "Tu Compañero":** 30 mensajes/mes (máx 5/día), tono cálido y empático, sin tecnicismos, sin juzgar.
-**Incluye todo lo de Free más:** Neto Daily Brief bajo demanda, 30 escaneos OCR/día, 100 adjuntos de respaldo (500MB total), 5 alertas básicas, 1 cuenta + 2 tarjetas, 3 fuentes de ingreso, 2 metas, 4 reportes, historial 6 meses.
-**No incluye:** Préstamos familiares, inversiones, simulador, viajes, modo offline, multi-cuenta.
+| | Gratis | Plus |
+|---|---|---|
+| Precio con IVA incluido | $0 | **$4.99 al mes o $39.99 al año** |
+| Cuentas, ingresos, gastos, tarjetas, deudas, metas, presupuesto, suscripciones, calendario y patrimonio | Sin límite | Sin límite |
+| Préstamos a familiares, con portal y recordatorios | Sin límite | Sin límite |
+| Calculadora de ISSS, AFP y renta | Sí | Sí |
+| Descargar mis datos y eliminar la cuenta | Sí | Sí |
+| Mensajes a MiCartera | 7 al mes, 5 al día | 300 al mes, 50 al día |
+| Lectura de recibos con foto | 5 al mes | 200 al mes |
+| Itinerarios de viaje con IA | 1 al mes | 10 al mes |
+| Archivos adjuntos | 10 (50 MB) | 1,000 (2 GB) |
+| Préstamos con interés | No | Sí |
+| Inversiones | No | Sí |
+| Comprobantes y resumen anual de la renta | No | Sí |
+| Reportes en PDF y Excel | No | Sí |
+| Estado de cuenta mensual por correo a quien te debe | No | Sí |
 
-### 🔵 Pro — "Control y Crecimiento" — $11.99/mes ($115.10/año) — Plan más popular
-**Perfil:** El que ya controla lo básico y quiere optimizar.
-**Neto — "Tu Asesor Personal":** Mensajes ilimitados (50/día anti-abuso), ejecuta acciones directamente, brief diario + resumen semanal automático, recuerda contexto de conversaciones previas, re-engagement sin culpa.
-**Incluye todo lo de Starter más:** 6 cuentas bancarias, tarjetas ilimitadas, los 3 modos de presupuesto completos (12 alertas, 10 KPIs, 8 reportes), 300 escaneos OCR/día, 500 adjuntos de respaldo (2GB total), **MOD-13 Préstamos Familiares completo**, inversiones básicas, **Simulador 16 escenarios** (Préstamos + Ingresos&Gastos, 20/día), **WanderFinance completo**, deudas propias con estrategias, metas ilimitadas, gamificación completa, modo offline, widget, exportación CSV.
+Los préstamos familiares quedan gratis a propósito: son lo que distingue a la app, y cada portal que recibe un familiar la da a
+conocer.
 
-### 💎 Elite — "Libertad Financiera" — $24.99/mes ($239.90/año)
-**Perfil:** El que construye riqueza, múltiples ingresos, negocio propio.
-**Neto — "Tu Socio Estratégico":** Mensajes ilimitados (100/día anti-abuso) + sesión mensual de planificación profunda, análisis de portafolio con recomendaciones, protocolo de bienestar financiero emocional (detecta estrés sostenido y acompaña sin presión).
-**Incluye todo lo de Pro más:** OCR y simulaciones sin límite práctico, 2,000 adjuntos de respaldo (10GB total), **MOD-14 Mi Cartera con interés**, portafolio alternativo completo (inmuebles, negocio, proyectos), **Simulador 24 escenarios completo** + comparación en paralelo, **MOD-19 Control Fiscal multi-país**, patrimonio neto avanzado + proyección 10 años, hasta 4 usuarios (familia), Modo Asesor B2B (hasta 5 clientes), exportación PDF/Excel/JSON, soporte prioritario <2h.
+### Por qué dos planes y no cuatro
 
-**Descuento anual: 20% en todos los planes de pago.**
+- Starter costaba $4.99 y no abría ninguna función: solo daba más recibos, archivos y 15 mensajes más al mes.
+- Pro y Elite se apoyaban en funciones que no existen: resumen diario, simulador de 16 y 24 escenarios, modo sin conexión, modo
+  asesor y soporte en menos de 2 horas.
+- Con pocos usuarios, cuatro planes reparten los datos y no dejan ver qué se paga. Un tercer plan se agrega cuando alguien lo pida.
 
-### Análisis de costos (COGS) — por qué estos precios son sostenibles
+### Cuánto cuesta cada usuario
 
-Los dos costos variables reales del sistema son Gemini API (OCR + chat Neto) y Supabase Storage (adjuntos + recibos). Con precios vigentes a jul-2026:
+Costos medidos en [`docs/modelos-ia.md`](../docs/modelos-ia.md), si la persona gasta **todo** su cupo:
 
-- **Gemini 2.5 Flash:** $0.30 / 1M tokens de entrada, $2.50 / 1M tokens de salida. Una imagen comprimida (~2000px) consume ~1,300-2,500 tokens de entrada. Un escaneo OCR completo (imagen + respuesta JSON estructurada) cuesta **~$0.0015 USD** — un mensaje de chat Neto típico, aún menos.
-- **Supabase Storage:** ~$0.021 / GB / mes en overage (el plan Pro de Supabase ya incluye 100GB). El cupo más alto (Elite: 10GB/usuario) cuesta en el peor caso **~$0.21 USD/mes** si un usuario individual llegara a llenarlo por completo.
-- **Peor caso teórico Pro** (300 OCR/día × 30 días, el techo, no el uso esperado): ~$13.50/mes en Gemini — un escenario de abuso extremo, no el comportamiento real de un usuario de finanzas personales (que escanea unos pocos recibos por semana). El techo existe para limitar abuso, no representa el costo esperado.
-- **Conclusión:** con uso real (no el techo máximo), el costo variable por usuario activo es de centavos, muy por debajo de cualquiera de los precios propuestos — el margen viene principalmente de infraestructura fija (Supabase, Vercel) que se amortiza entre todos los usuarios, no de estos costos variables. Los precios existentes ($4.99 / $11.99 / $24.99) se mantienen sin cambios; se valida que son sostenibles.
+| Al mes | Gratis | Plus |
+|---|---|---|
+| Asistente ($0.002 por mensaje) | $0.01 | $0.60 |
+| Recibos ($0.00011 cada uno) | menos de $0.01 | $0.02 |
+| Itinerarios (hasta $0.025 cada uno) | $0.025 | $0.25 |
+| Archivos ($0.0213 por GB) | menos de $0.01 | $0.04 |
+| **Total** | **$0.04** | **$0.92** |
 
-*Nota: precios de Gemini y Supabase verificados vía búsqueda web en jul-2026 — revalidar si pasa mucho tiempo, las APIs de IA cambian de precio con frecuencia.*
+No incluye las notas de voz ni las respuestas en audio, que no se han medido, ni el 5.5 % que cobra OpenRouter al comprar saldo.
+El precio del itinerario con Google Maps depende del modelo y está por confirmar.
 
-### Estrategia de upgrade vía Neto (sin presionar al usuario)
+**Lo que queda por cada Plus:** de $4.99, tras el IVA (13 %) y Wompi (3.5 %), quedan unos **$4.24 al mes**; en el pago anual,
+$2.83. Falta restar la IA y el impuesto sobre la renta.
 
-- **Día 45 (Starter→Pro)**: Neto menciona el FlowScore que subió y sugiere organizar préstamos familiares que el usuario tiene pendientes.
-- **Día 90 (Pro→Elite)**: Neto menciona los ingresos pasivos generados y sugiere evaluar la cartera de préstamos con interés y la optimización fiscal.
+**Costo fijo:** Supabase Pro cuesta $25 al mes y lo cubren unas 8 personas en Plus mensual, aun gastando todo su cupo. Con el
+plan gratuito de Supabase hay 1 GB de archivos para todos (unas 20 personas con sus 50 MB llenos), sin copias automáticas, y el
+proyecto se pausa tras una semana sin uso.
+
+### Cómo se cobra en El Salvador
+
+| Opción | Comisión en $4.99 | Resultado |
+|---|---|---|
+| **Wompi (Banco Agrícola)** | 3.5 %, sin mensualidad: $0.17 | **Recomendada.** Su API tiene enlaces de pago recurrentes |
+| Paddle | 5 % + $0.50: $0.75 | Para vender fuera del país. Preguntar antes si aceptan esta app |
+| Stripe | — | El Salvador no está en su lista de países |
+
+Por confirmar con Wompi: si avisa cada cobro recurrente a la app, cómo se cancela por API y qué pasa si la tarjeta falla. El plan
+anual sería un pago único. La factura electrónica y el derecho de retracto van con el contador y el abogado.
+
+### Etapa de sondeo, antes de cobrar
+
+1. Todos los módulos quedan abiertos, con el aviso «acceso anticipado: algunas funciones serán de pago».
+2. La IA y los archivos usan los cupos del plan Gratis para todos: 100 personas que los agoten cuestan unos $4 al mes.
+3. La clave de OpenRouter lleva tope mensual y es exclusiva de la app; la de Gemini necesita el suyo.
+4. Se pregunta en la app qué función echarían de menos y si pagarían $4.99.
+5. Se empieza a cobrar cuando unas 30 personas usen la app cada semana y al menos 10 digan que pagarían. Son cifras de arranque,
+   no un dato medido.
+
+### Reglas al pasar de un plan a otro
+
+- El cobro se avisa con 30 días. Quien ya usaba la app recibe 3 meses de Plus sin costo.
+- Al volver a Gratis **no se borra ni se esconde nada**: lo de Plus queda en solo lectura y se puede descargar.
+- Un préstamo con interés ya registrado sigue aceptando abonos, para no dejar cuentas a medias.
+- Si se pasa del cupo de archivos, se conservan todos; solo no se suben más.
+
+### En el código
+
+`free` es Gratis y `pro` es Plus; `starter` y `elite` quedan sin usar, así que no hace falta cambiar el tipo `plan_tier`.
+
+- **Cupos mensuales** (mensajes, recibos, itinerarios): tabla `ai_usage`, que el usuario lee pero no puede escribir ni borrar, y
+  la función `take_ai_use`, que comprueba y anota en un paso. Si el modelo falla, la app devuelve el uso. El mes es el de
+  El Salvador. Código en `apps/web/src/lib/plans/`.
+- **Tope diario contra el abuso:** `daily-limit.ts`, en memoria. Las notas de voz y el audio solo tienen este.
+- **Encuesta:** tabla `plan_feedback`, una respuesta por persona; el administrador ve los totales en la pantalla de usuarios.
+- **Falta:** los candados de los módulos Plus (van cuando se empiece a cobrar) y el cobro. Las tablas `billing_*` están hechas
+  para Stripe y piden una migración para Wompi.
+
+Fuentes, consultadas el 2026-12-25: [Wompi](https://wompi.sv/),
+[enlaces recurrentes de Wompi](https://docs.wompi.sv/metodos-api/crear-enlace-pago-recurrentes.md),
+[Paddle](https://www.paddle.com/pricing), [Stripe](https://stripe.com/global), [Supabase](https://supabase.com/pricing.md),
+[OpenRouter](https://openrouter.ai/docs/faq), [Gemini](https://aistudio.google.com/docs/pricing).
 
 ### Fuentes de ingreso adicionales (Fase 3)
 - Marketplace transparente (comisión solo cuando genuinamente conviene al usuario)

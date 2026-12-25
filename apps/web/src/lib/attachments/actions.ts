@@ -87,14 +87,14 @@ export async function uploadAttachmentAction(formData: FormData): Promise<Upload
     if (currentCount >= quota.maxCount) {
       return {
         ok: false,
-        error: `Alcanzaste el límite de ${quota.maxCount} archivos adjuntos de tu plan. Elimina alguno o mejora tu plan.`,
+        error: `Alcanzaste el límite de ${quota.maxCount} archivos adjuntos de tu plan. Elimina alguno para subir otro.`,
       };
     }
     if (currentBytes + file.size > quota.maxTotalBytes) {
       const quotaMb = Math.round(quota.maxTotalBytes / (1024 * 1024));
       return {
         ok: false,
-        error: `Alcanzaste el límite de almacenamiento de tu plan (${quotaMb}MB). Elimina algún adjunto o mejora tu plan.`,
+        error: `Alcanzaste el límite de almacenamiento de tu plan (${quotaMb}MB). Elimina algún adjunto para subir otro.`,
       };
     }
   }

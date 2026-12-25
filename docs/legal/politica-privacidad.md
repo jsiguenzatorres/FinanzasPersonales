@@ -16,6 +16,7 @@ Delegado de protección de datos: `[nombre]`, `[correo]`.
 - **Archivos:** fotos de recibos y comprobantes.
 - **Personas a las que prestas o con las que compartes:** nombre, correo y lo que te deben.
 - **Lo que hablas con MiCartera**, nuestro asistente.
+- **Cuántas veces usas las funciones de inteligencia artificial**, para aplicar los cupos, y tu respuesta a la encuesta de planes.
 - **Datos técnicos** mínimos para que el servicio funcione, como la dirección IP y los errores.
 
 Tus finanzas pueden revelar aspectos de tu vida privada. Las tratamos con el cuidado que la ley pide para los datos

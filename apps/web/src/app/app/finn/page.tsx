@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { getPlanLimits } from '@flowfinance/shared/config';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { FINN_NAME_BY_PLAN } from '@flowfinance/finn/prompts/system';
 import { AI_SETTINGS_PATH, readAiEnabled } from '@/lib/finn/permission';
+import { readMonthUsage } from '@/lib/plans/usage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { VoiceMessageForm } from '@/components/finn/voice-message-form';
 import { AssistantMark } from '@/components/finn/assistant-mark';
@@ -25,10 +27,13 @@ export default async function FinnPage({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [{ data: profile }, aiEnabled] = await Promise.all([
-    supabase.from('users').select('plan').eq('id', user!.id).single(),
+  const [{ data: profile }, aiEnabled, used] = await Promise.all([
+    supabase.from('users').select('plan, is_superadmin').eq('id', user!.id).single(),
     readAiEnabled(supabase, user!.id),
+    readMonthUsage(supabase, user!.id),
   ]);
+  const monthly = getPlanLimits(profile?.plan).limits.finnMessagesPerMonth;
+  const left = profile?.is_superadmin ? null : Math.max(0, monthly - used.message);
 
   const role = FINN_NAME_BY_PLAN[profile?.plan ?? 'free'];
 
@@ -51,6 +56,11 @@ export default async function FinnPage({
         <div>
           <h1 className="font-display text-2xl">MiCartera</h1>
           <p className="text-sm text-muted-foreground">{role ? `${role} · ` : ''}Pregúntale sobre tus finanzas reales</p>
+          {left !== null && (
+            <Link href="/app/plan" className="text-xs text-ff-blue underline-offset-4 hover:underline">
+              Te quedan {left} de {monthly} mensajes este mes
+            </Link>
+          )}
         </div>
       </div>
 

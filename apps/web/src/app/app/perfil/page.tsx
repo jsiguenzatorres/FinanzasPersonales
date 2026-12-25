@@ -1,15 +1,11 @@
+import Link from 'next/link';
+import { getPlanLimits } from '@flowfinance/shared/config';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Label, Input } from '@flowfinance/ui';
 import { User, Lock } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { updatePasswordAction } from '@/lib/auth/actions';
 import { SubmitButton } from '@/components/submit-button';
 import { InstallCard } from '@/components/pwa/install-card';
-
-const PLAN_LABELS: Record<string, string> = {
-  free: 'Gratis',
-  plus: 'Plus',
-  pro: 'Pro',
-};
 
 export default async function ProfilePage() {
   const supabase = await createSupabaseServerClient();
@@ -34,8 +30,11 @@ export default async function ProfilePage() {
           </div>
           <CardTitle className="text-base">Tu cuenta</CardTitle>
           <CardDescription>
-            {profile?.display_name} · {profile?.email} · Plan {PLAN_LABELS[profile?.plan ?? 'free']}
+            {profile?.display_name} · {profile?.email} · Plan {getPlanLimits(profile?.plan).displayName}
           </CardDescription>
+          <Link href="/app/plan" className="mt-2 w-fit text-sm text-ff-blue underline-offset-4 hover:underline">
+            Ver tus cupos y los planes
+          </Link>
         </CardHeader>
       </Card>
 

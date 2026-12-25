@@ -1,46 +1,43 @@
 'use client';
 
 import Link from 'next/link';
+import { PLANS } from '@flowfinance/shared/config';
 import { Button, cn } from '@flowfinance/ui';
+import { PLUS_MODULES } from '@/lib/plans/features';
 import { Reveal, RevealGroup, RevealItem } from './reveal';
 
-const PLANS = [
+const CARDS = [
   {
-    name: 'Free',
+    name: PLANS.free.displayName,
     price: '$0',
     period: '',
-    description: 'Prueba el producto antes de comprometerte',
-    features: ['5 mensajes MiCartera/día', '3 escaneos OCR/día', '20 adjuntos de respaldo', 'Presupuesto flexible'],
-    featured: false,
-  },
-  {
-    name: 'Starter',
-    price: '$4.99',
-    period: '/mes',
-    description: 'Claridad Financiera',
-    features: ['30 mensajes MiCartera/mes', '30 escaneos OCR/día', '100 adjuntos', 'MiCartera Daily Brief'],
-    featured: false,
-  },
-  {
-    name: 'Pro',
-    price: '$11.99',
-    period: '/mes',
-    description: 'Control y Crecimiento',
+    description: 'Lleva tus cuentas sin pagar',
     features: [
-      'MiCartera ilimitado',
-      'Préstamos familiares completo',
-      'Simulador 16 escenarios',
-      '6 cuentas + tarjetas ilimitadas',
+      'Cuentas, gastos, tarjetas, deudas, metas y presupuesto sin límite',
+      'Préstamos familiares, con portal y recordatorios',
+      'Calculadora de ISSS, AFP y renta',
+      `${PLANS.free.limits.finnMessagesPerMonth} mensajes a MiCartera al mes`,
+      `${PLANS.free.limits.receiptsPerMonth} recibos leídos con foto al mes`,
+      `${PLANS.free.limits.itinerariesPerMonth} itinerario de viaje al mes`,
+      `${PLANS.free.limits.attachments.maxCount} archivos adjuntos`,
     ],
-    featured: true,
+    action: 'Crear cuenta gratis',
+    featured: false,
   },
   {
-    name: 'Elite',
-    price: '$24.99',
+    name: PLANS.plus.displayName,
+    price: `$${PLANS.plus.priceMonthlyUsd}`,
     period: '/mes',
-    description: 'Libertad Financiera',
-    features: ['Préstamos con interés', 'Estimación de renta (El Salvador)', 'Hasta 4 usuarios', 'Soporte prioritario'],
-    featured: false,
+    description: `o $${PLANS.plus.priceAnnualUsd} al año · IVA incluido`,
+    features: [
+      'Todo lo de Gratis',
+      `${PLANS.plus.limits.finnMessagesPerMonth} mensajes a MiCartera al mes`,
+      `${PLANS.plus.limits.receiptsPerMonth} recibos con foto y ${PLANS.plus.limits.itinerariesPerMonth} itinerarios al mes`,
+      `${PLANS.plus.limits.attachments.maxCount.toLocaleString('en-US')} archivos adjuntos`,
+      ...PLUS_MODULES,
+    ],
+    action: 'Empezar gratis',
+    featured: true,
   },
 ];
 
@@ -53,11 +50,11 @@ export function Pricing() {
           <h2 className="mt-4 font-display text-4xl tracking-tight text-landing-ink sm:text-5xl">
             Empieza gratis, crece cuando lo necesites
           </h2>
-          <p className="mt-4 text-lg text-landing-ink-soft">Sin letra pequeña. Cancela cuando quieras.</p>
+          <p className="mt-4 text-lg text-landing-ink-soft">Hoy estamos en acceso anticipado: no se cobra nada y todas las funciones están abiertas.</p>
         </Reveal>
 
-        <RevealGroup className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4" stagger={0.07}>
-          {PLANS.map((plan) => (
+        <RevealGroup className="mx-auto mt-16 grid max-w-3xl gap-5 sm:grid-cols-2" stagger={0.07}>
+          {CARDS.map((plan) => (
             <RevealItem key={plan.name}>
               <div
                 className={cn(
@@ -69,7 +66,7 @@ export function Pricing() {
               >
                 {plan.featured && (
                   <span className="mb-4 inline-flex w-fit items-center rounded-full bg-landing-terracotta/15 px-3 py-1 font-mono text-[11px] text-landing-terracotta">
-                    Más popular
+                    Próximamente
                   </span>
                 )}
                 <p className="font-display text-lg text-landing-ink">{plan.name}</p>
@@ -97,7 +94,7 @@ export function Pricing() {
                       : 'border border-landing-ink/20 bg-transparent text-landing-ink hover:bg-landing-ink/5',
                   )}
                 >
-                  <Link href="/signup">Empezar</Link>
+                  <Link href="/signup">{plan.action}</Link>
                 </Button>
               </div>
             </RevealItem>

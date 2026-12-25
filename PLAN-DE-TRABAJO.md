@@ -68,7 +68,7 @@ Monorepo con **pnpm workspaces** + **Turborepo**.
   - Dominio `flowfinance.app` apuntando al VPS (A record)
   - Subdominios: `app.flowfinance.app` (web), `api.flowfinance.app` (Fase 2)
 - [ ] Cuenta Google AI Studio + API key Gemini (variable de entorno, NUNCA en repo)
-- [ ] Cuenta Stripe México (modo test)
+- [ ] Cuenta de comercio en Wompi El Salvador, cuando se vaya a cobrar
 - [ ] Cuenta Resend (emails transaccionales)
 - [ ] GitHub Actions:
   - Lint + test + build en cada PR
@@ -661,6 +661,7 @@ Corregido:
 - [x] Quien solo usa el portal puede eliminar su acceso
 - [x] Comprobantes de gastos deducibles por año, gastos de la actividad y documentos del año
 - [x] Recordatorio de la declaración de renta en marzo y abril
+- [x] Planes Gratis y Plus: cupos mensuales, página de precios, pantalla «Tu plan» y encuesta (`MD/FLOWFINANCE-SPEC.md` §6)
 
 Pendiente, en orden sugerido:
 
@@ -671,9 +672,9 @@ Pendiente, en orden sugerido:
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
-| Decidir cuántos archivos incluye cada plan: el gratuito permite 20, pocos para las facturas de un año (`mod-19-fiscal.md` §6) | Opus |
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
-| Definir qué incluye el plan gratuito. Los mensajes a MiCartera ya están limitados; falta decidir qué módulos son de pago, porque hoy todos están abiertos | Fable/Opus |
+| Candados de los módulos Plus, con solo lectura al volver a Gratis | Opus |
+| Cobro con Wompi: cuenta del comercio (usuario), migración de `billing_*`, avisos de pago y cancelación | Fable/Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 
@@ -723,12 +724,8 @@ Mejoras propuestas, en orden de valor para el esfuerzo que piden:
 - FINN pregunta: ¿cuánto ganas?, ¿qué tarjetas tienes?, ¿metas?, etc.
 - Crea registros en BDD mientras conversa
 
-### Monetización (Stripe)
-- 4 planes: Free (gratis) · Starter $4.99 USD · Pro $11.99 USD · Elite $24.99 USD
-- Stripe Checkout + Customer Portal
-- Webhooks en Edge Function para actualizar `users.plan`
-- Trial 14 días sin tarjeta
-- Política de degradación al downgrade
+### Monetización
+Stripe no opera en El Salvador. Planes, cobro con Wompi y reglas de cambio: `MD/FLOWFINANCE-SPEC.md` §6 (propuesta).
 
 ### Seguridad y UX final MVP
 - WebAuthn (biometría web con Touch ID / Windows Hello)
@@ -742,7 +739,7 @@ Mejoras propuestas, en orden de valor para el esfuerzo que piden:
 - Form de feedback in-app
 - Métricas: activación (primera transacción), retención D7/D30, NPS
 
-**Entregable Fase 1:** Producto vendible con primeros usuarios pagando. 7 módulos funcionales + FINN básico + Stripe + PWA.
+**Entregable Fase 1:** Producto vendible con primeros usuarios pagando. 7 módulos funcionales + FINN básico + cobro + PWA.
 
 ---
 
@@ -871,7 +868,7 @@ Mejoras propuestas, en orden de valor para el esfuerzo que piden:
 | Costo Gemini se dispara | Media | Flash-Lite para tareas simples · prompt caching · límites por plan estrictos |
 | OCR no funciona bien con recibos mexicanos | Media | Probar con 50 recibos reales en Semana 4. Plan B: tesseract OCR + post-proceso |
 | Usuarios no confían en app de finanzas nueva | Alta | Sección de seguridad muy visible · open source partes no críticas · auditoría externa Fase 3 |
-| Stripe México fricciones | Baja | Tener MercadoPago como respaldo |
+| Wompi no cubre algún caso (avisos de cobro, ventas fuera del país) | Media | Paddle como respaldo |
 | Schema necesita cambios mayores | Media-alta | Diseño revisado por 2da persona antes de Fase 1 |
 
 ---
