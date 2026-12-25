@@ -16,6 +16,7 @@ import {
   type PivotMeasure,
   type TimeGrain,
 } from '@flowfinance/shared/utils';
+import { hasInstallments } from '@/lib/installments/terms';
 import { ME_KEY } from './facts';
 
 /** Todo lo que el usuario puede elegir en el panel. Cada tarjeta se calcula a partir de este único estado. */
@@ -48,7 +49,8 @@ export const DIMENSION_LABELS: Record<PivotDimension, string> = {
   category: 'Categoría',
   group: 'Grupo',
   moneyClass: 'Necesidad o deseo',
-  payment: 'Cuenta o tarjeta',
+  payment: 'Fuente utilizada',
+  terms: 'Forma de pago',
   merchant: 'Comercio',
   weekday: 'Día de la semana',
   space: 'Espacio',
@@ -62,6 +64,7 @@ export const GROUP_DIMENSIONS = [
   'category',
   'group',
   'payment',
+  'terms',
   'merchant',
   'moneyClass',
   'weekday',
@@ -69,6 +72,18 @@ export const GROUP_DIMENSIONS = [
   'person',
   'flow',
 ] as const satisfies readonly FactDimension[];
+
+/** Solo se ofrecen las variables que separan algo: con un único espacio, sin cuotas o viendo solo lo propio, sobran. */
+export function usefulDimensions(
+  labels: Record<FactDimension, Record<string, string>>,
+  scope: DebtScope,
+): FactDimension[] {
+  return GROUP_DIMENSIONS.filter((dimension) => {
+    if (dimension === 'space') return Object.keys(labels.space).length > 1;
+    if (dimension === 'terms') return hasInstallments(Object.keys(labels.terms));
+    return dimension !== 'person' || scope !== 'own';
+  });
+}
 
 export const MEASURE_LABELS: Record<PivotMeasure, string> = {
   expense: 'Gastos',
@@ -121,8 +136,12 @@ function oneOf<T extends string>(options: readonly T[], value: string | null): T
 }
 
 /** Lee el estado de la dirección de la página. Lo que no se entiende se ignora y queda en su valor inicial. */
-export function parseState(params: URLSearchParams, today: string): PanelState {
-  const state = initialState(today);
+export function parseState(
+  params: URLSearchParams,
+  today: string,
+  base: PanelState = initialState(today),
+): PanelState {
+  const state = { ...base, filters: { ...base.filters } };
 
   const [unit, from, to] = (params.get('p') ?? '').split('~');
   if (unit === 'custom' && isIsoDate(from) && isIsoDate(to) && from <= to) {
@@ -137,8 +156,8 @@ export function parseState(params: URLSearchParams, today: string): PanelState {
   state.grain = oneOf(TIME_GRAINS, params.get('d'));
   state.measure = oneOf(PIVOT_MEASURES, params.get('m')) ?? state.measure;
   state.groupBy = oneOf(GROUP_DIMENSIONS, params.get('g')) ?? state.groupBy;
-  state.detailBy = oneOf(dimensions, params.get('g2'));
-  state.columnBy = oneOf(dimensions, params.get('c'));
+  if (params.has('g2')) state.detailBy = oneOf(dimensions, params.get('g2'));
+  if (params.has('c')) state.columnBy = oneOf(dimensions, params.get('c'));
   for (const dimension of FACT_DIMENSIONS) {
     const values = [...new Set(params.getAll(`f.${dimension}`).filter(Boolean))];
     if (values.length > 0) state.filters[dimension] = values;
@@ -147,8 +166,11 @@ export function parseState(params: URLSearchParams, today: string): PanelState {
 }
 
 /** Escribe solo lo que difiere del inicio, así la dirección queda limpia si no se ha tocado nada. */
-export function serializeState(state: PanelState, today: string): URLSearchParams {
-  const base = initialState(today);
+export function serializeState(
+  state: PanelState,
+  today: string,
+  base: PanelState = initialState(today),
+): URLSearchParams {
   const params = new URLSearchParams();
   if (state.scope !== base.scope) params.set('o', state.scope);
   const { unit, from, to } = state.period;
@@ -161,8 +183,9 @@ export function serializeState(state: PanelState, today: string): URLSearchParam
   if (state.grain) params.set('d', state.grain);
   if (state.measure !== base.measure) params.set('m', state.measure);
   if (state.groupBy !== base.groupBy) params.set('g', state.groupBy);
-  if (state.detailBy) params.set('g2', state.detailBy);
-  if (state.columnBy) params.set('c', state.columnBy);
+  // «no»: quitó a propósito un nivel con el que la pantalla se abre.
+  if (state.detailBy !== base.detailBy) params.set('g2', state.detailBy ?? 'no');
+  if (state.columnBy !== base.columnBy) params.set('c', state.columnBy ?? 'no');
   for (const dimension of FACT_DIMENSIONS) {
     for (const value of state.filters[dimension] ?? []) params.append(`f.${dimension}`, value);
   }

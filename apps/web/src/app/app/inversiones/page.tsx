@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { Card, CardContent, Button } from '@flowfinance/ui';
 import { ChartCandlestick } from 'lucide-react';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const TYPE_LABELS: Record<string, string> = {
@@ -27,13 +30,54 @@ export default async function InvestmentsPage() {
   const totalInvested = (investments ?? []).reduce((sum, i) => sum + (i.total_invested ?? 0), 0);
   const totalPnl = totalValue - totalInvested;
 
+  const buildReport = (rows: NonNullable<typeof investments>): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Inversiones',
+        columns: [
+          { label: 'Inversión', type: 'text' },
+          { label: 'Tipo', type: 'text' },
+          { label: 'Unidades', type: 'count' },
+          { label: 'Invertido', type: 'money' },
+          { label: 'Valor actual', type: 'money' },
+          { label: 'Ganancia o pérdida', type: 'money' },
+        ],
+        rows: rows.map((i) => ({
+          currency: i.currency,
+          cells: [
+            i.ticker ? `${i.name} (${i.ticker})` : i.name,
+            TYPE_LABELS[i.type] ?? i.type,
+            i.quantity,
+            i.total_invested ?? 0,
+            i.current_value ?? 0,
+            (i.current_value ?? 0) - (i.total_invested ?? 0),
+          ],
+        })),
+      },
+      [3, 4, 5],
+    );
+    return {
+      title: 'Inversiones',
+      fileName: 'inversiones',
+      kpis: [
+        ...totalKpis('Valor total', table, 4),
+        ...totalKpis('Ganancia o pérdida', table, 5),
+      ],
+      tables: [table],
+    };
+  };
+  const report = investments?.length ? buildReport(investments) : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Inversiones</h1>
-        <Button asChild>
-          <Link href="/app/inversiones/nueva">+ Agregar</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/inversiones/nueva">+ Agregar</Link>
+          </Button>
+        </div>
       </div>
 
       {investments && investments.length > 0 && (

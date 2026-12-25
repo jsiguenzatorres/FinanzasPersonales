@@ -3,10 +3,8 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import {
-  OTHER_KEY,
   measureValue,
   percentChange,
-  periodShortLabel,
   type Aggregate,
   type PivotDimension,
   type PivotMeasure,
@@ -15,23 +13,17 @@ import {
   type TimeGrain,
 } from '@flowfinance/shared/utils';
 import { cn } from '@flowfinance/ui';
-import type { PanelLabels } from '@/lib/dashboard/panel/facts';
+import { memberLabel, type PanelLabels } from '@/lib/dashboard/panel/facts';
 import { Delta } from './delta';
 
 const VISIBLE = 8;
+/** Del segundo nivel se muestran menos, para que el primero no se pierda de vista. */
+const VISIBLE_CHILDREN = 5;
 
-export function memberLabel(
-  key: string,
-  dimension: PivotDimension,
-  labels: PanelLabels,
-  grain: TimeGrain,
-): string {
-  if (key === OTHER_KEY) return 'Otros';
-  if (dimension === 'time') return periodShortLabel(key, grain);
-  return labels[dimension][key] ?? key;
-}
-
-/** Resumen agrupado: filas que se abren en un segundo nivel, y columnas opcionales para comparar lado a lado. */
+/**
+ * Resumen agrupado: los dos niveles a la vista (cada grupo se puede cerrar) y columnas opcionales para comparar lado a
+ * lado.
+ */
 export function SummaryTable({
   table,
   columnBy,
@@ -48,14 +40,15 @@ export function SummaryTable({
   measure: PivotMeasure;
   grain: TimeGrain;
   labels: PanelLabels;
-  /** Valor de cada fila principal en el período anterior, con los mismos días transcurridos. */
-  previous: ReadonlyMap<string, { current: number; previous: number }>;
+  /** Valor de cada fila principal en el período anterior; sin él se muestra qué parte del total es cada una. */
+  previous?: ReadonlyMap<string, { current: number; previous: number }>;
   rowTitle: string;
   format: (value: number) => string;
   /** Muestra los movimientos que suman una celda. */
   onOpen: (path: string[], column: string | null, title: string) => void;
 }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [complete, setComplete] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
 
   if (table.rows.length === 0) {
@@ -68,6 +61,8 @@ export function SummaryTable({
 
   const value = (agg: Aggregate | undefined) => (agg ? measureValue(agg, measure) : null);
   const rows = expanded ? table.rows : table.rows.slice(0, VISIBLE);
+  const total = measureValue(table.total, measure);
+  const extraColumn = !columnBy && (previous !== undefined || total > 0);
   const columnTitle = (key: string) => memberLabel(key, columnBy!, labels, grain);
 
   const cell = (
@@ -93,9 +88,11 @@ export function SummaryTable({
   const renderRow = (node: PivotNode, depth: number): React.ReactNode[] => {
     const id = node.path.join('/');
     const name = memberLabel(node.key, node.dimension, labels, grain);
-    const isOpen = open.has(id);
+    const isOpen = !closed.has(id);
     const hasChildren = node.children.length > 0;
-    const before = depth === 0 ? previous.get(node.key) : undefined;
+    const before = depth === 0 ? previous?.get(node.key) : undefined;
+    const children = complete.has(id) ? node.children : node.children.slice(0, VISIBLE_CHILDREN);
+    const hidden = node.children.length - children.length;
     return [
       <tr key={id} className={cn('border-t border-border', depth > 0 && 'bg-muted/30')}>
         <th
@@ -112,7 +109,7 @@ export function SummaryTable({
               type="button"
               aria-expanded={isOpen}
               onClick={() =>
-                setOpen((current) => {
+                setClosed((current) => {
                   const next = new Set(current);
                   if (!next.delete(id)) next.add(id);
                   return next;
@@ -127,11 +124,11 @@ export function SummaryTable({
                 )}
                 aria-hidden="true"
               />
-              <span className="line-clamp-2">{name}</span>
+              <span className="line-clamp-4 break-words">{name}</span>
             </button>
           ) : (
             <span className={cn('flex min-h-10 items-center', depth === 0 && 'font-medium')}>
-              <span className="line-clamp-2">{name}</span>
+              <span className="line-clamp-4 break-words">{name}</span>
             </span>
           )}
         </th>
@@ -143,8 +140,13 @@ export function SummaryTable({
         <td className={cn('whitespace-nowrap py-1 text-right', columnBy && 'font-medium')}>
           {cell(node.total, node.path, null, name)}
         </td>
-        {!columnBy && (
+        {extraColumn && (
           <td className="w-[4.5rem] whitespace-nowrap py-1 pl-1 text-right">
+            {!previous && (
+              <span className="font-mono text-xs text-muted-foreground">
+                {Math.round((measureValue(node.total, measure) / total) * 100)}%
+              </span>
+            )}
             {before && (
               <Delta
                 change={percentChange(before.current, before.previous)}
@@ -155,7 +157,22 @@ export function SummaryTable({
           </td>
         )}
       </tr>,
-      ...(isOpen ? node.children.flatMap((child) => renderRow(child, depth + 1)) : []),
+      ...(isOpen ? children.flatMap((child) => renderRow(child, depth + 1)) : []),
+      ...(isOpen && hidden > 0
+        ? [
+            <tr key={`${id}/más`} className="bg-muted/30">
+              <td colSpan={table.columns.length + 3} className="py-0.5 pl-5">
+                <button
+                  type="button"
+                  onClick={() => setComplete((current) => new Set(current).add(id))}
+                  className="min-h-10 rounded-md px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  Ver {hidden} más de {name}
+                </button>
+              </td>
+            </tr>,
+          ]
+        : []),
     ];
   };
 
@@ -183,9 +200,9 @@ export function SummaryTable({
               <th scope="col" className="px-2 py-2 text-right font-medium">
                 Total
               </th>
-              {!columnBy && (
+              {extraColumn && (
                 <th scope="col" className="py-2 pl-1 text-right font-medium">
-                  vs. antes
+                  {previous ? 'vs. antes' : '% del total'}
                 </th>
               )}
             </tr>
@@ -204,7 +221,7 @@ export function SummaryTable({
               <td className="whitespace-nowrap py-1 text-right">
                 {cell(table.total, [], null, 'Total')}
               </td>
-              {!columnBy && <td />}
+              {extraColumn && <td />}
             </tr>
           </tfoot>
         </table>

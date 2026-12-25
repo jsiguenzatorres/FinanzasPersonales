@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { BadgePercent } from 'lucide-react';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { portalUrlLabel } from '@/lib/portal/portal-url';
 
@@ -32,13 +35,51 @@ export default async function LoanPortfolioPage() {
   const active = (loans ?? []).filter((l) => l.status === 'active');
   const totalPending = active.reduce((sum, l) => sum + l.balance_pending, 0);
 
+  const buildReport = (rows: NonNullable<typeof loans>): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Préstamos con interés',
+        columns: [
+          { label: 'Persona', type: 'text' },
+          { label: 'Interés mensual', type: 'text' },
+          { label: 'Plazo', type: 'text' },
+          { label: 'Estado', type: 'text' },
+          { label: 'Total a cobrar', type: 'money' },
+          { label: 'Pendiente', type: 'money' },
+        ],
+        rows: rows.map((l) => ({
+          currency: l.currency,
+          cells: [
+            l.borrower_name,
+            `${l.interest_rate_monthly} %`,
+            `${l.term_months} meses`,
+            STATUS_LABELS[l.status] ?? l.status,
+            l.total_to_collect,
+            l.balance_pending,
+          ],
+        })),
+      },
+      [4, 5],
+    );
+    return {
+      title: 'Mi cartera',
+      fileName: 'mi-cartera',
+      kpis: totalKpis('Pendiente de cobrar', table, 5),
+      tables: [table],
+    };
+  };
+  const report = loans?.length ? buildReport(loans) : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Mi Cartera</h1>
-        <Button asChild>
-          <Link href="/app/mi-cartera/nuevo">+ Nuevo préstamo</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/mi-cartera/nuevo">+ Nuevo préstamo</Link>
+          </Button>
+        </div>
       </div>
 
       {active.length > 0 && (

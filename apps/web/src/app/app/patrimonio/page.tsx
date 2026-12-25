@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { LineChart, Wallet, TrendingDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { DebtReport } from '@/components/debts/debt-report';
-import { loadDebtOverview } from '@/lib/debts/overview';
+import { ExportButton } from '@/components/export-button';
+import { DEBT_KIND_META, loadDebtOverview } from '@/lib/debts/overview';
+import type { Report, ReportRow } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { takeSnapshotAction } from '@/lib/net-worth/actions';
 import { AnimatedNumber } from '@/components/animated-number';
@@ -60,15 +62,80 @@ export default async function NetWorthPage() {
 
   const delta = lastSnapshot ? netWorthValue - (lastSnapshot.net_worth ?? 0) : null;
 
+  const lines = (entries: [string, number][]): ReportRow[] =>
+    entries.filter(([, value]) => value !== 0).map(([name, value]) => ({ level: 1, cells: [name, value] }));
+  const report: Report = {
+    title: 'Patrimonio neto',
+    fileName: 'patrimonio',
+    kpis: [
+      { label: 'Patrimonio neto', value: netWorthValue, type: 'money', currency },
+      { label: 'Activos', value: totalAssets, type: 'money', currency },
+      { label: 'Pasivos', value: totalLiabilities, type: 'money', currency },
+    ],
+    tables: [
+      {
+        title: 'Activos y pasivos',
+        currency,
+        columns: [
+          { label: 'Concepto', type: 'text' },
+          { label: 'Monto', type: 'money' },
+        ],
+        rows: [
+          { kind: 'group', cells: ['Activos', totalAssets] },
+          ...lines([
+            ['Efectivo y cuentas', assetsBreakdown.cash],
+            ['Activos manuales', assetsBreakdown.manual],
+            ['Inversiones', assetsBreakdown.investments],
+            ['Préstamos por cobrar', assetsBreakdown.receivables],
+          ]),
+          { kind: 'group', cells: ['Pasivos', totalLiabilities] },
+          ...lines([
+            ['Tarjetas de crédito', liabilitiesBreakdown.credit_cards],
+            ['Sobregiros', liabilitiesBreakdown.overdrafts],
+            ['Pasivos manuales', liabilitiesBreakdown.manual],
+            ['Créditos y préstamos', liabilitiesBreakdown.personal_debts],
+          ]),
+          { kind: 'total', cells: ['Patrimonio neto', netWorthValue] },
+        ],
+      },
+      ...(overview && overview.total.family > 0
+        ? [
+            {
+              title: 'De quién es lo que debes',
+              currency,
+              columns: [
+                { label: 'Tipo de deuda', type: 'text' as const },
+                { label: 'Propio', type: 'money' as const },
+                { label: 'De familiares o amigos', type: 'money' as const },
+                { label: 'Total', type: 'money' as const },
+              ],
+              rows: [
+                ...overview.rows.map(({ kind, split }) => ({
+                  cells: [DEBT_KIND_META[kind].label, split.own, split.family, split.total],
+                })),
+                {
+                  kind: 'total' as const,
+                  cells: ['Total', overview.total.own, overview.total.family, overview.total.total],
+                },
+              ],
+            },
+          ]
+        : []),
+    ],
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Patrimonio Neto</h1>
-        <form action={takeSnapshotAction}>
-          <Button type="submit" variant="outline" size="sm">
-            Tomar snapshot ahora
-          </Button>
-        </form>
+        <div className="flex shrink-0 items-center gap-2">
+          <ExportButton report={report} />
+          <form action={takeSnapshotAction}>
+            <Button type="submit" variant="outline" size="sm" className="h-10">
+              Tomar snapshot
+            </Button>
+          </form>
+        </div>
       </div>
 
 

@@ -159,6 +159,21 @@ Excluidos: `income`, `transfer_in`, `transfer_out`, `cc_payment`, `interest_earn
 4. Resultados con totales agregados en encabezado: "247 transacciones · $1,234.56 USD".
 5. Ordenamiento: fecha desc default; toggle a monto, categoría.
 
+### CU-08b — Ver los gastos por fuente y categoría, o al revés (hecho 2026-12-24)
+**Actor:** Usuario quiere saber qué compró con cada tarjeta, o con qué pagó cada categoría.
+**Flujo:**
+1. En `/app/gastos` abre la pestaña **«Por fuente y categoría»** (`?ver=resumen`).
+2. Ve cada fuente (tarjeta, cuenta, efectivo) con sus categorías, su total y su porcentaje.
+3. El botón ⇄ invierte el orden: cada categoría con sus fuentes. También puede elegir comercio, persona, forma de pago, mes…
+4. Elige período, filtros y si es propio o de familiares; toca una cifra y ve sus movimientos.
+5. Exporta a PDF o Excel lo que ve (`mod-01-dashboard.md` §2.2.1).
+
+**Compras a cuotas:** la lista y el detalle muestran «12 cuotas a tasa cero» o «12 cuotas al 18 % anual», y el resumen
+suma aparte las compras a tasa cero. La **forma de pago** sale del plan de la compra (`cc_installment_plans`); un plan
+cancelado cuenta como un solo pago. El gasto es el monto completo en su fecha de compra, no la cuota del mes.
+
+Usa el mismo motor que el panel del inicio, así que las cifras coinciden.
+
 ### CU-09 — Editar gasto
 **Actor:** Usuario ve error, quiere corregir.
 **Flujo:**

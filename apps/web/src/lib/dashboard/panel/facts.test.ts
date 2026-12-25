@@ -20,6 +20,7 @@ const lookups: PanelLookups = {
   cards: [{ id: 'k1', card_name: 'Tarjeta Ejemplo' }],
   spaces: [{ id: 's1', name: 'Casa' }],
   loanLinks: [],
+  plans: [],
 };
 const tx = (over: Partial<TransactionRow> = {}): TransactionRow => ({
   id: 'x1',
@@ -69,6 +70,25 @@ describe('buildPanelData', () => {
     });
     expect(labels.payment.k1).toBe('Tarjeta Ejemplo');
     expect(labels.group.g1).toBe('Hogar');
+  });
+
+  it('dice si la compra es de un solo pago, a tasa cero o con intereses', () => {
+    const { facts, labels } = build([tx({ id: '1' }), tx({ id: '2' }), tx({ id: '3' })], [], {
+      plans: [
+        { transaction_id: '2', installments_count: 12, interest_rate_annual: 0 },
+        { transaction_id: '3', installments_count: 6, interest_rate_annual: 24 },
+      ],
+    });
+    expect(facts.map((f) => labels.terms[f.terms])).toEqual([
+      'Un solo pago',
+      'Cuotas a tasa cero',
+      'Cuotas con intereses',
+    ]);
+    expect(facts.map((f) => f.note)).toEqual([
+      undefined,
+      '12 cuotas a tasa cero',
+      '6 cuotas al 24 % anual',
+    ]);
   });
 
   it('intereses y comisiones van aparte de las categorías; el reembolso resta', () => {
@@ -132,6 +152,7 @@ describe('buildPanelData', () => {
         'group',
         'moneyClass',
         'payment',
+        'terms',
         'merchant',
         'space',
       ] as const) {
