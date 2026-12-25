@@ -38,7 +38,7 @@ Ciberseguridad del Estado (ACE). No se comprobó si hubo reformas ni qué lineam
 | Eliminar la cuenta desde la app, con sus archivos y su registro de borrados | 10, 29 | Opus |
 | Usar la app sin enviar datos a la IA, con un permiso aparte | 27-b, 29 | Opus |
 | Plazo de conservación del registro de borrados (`audit_log`), que hoy no caduca | 10-a | Sonnet |
-| Procedimiento escrito para avisar de una vulneración en 72 horas a la ACE, la Fiscalía y los afectados | 25 | Sonnet |
+| ~~Procedimiento escrito para avisar de una vulneración en 72 horas~~ Hecho: `docs/vulneracion-de-datos.md`; falta llenar los contactos | 25 | Haiku |
 
 Además, dos frases de la página de inicio prometen de más y conviene suavizarlas (`components/marketing/security.tsx`):
 «ni siquiera un bug en el código podría filtrar tus datos» y «está construido desde el primer día».
