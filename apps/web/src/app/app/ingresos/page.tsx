@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { TrendingUp, Trash2, Clock } from 'lucide-react';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteIncomeAction } from '@/lib/income/actions';
 import { listCatalogRows } from '@/lib/catalogs/queries';
@@ -29,13 +32,55 @@ export default async function IncomePage() {
   // Nombre que el usuario le puso al tipo; si el ingreso no tiene tipo del catálogo, el nombre del valor interno.
   const typeLabel = new Map(typeRows.map((t) => [t.id, t.label]));
 
+  const typeOf = (income: { income_type_id: string | null; type: string }) =>
+    (income.income_type_id ? typeLabel.get(income.income_type_id) : undefined) ??
+    INCOME_TYPE_LABELS[income.type] ??
+    income.type;
+
+  const buildReport = (rows: NonNullable<typeof incomes>): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Ingresos',
+        columns: [
+          { label: 'Fecha', type: 'date' },
+          { label: 'Origen', type: 'text' },
+          { label: 'Tipo', type: 'text' },
+          { label: 'Estado', type: 'text' },
+          { label: 'Monto', type: 'money' },
+        ],
+        rows: rows.map((i) => ({
+          currency: i.currency,
+          cells: [
+            i.income_date,
+            i.source_name,
+            typeOf(i),
+            i.is_collected ? 'Cobrado' : 'Pendiente',
+            i.net_amount,
+          ],
+        })),
+      },
+      [4],
+    );
+    return {
+      title: 'Ingresos',
+      fileName: 'ingresos',
+      subtitle: 'Todas las fechas',
+      kpis: totalKpis('Total de ingresos', table, 4),
+      tables: [table],
+    };
+  };
+  const report = incomes?.length ? buildReport(incomes) : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Ingresos</h1>
-        <Button asChild>
-          <Link href="/app/ingresos/nueva">+ Nuevo ingreso</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/ingresos/nueva">+ Nuevo ingreso</Link>
+          </Button>
+        </div>
       </div>
 
       {!incomes || incomes.length === 0 ? (
@@ -67,10 +112,7 @@ export default async function IncomePage() {
                 <Link href={`/app/ingresos/${income.id}`} className="min-w-0 flex-1">
                   <p className="truncate font-medium hover:underline">{income.source_name}</p>
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    {(income.income_type_id ? typeLabel.get(income.income_type_id) : undefined) ??
-                      INCOME_TYPE_LABELS[income.type] ??
-                      income.type}{' '}
-                    · {income.income_date}
+                    {typeOf(income)} · {income.income_date}
                     {!income.is_collected && (
                       <span className="flex items-center gap-1 rounded-full bg-ff-yellow/10 px-2 py-0.5 text-ff-yellow">
                         <Clock className="h-3 w-3" aria-hidden="true" />
@@ -90,7 +132,7 @@ export default async function IncomePage() {
                     <input type="hidden" name="income_id" value={income.id} />
                     <button
                       type="submit"
-                      className="rounded-md p-1.5 text-muted-foreground opacity-0 transition-all duration-150 hover:text-ff-red active:scale-90 group-hover:opacity-100"
+                      className="rounded-md p-1.5 text-muted-foreground opacity-0 transition-all duration-150 hover:text-ff-red active:scale-90 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                       aria-label="Eliminar ingreso"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />

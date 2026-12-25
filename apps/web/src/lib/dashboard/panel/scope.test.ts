@@ -17,6 +17,7 @@ const lookups: PanelLookups = {
   accounts: [{ id: 'a1', name: 'Cuenta Ejemplo' }],
   cards: [{ id: 'k1', card_name: 'Tarjeta Ejemplo' }],
   spaces: [],
+  plans: [],
   loanLinks: [
     { id: 'L1', person_name: 'Persona A', transaction_id: 'cena', linked_amount: 30 },
     { id: 'L2', person_name: 'Persona B', transaction_id: 'cena', linked_amount: 20 },

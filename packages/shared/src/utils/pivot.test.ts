@@ -25,6 +25,7 @@ const fact = (over: Partial<Fact> = {}): Fact => ({
   group: 'hogar',
   moneyClass: 'need',
   payment: 'efectivo',
+  terms: 'single',
   merchant: 'tienda',
   space: 'personal',
   person: 'me',

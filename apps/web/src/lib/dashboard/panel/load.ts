@@ -37,6 +37,7 @@ export async function loadPanelData(
     cards,
     spaces,
     loanLinks,
+    plans,
     repayments,
   ] = await Promise.all([
     readAllPages<TransactionRow>((from, to) =>
@@ -81,6 +82,13 @@ export async function loadPanelData(
       .eq('user_id', userId)
       .not('transaction_id', 'is', null)
       .then(required),
+    supabase
+      .from('cc_installment_plans')
+      .select('transaction_id, installments_count, interest_rate_annual')
+      .eq('user_id', userId)
+      .neq('status', 'cancelled')
+      .not('transaction_id', 'is', null)
+      .then(required),
     readAllPages<RepaymentRow>((from, to) =>
       supabase
         .from('family_loan_payments')
@@ -104,6 +112,7 @@ export async function loadPanelData(
     cards,
     spaces,
     loanLinks,
+    plans,
   };
   return buildPanelData(transactions, incomes, lookups, repayments);
 }

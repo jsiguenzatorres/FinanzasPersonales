@@ -22,7 +22,11 @@ import {
   SplitLine,
 } from '@/components/debts/ownership';
 import { loadDebtOwnership, splitsByCurrency } from '@/lib/debts/ownership';
-import { parseScope } from '@/lib/debts/scope';
+import { SCOPE_LABELS, parseScope } from '@/lib/debts/scope';
+import { planLabel } from '@/lib/installments/terms';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { AnimatedNumber } from '@/components/animated-number';
 import { CARD_TYPE_LABELS } from '@flowfinance/shared/schemas';
 import { accountSelectLabel } from '@/lib/accounts/account-code';
@@ -109,13 +113,90 @@ export default async function CreditCardsPage({
     .map((item) => ({ ...item, split: ownership.plan(item.plan, item.progress.pending_amount) }))
     .filter(({ split }) => matches(split));
 
+  const buildReport = (): Report => {
+    const cardsTable = tableWithTotals(
+      {
+        title: 'Tarjetas de crédito',
+        columns: [
+          { label: 'Tarjeta', type: 'text' },
+          { label: 'Corte', type: 'text' },
+          { label: 'Pago', type: 'text' },
+          { label: '% utilizado', type: 'percent' },
+          { label: 'Disponible', type: 'money' },
+          { label: 'Exigible ahora', type: 'money' },
+          { label: 'Saldo', type: 'money' },
+        ],
+        rows: shownCards
+          .filter((c) => c.card_type !== 'debit')
+          .map((c) => ({
+            currency: c.currency,
+            cells: [
+              `${c.bank_name} ${c.card_name}`,
+              `Día ${c.cut_day}`,
+              `Día ${c.payment_due_day}`,
+              c.utilization_pct ?? 0,
+              c.available_credit ?? 0,
+              dueNow(c.current_balance, plansByCard.get(c.id) ?? [], today),
+              scopedAmount(splits.get(c.id)!, scope),
+            ],
+          })),
+      },
+      [4, 5, 6],
+    );
+    const plansTable = tableWithTotals(
+      {
+        title: 'Compras a cuotas',
+        currency: cardsTable.currency,
+        columns: [
+          { label: 'Compra', type: 'text' },
+          { label: 'Tarjeta', type: 'text' },
+          { label: 'Forma de pago', type: 'text' },
+          { label: 'Facturadas', type: 'text' },
+          { label: 'Próxima cuota', type: 'date' },
+          { label: 'Cuota', type: 'money' },
+          { label: 'Por facturar', type: 'money' },
+        ],
+        rows: openPlans.map(({ plan, progress, split }) => {
+          const card = cardById.get(plan.card_id);
+          return {
+            currency: card?.currency,
+            cells: [
+              plan.description,
+              card ? `${card.bank_name} ${card.card_name}` : '',
+              planLabel(plan),
+              `${progress.billed} de ${plan.installments_count}`,
+              progress.next_billing_date,
+              plan.installment_amount,
+              scopedAmount(split, scope),
+            ],
+          };
+        }),
+      },
+      [5, 6],
+    );
+    return {
+      title: 'Tarjetas',
+      fileName: 'tarjetas',
+      subtitle: hasFamily ? SCOPE_LABELS[scope] : undefined,
+      kpis: [
+        ...totalKpis('Saldo en tarjetas', cardsTable, 6),
+        ...totalKpis('Por facturar en cuotas', plansTable, 6),
+      ],
+      tables: [cardsTable, plansTable].filter((t) => t.rows.length > 0),
+    };
+  };
+  const report = shownCards.some((c) => c.card_type !== 'debit') ? buildReport() : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Tarjetas</h1>
-        <Button asChild>
-          <Link href="/app/tarjetas/nueva">+ Nueva tarjeta</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/tarjetas/nueva">+ Nueva tarjeta</Link>
+          </Button>
+        </div>
       </div>
 
       {(hasFamily || scope !== 'all' || !ownership.complete) && (
@@ -316,7 +397,7 @@ export default async function CreditCardsPage({
                       {plan.installments_count} cuotas de {money(plan.installment_amount, currency)}{' '}
                       {plan.interest_rate_annual > 0
                         ? `al ${plan.interest_rate_annual} % anual`
-                        : 'sin intereses'}{' '}
+                        : 'a tasa cero'}{' '}
                       · {progress.billed} de {plan.installments_count} facturadas
                     </p>
                     {plan.interest_rate_annual > 0 && (

@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { Plane } from 'lucide-react';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -24,13 +27,52 @@ export default async function TripsPage() {
     .select('*')
     .order('start_date', { ascending: true });
 
+  const report: Report | null = trips?.length
+    ? {
+        title: 'Viajes',
+        fileName: 'viajes',
+        tables: [
+          tableWithTotals(
+            {
+              title: 'Viajes',
+              columns: [
+                { label: 'Destino', type: 'text' },
+                { label: 'Salida', type: 'date' },
+                { label: 'Regreso', type: 'date' },
+                { label: 'Estado', type: 'text' },
+                { label: 'Presupuesto', type: 'money' },
+                { label: 'Gastado', type: 'money' },
+                { label: '% usado', type: 'percent' },
+              ],
+              rows: trips.map((t) => ({
+                currency: t.budget_currency,
+                cells: [
+                  t.destination,
+                  t.start_date,
+                  t.end_date,
+                  STATUS_LABELS[t.status] ?? t.status,
+                  t.budget,
+                  t.actual_spent,
+                  t.budget > 0 ? (t.actual_spent / t.budget) * 100 : null,
+                ],
+              })),
+            },
+            [4, 5],
+          ),
+        ],
+      }
+    : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Viajes</h1>
-        <Button asChild>
-          <Link href="/app/viajes/nuevo">+ Nuevo viaje</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/viajes/nuevo">+ Nuevo viaje</Link>
+          </Button>
+        </div>
       </div>
 
       {!trips || trips.length === 0 ? (

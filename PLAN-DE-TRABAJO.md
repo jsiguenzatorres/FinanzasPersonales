@@ -618,6 +618,25 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - **Pendiente (con migración):** guardar en la meta de qué deudas se trata (diseño **Opus**, ejecución **Sonnet**).
 - Realtime subscriptions de Supabase para actualizar al instante
 
+### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
+
+- [x] Gastos y préstamos por fuente y categoría, o al revés (`mod-04-gastos.md` CU-08b, `mod-13-prestamos-familiares.md` §6.1)
+- [x] Compras a tasa cero y con intereses identificadas en listas, filtros, resúmenes y reportes
+- [x] Exportar a PDF y Excel desde todas las listas y reportes (`mod-01-dashboard.md` §2.2.1)
+
+Mejoras propuestas, en orden de valor para el esfuerzo que piden:
+
+| # | Mejora | Qué resuelve | Modelo |
+|---|---|---|---|
+| 1 | Estado de cuenta por persona, para enviar | Compras, abonos y saldo de un familiar en un PDF | Sonnet |
+| 2 | Cuotas comprometidas por mes | Cuánto de los próximos meses ya está gastado en cuotas y cuándo se libera | Sonnet |
+| 3 | Costo de los intereses | Cuánto se paga en intereses por tarjeta y crédito, y cuánto se ahorró con tasa cero | Opus (reglas), Sonnet (pantalla) |
+| 4 | Vistas guardadas | Volver con un toque a «Tarjeta X por categoría, trimestre» | Sonnet |
+| 5 | Límite por fuente | Avisar al pasar de un monto al mes en una tarjeta | Sonnet |
+| 6 | Reporte mensual por correo | Recibir el PDF del mes sin entrar | Opus (envío y privacidad), Sonnet (resto) |
+| 7 | Exportar el plan para salir de deudas | Llevar el calendario de pagos a Excel | Haiku |
+| 8 | Exportar pasivos manuales | Única lista de deudas sin botón, porque cambia en otro PR | Haiku |
+
 ### MOD-03 — Presupuesto híbrido
 - 3 modos: zero-based, flexible, 50/30/20
 - Flujo de creación en 5 pasos según doc

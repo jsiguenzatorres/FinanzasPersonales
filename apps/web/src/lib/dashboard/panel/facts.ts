@@ -1,5 +1,13 @@
-import type { Fact, FactDimension } from '@flowfinance/shared/utils';
+import {
+  OTHER_KEY,
+  periodShortLabel,
+  type Fact,
+  type FactDimension,
+  type PivotDimension,
+  type TimeGrain,
+} from '@flowfinance/shared/utils';
 import { MONEY_CLASS_LABELS } from '@/lib/categories/money-classes';
+import { TERMS_LABELS, planLabel, termsOf, type PlanTerms } from '@/lib/installments/terms';
 import { textKey } from '@/lib/text-key';
 
 /** Movimientos y nombres que necesita el panel del inicio; viaja del servidor al navegador. */
@@ -12,6 +20,18 @@ export interface PanelData {
 
 /** Nombre que se muestra por variable y clave. */
 export type PanelLabels = Record<FactDimension, Record<string, string>>;
+
+/** Cómo se lee un grupo del resumen: su nombre, o el período si se agrupó por tiempo. */
+export function memberLabel(
+  key: string,
+  dimension: PivotDimension,
+  labels: PanelLabels,
+  grain: TimeGrain,
+): string {
+  if (key === OTHER_KEY) return 'Otros';
+  if (dimension === 'time') return periodShortLabel(key, grain);
+  return labels[dimension][key] ?? key;
+}
 
 export interface TransactionRow {
   id: string;
@@ -54,6 +74,8 @@ export interface PanelLookups {
     transaction_id: string | null;
     linked_amount: number | null;
   }[];
+  /** Compras a cuotas que no se han cancelado. */
+  plans: (PlanTerms & { transaction_id: string | null })[];
 }
 
 /** Abono de un familiar a lo que se le prestó. */
@@ -87,6 +109,7 @@ export function emptyLabels(): PanelLabels {
     group: {},
     moneyClass: {},
     payment: {},
+    terms: {},
     merchant: {},
     space: {},
     person: { [ME_KEY]: 'Propio' },
@@ -135,6 +158,7 @@ export function buildPanelData(
     space: new Map(lookups.spaces.map((s) => [s.id, s.name])),
     incomeType: new Map(lookups.incomeTypes.map((t) => [t.id, t.label])),
   };
+  const plans = new Map(lookups.plans.map((p) => [p.transaction_id, p]));
   // Una compra puede repartirse entre varias personas.
   const lent = new Map<string, PanelLookups['loanLinks']>();
   for (const link of lookups.loanLinks) {
@@ -179,6 +203,9 @@ export function buildPanelData(
     const fallback = isFinance ? FINANCE_KEY : NONE_KEY;
     const fallbackLabel = isFinance ? 'Intereses y comisiones' : 'Sin categoría';
 
+    const plan = plans.get(tx.id);
+    const terms = termsOf(plan);
+
     const shared = {
       flow: 'expense' as const,
       date: tx.transaction_date,
@@ -188,6 +215,8 @@ export function buildPanelData(
         ? named('moneyClass', moneyClass, MONEY_CLASS_LABELS[moneyClass] ?? moneyClass)
         : named('moneyClass', fallback, isFinance ? fallbackLabel : 'Sin clasificar'),
       payment: paymentOf(tx.card_id, tx.account_id),
+      terms: named('terms', terms, TERMS_LABELS[terms]),
+      ...(plan ? { note: planLabel(plan) } : {}),
       merchant: merchantOf(tx.merchant_name),
       space: tx.collab_space_id
         ? named('space', tx.collab_space_id, names.space.get(tx.collab_space_id) ?? 'Otro espacio')
@@ -243,6 +272,7 @@ export function buildPanelData(
       group: named('group', 'repayment', 'Abonos de familiares'),
       moneyClass: named('moneyClass', INCOME_KEY, 'Ingresos'),
       payment: paymentOf(null, repayment.destination_account_id),
+      terms: named('terms', INCOME_KEY, 'Ingresos'),
       merchant: named('merchant', NONE_KEY, 'Sin comercio'),
       space: named('space', PERSONAL_KEY, 'Personal'),
       person: personOf(loan.person_name),
@@ -268,6 +298,7 @@ export function buildPanelData(
       group: named('group', INCOME_KEY, 'Ingresos'),
       moneyClass: named('moneyClass', INCOME_KEY, 'Ingresos'),
       payment: paymentOf(null, income.account_id),
+      terms: named('terms', INCOME_KEY, 'Ingresos'),
       merchant: merchantOf(income.source_name),
       space: named('space', PERSONAL_KEY, 'Personal'),
       person: ME_KEY,
@@ -290,6 +321,16 @@ export function mergePanelData(a: PanelData, b: PanelData): PanelData {
     labels,
     unconverted: a.unconverted + b.unconverted,
   };
+}
+
+/** Aviso de lo que quedó fuera de las sumas; vacío si no falta nada. */
+export function unconvertedNotes(count: number): string[] {
+  if (count === 0) return [];
+  return [
+    count === 1
+      ? 'Hay 1 movimiento en otra moneda sin tasa de cambio y no está sumado.'
+      : `Hay ${count} movimientos en otra moneda sin tasa de cambio y no están sumados.`,
+  ];
 }
 
 /** Pantalla donde se edita el movimiento, si se puede editar. */

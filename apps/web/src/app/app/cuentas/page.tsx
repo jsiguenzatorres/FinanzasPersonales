@@ -11,6 +11,9 @@ import {
   Layers,
   Wallet,
 } from 'lucide-react';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { archiveAccountAction, deleteAccountAction } from '@/lib/accounts/actions';
 import { maskAccountCode } from '@/lib/accounts/account-code';
@@ -46,13 +49,49 @@ export default async function AccountsPage() {
     .eq('is_archived', false)
     .order('created_at', { ascending: true });
 
+  const buildReport = (rows: NonNullable<typeof accounts>): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Cuentas',
+        columns: [
+          { label: 'Cuenta', type: 'text' },
+          { label: 'Tipo', type: 'text' },
+          { label: 'Banco', type: 'text' },
+          { label: 'Código', type: 'text' },
+          { label: 'Saldo', type: 'money' },
+        ],
+        rows: rows.map((a) => ({
+          currency: a.currency,
+          cells: [
+            a.name,
+            ACCOUNT_TYPE_LABELS[a.type] ?? a.type,
+            a.bank_name,
+            maskAccountCode(a.account_number_mask),
+            a.balance,
+          ],
+        })),
+      },
+      [4],
+    );
+    return {
+      title: 'Cuentas',
+      fileName: 'cuentas',
+      kpis: totalKpis('Saldo total', table, 4),
+      tables: [table],
+    };
+  };
+  const report = accounts?.length ? buildReport(accounts) : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Cuentas</h1>
-        <Button asChild>
-          <Link href="/app/cuentas/nueva">+ Nueva cuenta</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/cuentas/nueva">+ Nueva cuenta</Link>
+          </Button>
+        </div>
       </div>
 
 

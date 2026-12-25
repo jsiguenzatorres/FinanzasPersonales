@@ -139,6 +139,17 @@ Consultas frecuentes que Neto debe poder responder con datos reales (vía tool c
 
 ---
 
+### 6.1 Por fuente y categoría (hecho 2026-12-24)
+
+En `/app/prestamos?ver=resumen`, lo que falta **por cobrar** o lo **prestado** (todo lo entregado, también lo ya pagado),
+agrupado por fuente y categoría, o al revés; también por persona, forma de pago o mes. Un bloque por moneda. Se exporta
+a PDF o Excel.
+
+- **Fuente**, en este orden: el crédito indicado; la tarjeta o cuenta de la compra vinculada; la tarjeta o cuenta anotada
+  en el préstamo; si no hay ninguna, «Tu dinero (sin cuenta)».
+- **Categoría:** la del préstamo; si no tiene, la de la compra.
+- **Forma de pago:** si se prestó una compra a cuotas, se ve en cuántas y a qué tasa.
+
 ## 7. Reglas de negocio (heredadas + nuevas)
 
 1. Los abonos de préstamos familiares **nunca cuentan como ingreso confirmado** en presupuesto hasta recibirse (regla ya vigente, documentada en spec maestro).

@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { Repeat, Sparkles } from 'lucide-react';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { SubscriptionScanner } from '@/components/subscriptions/scanner';
 import { AnimatedNumber } from '@/components/animated-number';
@@ -39,13 +42,51 @@ export default async function SubscriptionsPage() {
   const active = (subscriptions ?? []).filter((s) => s.is_active);
   const monthlyTotal = active.reduce((sum, s) => sum + s.amount * (MONTHLY_FACTOR[s.frequency] ?? 1), 0);
 
+  const buildReport = (rows: NonNullable<typeof subscriptions>): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Suscripciones',
+        columns: [
+          { label: 'Servicio', type: 'text' },
+          { label: 'Frecuencia', type: 'text' },
+          { label: 'Próximo cobro', type: 'date' },
+          { label: 'Estado', type: 'text' },
+          { label: 'Cobro', type: 'money' },
+          { label: 'Al mes (aprox.)', type: 'money' },
+        ],
+        rows: rows.map((s) => ({
+          currency: s.currency,
+          cells: [
+            s.service_name,
+            FREQ_LABELS[s.frequency] ?? s.frequency,
+            s.next_charge_date,
+            s.is_active ? 'Activa' : 'Inactiva',
+            s.amount,
+            s.is_active ? s.amount * (MONTHLY_FACTOR[s.frequency] ?? 1) : 0,
+          ],
+        })),
+      },
+      [5],
+    );
+    return {
+      title: 'Suscripciones',
+      fileName: 'suscripciones',
+      kpis: totalKpis('Total mensual aproximado', table, 5),
+      tables: [table],
+    };
+  };
+  const report = subscriptions?.length ? buildReport(subscriptions) : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Suscripciones</h1>
-        <Button asChild>
-          <Link href="/app/suscripciones/nueva">+ Agregar</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/suscripciones/nueva">+ Agregar</Link>
+          </Button>
+        </div>
       </div>
 
       {active.length > 0 && (

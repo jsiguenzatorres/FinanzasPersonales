@@ -9,7 +9,10 @@ import {
   ScopeTabs,
 } from '@/components/debts/ownership';
 import { loadDebtOwnership, splitsByCurrency } from '@/lib/debts/ownership';
-import { parseScope } from '@/lib/debts/scope';
+import { SCOPE_LABELS, parseScope } from '@/lib/debts/scope';
+import { ExportButton } from '@/components/export-button';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
 
@@ -54,13 +57,59 @@ export default async function DebtsPage({
       ownershipOf(splits.get(d.id)!) === scope,
   );
 
+  const buildReport = (): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Deudas',
+        columns: [
+          { label: 'Deuda', type: 'text' },
+          { label: 'Acreedor', type: 'text' },
+          { label: 'Tipo', type: 'text' },
+          { label: 'Tasa anual', type: 'text' },
+          { label: 'Estado', type: 'text' },
+          { label: 'Para', type: 'text' },
+          { label: 'Monto original', type: 'money' },
+          { label: 'Saldo', type: 'money' },
+        ],
+        rows: shown.map((d) => {
+          const split = splits.get(d.id)!;
+          return {
+            currency: d.currency,
+            cells: [
+              d.name,
+              d.creditor,
+              typeLabel(debtTypeLabels, d.liability_type_id, d.type, LIABILITY_BEHAVIOR_LABELS),
+              `${d.interest_rate_annual} %`,
+              STATUS_LABELS[d.status] ?? d.status,
+              ownershipOf(split) === 'own' ? 'Propia' : split.people.map((p) => p.name).join(', '),
+              d.original_amount,
+              scopedAmount(split, scope),
+            ],
+          };
+        }),
+      },
+      [6, 7],
+    );
+    return {
+      title: 'Deudas',
+      fileName: 'deudas',
+      subtitle: hasFamily ? SCOPE_LABELS[scope] : undefined,
+      kpis: totalKpis('Saldo', table, 7),
+      tables: [table],
+    };
+  };
+  const report = shown.length > 0 ? buildReport() : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Deudas</h1>
-        <Button asChild>
-          <Link href="/app/deudas/nueva">+ Nueva deuda</Link>
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {report && <ExportButton report={report} />}
+          <Button asChild>
+            <Link href="/app/deudas/nueva">+ Nueva deuda</Link>
+          </Button>
+        </div>
       </div>
 
       {message && (

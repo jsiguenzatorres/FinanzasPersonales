@@ -1,9 +1,16 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
-import { Receipt, Trash2 } from 'lucide-react';
-import { ownershipOf, scopedAmount, splitBalance } from '@flowfinance/shared/utils';
+import { CalendarClock, Receipt, Trash2 } from 'lucide-react';
+import { ownershipOf, scopedAmount, splitBalance, type DebtScope } from '@flowfinance/shared/utils';
 import { OwnershipBadge, OwnershipUnavailable, ScopeTabs } from '@/components/debts/ownership';
-import { parseScope } from '@/lib/debts/scope';
+import { ExportButton } from '@/components/export-button';
+import { ExpensesReport } from '@/components/panel/expenses-report';
+import { ViewTabs } from '@/components/view-tabs';
+import { loadPanelData, todayIn } from '@/lib/dashboard/panel/load';
+import { SCOPE_LABELS, parseScope, scopeHref } from '@/lib/debts/scope';
+import { planLabel } from '@/lib/installments/terms';
+import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
+import type { Report } from '@/lib/reports/types';
 import { textKey } from '@/lib/text-key';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteExpenseAction } from '@/lib/expenses/actions';
@@ -12,15 +19,41 @@ import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories
 export default async function ExpensesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ de?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const scope = parseScope((await searchParams).de);
+  const params = await searchParams;
+  const scope = parseScope(params.de);
   const supabase = await createSupabaseServerClient();
+  const tabs = [
+    { value: 'lista', label: 'Lista', href: scopeHref('/app/gastos', scope) },
+    {
+      value: 'resumen',
+      label: 'Por fuente y categoría',
+      href: scopeHref('/app/gastos?ver=resumen', scope),
+    },
+  ];
+  if (params.ver === 'resumen') {
+    return (
+      <div className="space-y-6">
+        <ExpensesHeader />
+        <ViewTabs tabs={tabs} current="resumen" />
+        <GroupedExpenses scope={scope} params={params} />
+      </div>
+    );
+  }
 
-  const [{ data: allExpenses }, { data: categories }, names, { data: loans, error: loansError }] = await Promise.all([
+  const [
+    { data: allExpenses },
+    { data: categories },
+    names,
+    { data: loans, error: loansError },
+    { data: cards },
+    { data: accounts },
+    { data: plans },
+  ] = await Promise.all([
     supabase
       .from('transactions')
-      .select('id, kind, amount, currency, merchant_name, description, transaction_date, category_id')
+      .select('id, kind, amount, currency, merchant_name, description, transaction_date, category_id, card_id, account_id')
       .in('kind', ['expense', 'cc_charge'])
       .is('deleted_at', null)
       .order('transaction_date', { ascending: false })
@@ -31,7 +64,21 @@ export default async function ExpensesPage({
       .from('family_loans')
       .select('person_name, transaction_id, linked_amount')
       .not('transaction_id', 'is', null),
+    supabase.from('credit_cards').select('id, card_name'),
+    supabase.from('accounts').select('id, name'),
+    supabase
+      .from('cc_installment_plans')
+      .select('transaction_id, installments_count, interest_rate_annual')
+      .neq('status', 'cancelled')
+      .not('transaction_id', 'is', null),
   ]);
+  const cardNames = new Map((cards ?? []).map((c) => [c.id, c.card_name]));
+  const accountNames = new Map((accounts ?? []).map((a) => [a.id, a.name]));
+  const planByExpense = new Map((plans ?? []).map((p) => [p.transaction_id, p]));
+  /** Con qué se pagó: la tarjeta o la cuenta. */
+  const sourceOf = (e: { kind: string; card_id: string | null; account_id: string | null }) =>
+    (e.card_id ? cardNames.get(e.card_id) : e.account_id ? accountNames.get(e.account_id) : null) ??
+    (e.kind === 'cc_charge' ? 'Tarjeta de crédito' : null);
 
   // De quién es cada gasto: lo vinculado a un préstamo es de esa persona, en todo o en parte.
   const loansByExpense = new Map<string, NonNullable<typeof loans>>();
@@ -61,6 +108,55 @@ export default async function ExpensesPage({
 
   const categoryMap = new Map(applyCategoryNames(categories ?? [], names).map((c) => [c.id, c.name]));
 
+  const categoryOf = (id: string | null) =>
+    id ? (categoryMap.get(id) ?? 'Categoría archivada') : 'Sin categoría';
+
+  const buildReport = (): Report => {
+    const table = tableWithTotals(
+      {
+        title: 'Gastos',
+        columns: [
+          { label: 'Fecha', type: 'date' },
+          { label: 'Gasto', type: 'text' },
+          { label: 'Categoría', type: 'text' },
+          { label: 'Fuente utilizada', type: 'text' },
+          { label: 'Forma de pago', type: 'text' },
+          ...(hasFamily ? [{ label: 'Para', type: 'text' as const }] : []),
+          { label: 'Monto', type: 'money' },
+        ],
+        rows: expenses.map((e) => {
+          const split = splits.get(e.id)!;
+          const plan = planByExpense.get(e.id);
+          return {
+            currency: e.currency,
+            cells: [
+              e.transaction_date,
+              e.merchant_name || e.description || 'Gasto',
+              categoryOf(e.category_id),
+              sourceOf(e) ?? 'Sin cuenta',
+              plan ? planLabel(plan) : 'Un solo pago',
+              ...(hasFamily
+                ? [split.family > 0 ? split.people.map((p) => p.name).join(', ') : 'Propio']
+                : []),
+              scopedAmount(split, scope),
+            ],
+          };
+        }),
+      },
+      [hasFamily ? 6 : 5],
+    );
+    return {
+      title: 'Gastos',
+      fileName: 'gastos',
+      subtitle: `Todas las fechas${hasFamily ? ` · ${SCOPE_LABELS[scope].replace(/as$/, 'os')}` : ''}`,
+      kpis: [
+        ...totalKpis('Total de gastos', table, hasFamily ? 6 : 5),
+        { label: 'Movimientos', value: expenses.length, type: 'count' },
+      ],
+      tables: [table],
+    };
+  };
+
   const grouped: Record<string, typeof expenses> = {};
   for (const e of expenses) {
     (grouped[e.transaction_date] ??= []).push(e);
@@ -68,12 +164,10 @@ export default async function ExpensesPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl">Gastos</h1>
-        <Button asChild>
-          <Link href="/app/gastos/nuevo">+ Nuevo gasto</Link>
-        </Button>
-      </div>
+      <ExpensesHeader>
+        {expenses.length > 0 && <ExportButton report={buildReport()} />}
+      </ExpensesHeader>
+      <ViewTabs tabs={tabs} current="lista" />
 
       {(hasFamily || scope !== 'all') && <ScopeTabs path="/app/gastos" scope={scope} masculine />}
       {loansError && <OwnershipUnavailable />}
@@ -125,6 +219,8 @@ export default async function ExpensesPage({
                   {items.map((expense, i) => {
                     const label = expense.merchant_name || expense.description || 'Gasto';
                     const initial = label.charAt(0).toUpperCase();
+                    const plan = planByExpense.get(expense.id);
+                    const source = sourceOf(expense);
                     return (
                       <div
                         key={expense.id}
@@ -138,11 +234,15 @@ export default async function ExpensesPage({
                         <Link href={`/app/gastos/${expense.id}`} className="min-w-0 flex-1">
                           <p className="truncate font-medium hover:underline">{label}</p>
                           <p className="text-xs text-muted-foreground">
-                            {expense.category_id
-                              ? (categoryMap.get(expense.category_id) ?? 'Categoría archivada')
-                              : 'Sin categoría'}
-                            {expense.kind === 'cc_charge' ? ' · Tarjeta de crédito' : ''}
+                            {categoryOf(expense.category_id)}
+                            {source ? ` · ${source}` : ''}
                           </p>
+                          {plan && (
+                            <span className="mr-1.5 mt-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
+                              <CalendarClock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              {planLabel(plan)}
+                            </span>
+                          )}
                           <OwnershipBadge split={splits.get(expense.id)!} />
                         </Link>
                         <div className="flex shrink-0 items-center gap-2">
@@ -157,7 +257,7 @@ export default async function ExpensesPage({
                             <input type="hidden" name="transaction_id" value={expense.id} />
                             <button
                               type="submit"
-                              className="rounded-md p-1.5 text-muted-foreground opacity-0 transition-all duration-150 hover:text-ff-red active:scale-90 group-hover:opacity-100"
+                              className="rounded-md p-1.5 text-muted-foreground opacity-0 transition-all duration-150 hover:text-ff-red active:scale-90 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                               aria-label="Eliminar gasto"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -174,5 +274,68 @@ export default async function ExpensesPage({
         </div>
       )}
     </div>
+  );
+}
+
+function ExpensesHeader({ children }: { children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="font-display text-2xl">Gastos</h1>
+      <div className="flex shrink-0 gap-2">
+        {children}
+        <Button asChild>
+          <Link href="/app/gastos/nuevo">+ Nuevo gasto</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Carga los mismos movimientos que el panel del inicio, así las cifras coinciden. */
+async function GroupedExpenses({
+  scope,
+  params,
+}: {
+  scope: DebtScope;
+  params: Record<string, string | string[] | undefined>;
+}) {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: profile } = await supabase
+    .from('users')
+    .select('currency_default, timezone')
+    .eq('id', user!.id)
+    .single();
+  const currency = profile?.currency_default ?? 'USD';
+  const today = todayIn(profile?.timezone);
+  const year = Number(today.slice(0, 4));
+  const from = `${year - 1}-01-01`;
+  const data = await loadPanelData(supabase, user!.id, currency, {
+    from,
+    to: `${year}-12-31`,
+  }).catch(() => null);
+  if (!data) {
+    return (
+      <p className="rounded-xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+        No se pudo cargar el resumen de gastos. Recarga la página para intentarlo de nuevo.
+      </p>
+    );
+  }
+  const query = new URLSearchParams(
+    Object.entries(params).flatMap(([key, value]) =>
+      [value ?? []].flat().map((v): [string, string] => [key, v]),
+    ),
+  );
+  return (
+    <ExpensesReport
+      initialData={data}
+      loadedFrom={from}
+      currency={currency}
+      today={today}
+      initialQuery={query.toString()}
+      scope={scope}
+    />
   );
 }
