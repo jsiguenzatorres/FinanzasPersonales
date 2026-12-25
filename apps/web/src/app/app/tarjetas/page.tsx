@@ -379,6 +379,12 @@ export default async function CreditCardsPage({
               falta por facturar no cuenta en lo que debes pagar ahora. En las cuotas con intereses,
               el interés de cada cuota se suma a tu deuda cuando el banco la factura.
             </p>
+            <Link
+              href="/app/deudas/compromisos"
+              className="mt-1 inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
+            >
+              Ver cuánto pagarás cada mes
+            </Link>
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             {openPlans.map(({ plan, progress, split }, i) => {

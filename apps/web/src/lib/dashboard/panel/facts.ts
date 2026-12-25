@@ -339,5 +339,7 @@ export function factHref(fact: Fact): string | null {
   if (type === 'e') return `/app/gastos/${id}/editar`;
   if (type === 'i') return `/app/ingresos/${id}/editar`;
   if (type === 'l' || type === 'r') return `/app/prestamos/${id}`;
+  if (type === 'd') return `/app/deudas/${id}`;
+  if (type === 'q') return `/app/tarjetas/planes/${id}/editar`;
   return null;
 }

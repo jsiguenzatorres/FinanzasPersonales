@@ -139,6 +139,11 @@ export default async function FamilyLoanDetailPage({
                 <Link href={`/app/prestamos/${id}/abono`}>Registrar abono</Link>
               </Button>
             )}
+            {loan.status !== 'written_off' && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/app/prestamos/estado-de-cuenta/${id}`}>Estado de cuenta</Link>
+              </Button>
+            )}
             <Button asChild variant="outline" size="sm">
               <Link href={`/app/prestamos/${id}/editar`}>Editar</Link>
             </Button>

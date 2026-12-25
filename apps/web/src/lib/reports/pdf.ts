@@ -265,8 +265,14 @@ export function buildPdf(report: Report, now: Date, logo?: string): ArrayBuffer 
     const body: RowInput[] = table.rows.map((row) =>
       table.columns.map((column, i): CellDef => {
         const text = valueText(row.cells[i] ?? null, column.type, row.currency ?? table.currency);
+        // En un grupo o un total, una fecha vacía no es un dato que falte.
+        const missing =
+          i > 0 &&
+          column.type !== 'text' &&
+          row.kind !== 'total' &&
+          !(row.kind === 'group' && column.type === 'date');
         return {
-          content: text || (i > 0 && column.type !== 'text' && row.kind !== 'total' ? '—' : ''),
+          content: text || (missing ? '—' : ''),
           styles: {
             halign: align[i],
             fontStyle: row.kind ? 'bold' : 'normal',

@@ -150,6 +150,21 @@ a PDF o Excel.
 - **Categoría:** la del préstamo; si no tiene, la de la compra.
 - **Forma de pago:** si se prestó una compra a cuotas, se ve en cuántas y a qué tasa.
 
+### 6.2 Estado de cuenta por persona (hecho 2026-12-24)
+
+En `/app/prestamos?ver=personas` se ve una fila por persona con lo que debe y lo que abonó. Al tocarla se abre su estado
+de cuenta (`/app/prestamos/estado-de-cuenta/[id]`; el id es el de cualquiera de sus préstamos, para no poner su nombre en
+la dirección), que se exporta a PDF o Excel para enviárselo.
+
+- **Incluye** los préstamos familiares y los de Mi Cartera de esa persona, un bloque por moneda: resumen general (saldo,
+  prestado, abonado, vencido), movimiento del mes, saldo por fuente y por categoría, saldo al cierre de los últimos seis
+  meses, detalle por fuente → categoría → compra, próximos pagos, abonos y lo ya pagado.
+- **Quién es la misma persona:** el correo distingue. Un préstamo sin correo se une a los de ese nombre solo si hay un
+  único correo con él.
+- **Corte:** el saldo a una fecha es el de hoy más lo que se abonó después; lo posterior al corte no aparece.
+- **No se muestran** las notas del usuario, números de cuenta ni los préstamos dados por incobrables.
+- Cálculo puro y probado en `apps/web/src/lib/statements/`.
+
 ## 7. Reglas de negocio (heredadas + nuevas)
 
 1. Los abonos de préstamos familiares **nunca cuentan como ingreso confirmado** en presupuesto hasta recibirse (regla ya vigente, documentada en spec maestro).
