@@ -40,7 +40,7 @@ Gestiona TODAS las cuentas financieras del usuario: dónde está su dinero, en q
 | Cuentas hijas (sub-accounts) | ✅ `parent_account_id` | — |
 | Conciliación bancaria manual | ✅ | — |
 | Proyección de saldo 90 días (determinista) | ✅ | ML-mejorada (Prophet) |
-| Importar CSV bancario | ❌ | ✅ 6 bancos SV |
+| Importar CSV bancario (`mod-04-gastos.md` CU-14) | ✅ | ✅ |
 | Open Banking (Belvo) | ❌ | ✅ |
 | Conexión Chivo Wallet API | ❌ | ✅ (si Chivo expone API) |
 | OCR de estado de cuenta PDF | ❌ | ✅ via Gemini |
@@ -655,7 +655,7 @@ create policy "accounts_owner" on public.accounts
 ## 14. Out of scope (MVP)
 
 - ❌ Open Banking via Belvo (Fase 2)
-- ❌ Importación CSV de bancos SV (Fase 2)
+- ✅ Importación CSV, de cualquier banco (`mod-04-gastos.md` CU-14)
 - ❌ OCR de estados de cuenta PDF con Gemini (Fase 2)
 - ❌ Conexión API Chivo Wallet (Fase 2 — depende de disponibilidad oficial)
 - ❌ Cuentas hijas con datos propios y RLS independiente (queda como `parent_account_id` simple, sin features avanzadas)

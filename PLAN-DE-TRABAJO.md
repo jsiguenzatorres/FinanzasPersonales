@@ -630,6 +630,8 @@ Corregido:
 - [x] Límite diario para todas las funciones de IA, que empieza a la medianoche de El Salvador (`docs/seguridad.md` §3)
 - [x] Dependencias con avisos de seguridad: de 33 avisos quedan 4, que piden cambiar de versión mayor
 - [x] Simulador de deudas: contaba un mes de más y no pasaba el sobrante a la siguiente deuda (`mod-16` §3)
+- [x] Importar movimientos desde el CSV del banco (`mod-04-gastos.md` CU-14)
+- [x] Guía de primeros pasos en el inicio (`mod-01-dashboard.md` CU-01b)
 
 Pendiente, en orden sugerido:
 
@@ -642,7 +644,6 @@ Pendiente, en orden sugerido:
 | Pasar `zod` a la versión 4 (validación de todos los formularios) | Sonnet |
 | Decidir los mensajes diarios a Neto del plan Starter: el chat permite 30 al día y `plans.ts` dice 5 al día y 30 al mes | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
-| Guía de bienvenida e importación desde CSV | Sonnet |
 | Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
 | Módulo fiscal para El Salvador (el diseño de MOD-19 es para México) | Opus |
 

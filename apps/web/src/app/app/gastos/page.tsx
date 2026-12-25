@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
-import { CalendarClock, Receipt, Trash2 } from 'lucide-react';
+import { CalendarClock, FileUp, Receipt, Trash2 } from 'lucide-react';
 import {
   ownershipOf,
   scopedAmount,
@@ -290,6 +290,12 @@ function ExpensesHeader({ children }: { children?: React.ReactNode }) {
       <h1 className="font-display text-2xl">Gastos</h1>
       <div className="flex shrink-0 gap-2">
         {children}
+        <Button asChild variant="outline" className="h-10 w-10 p-0 sm:w-auto sm:px-4">
+          <Link href="/app/gastos/importar" aria-label="Importar movimientos desde CSV">
+            <FileUp className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:ml-2 sm:inline">Importar</span>
+          </Link>
+        </Button>
         <Button asChild>
           <Link href="/app/gastos/nuevo">+ Nuevo gasto</Link>
         </Button>

@@ -1,5 +1,5 @@
 /** El mismo texto aunque cambien mayúsculas, tildes o espacios. */
-function normalizeText(name: string): string {
+export function normalizeText(name: string): string {
   return name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

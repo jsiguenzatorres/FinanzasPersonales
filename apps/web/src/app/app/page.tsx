@@ -19,6 +19,7 @@ import { AnimatedNumber } from '@/components/animated-number';
 import { AnimatedRing } from '@/components/animated-ring';
 import { NetWorthSparkline } from '@/components/net-worth-sparkline';
 import { ModuleCard } from '@/components/module-card';
+import { WelcomeGuide } from '@/components/welcome-guide';
 import { DebtReport } from '@/components/debts/debt-report';
 import { loadDebtOverview } from '@/lib/debts/overview';
 import { PanelSection, PanelSkeleton } from '@/components/panel/panel-section';
@@ -43,7 +44,7 @@ export default async function AppHomePage({
 
   const { data: profile } = await supabase
     .from('users')
-    .select('display_name, country, currency_default, timezone')
+    .select('display_name, country, currency_default, timezone, onboarding_done')
     .eq('id', userId)
     .single();
 
@@ -145,6 +146,12 @@ export default async function AppHomePage({
           <Bot className="h-5 w-5" aria-hidden="true" />
         </Link>
       </div>
+
+      {profile && !profile.onboarding_done && (
+        <Suspense fallback={null}>
+          <WelcomeGuide userId={userId} />
+        </Suspense>
+      )}
 
       {/* ── Qué necesita tu atención hoy ────────────────────────────── */}
       {alerts.length > 0 && (

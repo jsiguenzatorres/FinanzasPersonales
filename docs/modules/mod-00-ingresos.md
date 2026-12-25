@@ -42,7 +42,7 @@ Captura, almacena, clasifica y proyecta TODOS los ingresos del usuario. Es la fu
 | 14 reportes del módulo | ✅ 7 críticos | Los otros 7 |
 | Predicción ML (Prophet) | ❌ | ✅ |
 | Detección de anomalías | ❌ | ✅ |
-| Importación CSV/Excel bancario | ❌ | ✅ |
+| Importación CSV bancario (`mod-04-gastos.md` CU-14) | ✅ | ✅ |
 | Open Banking (Belvo) | ❌ | ✅ |
 
 ---
@@ -662,7 +662,7 @@ create policy "income_owner" on public.income_entries
 
 - ❌ Predicción ML con Prophet (Fase 2)
 - ❌ Detección de anomalías de ingresos (Fase 2)
-- ❌ Import CSV bancario (Fase 2)
+- ✅ Import CSV bancario (`mod-04-gastos.md` CU-14)
 - ❌ Open Banking via Belvo (Fase 2)
 - ❌ Vinculación con inmueble específico para `rental` (Fase 2 con MOD-07)
 - ❌ Vinculación con préstamo otorgado para `loan_payment` (Fase 2 con MOD-13/14)
