@@ -310,7 +310,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       intereses registrados (la deuda de la tarjeta baja capital e intereses y, al registrarla de nuevo, no se duplica). **Paso 5, aplazado por el
       usuario (2026-12-24), cada punto con su visto bueno:** comisión/seguro, interés del primer periodo, «cuota real del banco», liquidación anticipada y un
       candado en la base para cerrar la ventana de milisegundos entre revisar y guardar una edición (migración).
-    - ✅ Intereses y comisiones según el estado de cuenta del banco: `mod-15-tarjetas.md` §5.8 (pendiente de aplicar su migración).
+    - ✅ Intereses y comisiones según el estado de cuenta del banco: `mod-15-tarjetas.md` §5.8 (en producción desde el 2026-12-25).
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
 ### MOD-13 — Préstamos familiares: mejoras pedidas (anotado 2026-12-23)
@@ -646,6 +646,8 @@ Corregido:
 - [x] Estimación anual del impuesto sobre la renta de El Salvador (`docs/modules/mod-19-fiscal.md`)
 - [x] La portada ya no promete lo que no se puede asegurar (seguridad «imposible de romper», control fiscal «multi-país»)
 - [x] Procedimiento ante una vulneración de datos (`docs/vulneracion-de-datos.md`)
+- [x] El segundo paso se exige también en la base de datos (`docs/seguridad.md` §1)
+- [x] Estados de cuenta de tarjetas (`mod-15-tarjetas.md` §5.8)
 
 Pendiente, en orden sugerido:
 
@@ -654,10 +656,8 @@ Pendiente, en orden sugerido:
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
 | Términos y privacidad: borrador en `docs/legal/`; faltan datos del responsable, revisión legal y los cambios en la app de su lista | Sonnet y Opus, según la lista |
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
-| Aplicar en producción la migración que exige el segundo paso en la base, con copia previa (`docs/seguridad.md` §1) | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
-| Aplicar en producción la migración de estados de cuenta de tarjetas y publicar su pantalla (`mod-15-tarjetas.md` §5.8) | Opus |
 | Módulo fiscal, lo que falta: guardar comprobantes y correcciones por año (`mod-19-fiscal.md` §6) | Opus (diseño), Sonnet (resto) |
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
 | Definir qué incluye el plan gratuito. Los mensajes a MiCartera ya están limitados; falta decidir qué módulos son de pago, porque hoy todos están abiertos | Fable/Opus |

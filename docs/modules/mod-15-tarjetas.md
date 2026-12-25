@@ -488,7 +488,7 @@ interés: si no las usa, el paso 1 y la vista previa ya dan la utilidad de decid
 
 En `/app/tarjetas/[id]/estado` el usuario copia de su estado de cuenta: corte, fecha límite, pago de contado, pago mínimo, intereses
 y comisiones. Uno por tarjeta y corte; guardarlo otra vez lo corrige. Migración `20261225110000_card_statements.sql`,
-**pendiente de aplicar en producción**: la pantalla no se publica antes.
+aplicada en producción el 2026-12-25.
 
 - **Intereses:** se suma a la deuda solo lo que la app no tenía: el total del banco menos el interés de las compras a cuotas (§5.7)
   facturado en ese ciclo. Si el banco cobró menos, no se resta nada y se avisa que hay que revisar la tasa.
