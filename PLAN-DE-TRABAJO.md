@@ -652,9 +652,9 @@ Pendiente, en orden sugerido:
 | Tarea | Modelo |
 |---|---|
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
-| Términos y privacidad, con revisión legal | Sonnet |
+| Términos y privacidad: borrador en `docs/legal/`; faltan datos del responsable, revisión legal y los cambios en la app de su lista | Sonnet y Opus, según la lista |
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
-| Exigir el segundo paso también en la base de datos (`docs/seguridad.md` §1) | Opus |
+| Aplicar en producción la migración que exige el segundo paso en la base, con copia previa (`docs/seguridad.md` §1) | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
 | Aplicar en producción la migración de estados de cuenta de tarjetas y publicar su pantalla (`mod-15-tarjetas.md` §5.8) | Opus |

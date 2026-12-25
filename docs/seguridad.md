@@ -49,9 +49,11 @@ Usa dos usuarios, una deudora invitada y una con correo sin confirmar, y falla s
 3. Si el portal debe mostrar un campo nuevo: agregarlo a `portal_get_statement()`, a
    `lib/portal/statement.ts` y a la lista cerrada de la prueba. No abrir políticas SELECT para deudores.
 4. Una tabla compartida en espacios colaborativos NO debe agregarse a `same_owner_parent_tables()`.
-5. Si guarda datos del usuario, agregarla a la descarga «Mis datos» (`apps/web/src/lib/my-data/tables.ts`; una prueba avisa si
+5. Terminar la migración con `select public.install_second_step_policies();` (idempotente; `segundo_paso.test.sql` avisa
+   si se olvida). Una función `SECURITY DEFINER` que llame el usuario debe revisar `public.second_step_done()` por su cuenta.
+6. Si guarda datos del usuario, agregarla a la descarga «Mis datos» (`apps/web/src/lib/my-data/tables.ts`; una prueba avisa si
    se olvida).
-6. Una política no debe consultar con RLS otra tabla cuyas políticas la consulten de vuelta: PostgreSQL falla con
+7. Una política no debe consultar con RLS otra tabla cuyas políticas la consulten de vuelta: PostgreSQL falla con
    `infinite recursion detected in policy` (pasó entre `users`, `collab_members` y `collab_spaces`). Para romper el
    ciclo se usa una función `SECURITY DEFINER` con `search_path` fijo, como `is_collab_member()` y
    `has_pending_collab_invite()`. La prueba de aislamiento lee esas tablas como usuario normal y avisaría.
@@ -64,9 +66,10 @@ Opcional, en Configuración → Verificación en dos pasos, con una aplicación 
   acciones; tampoco cambiar la contraseña desde un enlace del correo. Reglas en `apps/web/src/lib/auth/second-step.ts`:
   todo se cierra salvo una lista de páginas públicas, así que una página nueva nace protegida.
 - Quitar un dispositivo pide un código vigente.
-- **Límite:** la barrera está en la app, no en la base. Quien tenga la contraseña y sepa llamar directo a la API de
-  Supabase puede leer los datos de esa cuenta durante la sesión a medias. Cerrarlo pide una migración que exija `aal2`
-  en las políticas de las cuentas que lo activaron.
+- **También en la base** (`20261225100000_second_step_in_database.sql`; **pendiente de aplicar en producción**): todas las
+  tablas y los archivos tienen una política restrictiva `second_step`, que en las cuentas que la activaron solo deja pasar
+  sesiones con el código (`second_step_done()`). Mientras no se aplique, quien tenga la contraseña y sepa llamar directo
+  a la API de Supabase puede leer esa cuenta. Quien no la activó no nota nada.
 - **Si alguien pierde sus dispositivos:** no hay códigos de respaldo. Tras comprobar que es la persona, quitarle el factor
   en Supabase, en Authentication → Users.
 
@@ -115,7 +118,7 @@ $cfg | Select-Object mailer_autoconfirm, disable_signup, smtp_host, mailer_otp_e
   versión mayor. Quedan 3 avisos que piden cambiar de versión mayor: `glob` y `minimatch`, que solo usa el cliente de voz
   de Google.
 - **Uso de la IA:** todas las funciones tienen un tope diario por usuario (`apps/web/src/lib/finn/daily-limit.ts`), que
-  empieza a la medianoche de El Salvador. Los mensajes a Neto y los recibos se cuentan en la base; lo demás vive en
+  empieza a la medianoche de El Salvador. Los mensajes a MiCartera y los recibos se cuentan en la base; lo demás vive en
   memoria y se reinicia con el contenedor. Una función nueva que llame al modelo debe pasar por `takeAiUse()`.
 - El límite de intentos del portal vive en memoria: se reinicia al reiniciar el contenedor y no se comparte entre
   réplicas. Con más de una réplica hay que moverlo a Redis/Postgres.
