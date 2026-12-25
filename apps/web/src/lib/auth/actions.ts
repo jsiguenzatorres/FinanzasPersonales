@@ -6,6 +6,7 @@ import { recordAcceptance } from '@/lib/legal/acceptance';
 import { legalInfo } from '@/lib/legal/info';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { LEAKED_PASSWORD, isLeakedPassword } from './leaked-password';
 import { needsSecondStep } from './second-step';
 
 function translateAuthError(message: string): string {
@@ -60,6 +61,10 @@ export async function signUpAction(formData: FormData) {
   const legal = legalInfo();
   if (legal && formData.get('acceptLegal') !== 'on') {
     redirect('/signup?error=' + encodeURIComponent('Para crear tu cuenta, acepta los términos y la política de privacidad.'));
+  }
+
+  if (await isLeakedPassword(parsed.data.password)) {
+    redirect('/signup?error=' + encodeURIComponent(LEAKED_PASSWORD));
   }
 
   const supabase = await createSupabaseServerClient();
@@ -125,6 +130,10 @@ export async function updatePasswordAction(formData: FormData) {
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? 'Datos inválidos.';
     redirect(`${redirectPath}?error=${encodeURIComponent(message)}`);
+  }
+
+  if (await isLeakedPassword(parsed.data.password)) {
+    redirect(`${redirectPath}?error=${encodeURIComponent(LEAKED_PASSWORD)}`);
   }
 
   const supabase = await createSupabaseServerClient();

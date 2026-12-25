@@ -59,6 +59,7 @@ Usamos estos proveedores, que pueden tratar los datos fuera de El Salvador, sobr
 | Supabase (Virginia, Estados Unidos) | Base de datos, acceso y archivos | [supabase.com](https://supabase.com/privacy) |
 | Hostinger | Servidor de la app y copias de respaldo | [hostinger.com](https://www.hostinger.com/legal/privacy-policy) |
 | Resend | Envío de correos | [resend.com](https://resend.com/legal/privacy-policy) |
+| Have I Been Pwned | Al crear o cambiar tu contraseña, revisar que no esté filtrada; recibe solo 5 caracteres de una huella, nunca la contraseña | [haveibeenpwned.com](https://haveibeenpwned.com/Privacy) |
 | OpenRouter, con modelos de Anthropic y Google, solo con proveedores que no guardan ni entrenan con tus datos | Inteligencia artificial | [openrouter.ai](https://openrouter.ai/privacy) |
 | Google, de forma directa, para los itinerarios, la voz y cuando el anterior falla | Inteligencia artificial | [google.com](https://policies.google.com/privacy) |
 | Open-Meteo | Clima de tus viajes; recibe el destino | [open-meteo.com](https://open-meteo.com/en/terms) |

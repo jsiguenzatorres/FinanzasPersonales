@@ -31,6 +31,8 @@ vi.mock('@/lib/supabase/admin', () => ({
   createSupabaseAdminClient: vi.fn(() => mockAdminSupabase),
 }));
 
+vi.mock('@/lib/auth/leaked-password', () => ({ LEAKED_PASSWORD: 'Contraseña filtrada', isLeakedPassword: async () => false }));
+
 const { createUserAction } = await import('./actions');
 
 function formData(fields: Record<string, string>): FormData {

@@ -26,6 +26,12 @@ const recordAcceptance = vi.fn(async (..._args: unknown[]) => true);
 vi.mock('@/lib/legal/acceptance', () => ({ recordAcceptance: (...args: unknown[]) => recordAcceptance(...args) }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }));
 
+const isLeakedPassword = vi.fn(async (..._args: unknown[]) => false);
+vi.mock('./leaked-password', () => ({
+  LEAKED_PASSWORD: 'Contraseña filtrada',
+  isLeakedPassword: (...args: unknown[]) => isLeakedPassword(...args),
+}));
+
 const legalInfo = vi.fn((): object | null => null);
 vi.mock('@/lib/legal/info', () => ({ legalInfo: () => legalInfo() }));
 
@@ -198,6 +204,25 @@ describe('updatePasswordAction', () => {
     );
     expect(url).toContain('/reset-password?error=');
     expect(mockSupabase.auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('no guarda una contraseña filtrada, ni al cambiarla ni al registrarse', async () => {
+    isLeakedPassword.mockResolvedValue(true);
+    mockSupabase.auth.updateUser.mockClear();
+    mockSupabase.auth.signUp.mockClear();
+
+    const change = await captureRedirect(() =>
+      updatePasswordAction(formData({ password: 'password123', confirmPassword: 'password123' })),
+    );
+    const signup = await captureRedirect(() =>
+      signUpAction(formData({ email: 'persona@ejemplo.com', password: 'password123', displayName: 'Persona' })),
+    );
+    isLeakedPassword.mockResolvedValue(false);
+
+    expect(decodeURIComponent(change)).toBe('/reset-password?error=Contraseña filtrada');
+    expect(decodeURIComponent(signup)).toBe('/signup?error=Contraseña filtrada');
+    expect(mockSupabase.auth.updateUser).not.toHaveBeenCalled();
+    expect(mockSupabase.auth.signUp).not.toHaveBeenCalled();
   });
 
   it('actualiza la contraseña y redirige a /app por defecto', async () => {
