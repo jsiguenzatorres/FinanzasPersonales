@@ -66,7 +66,7 @@ Opcional, en Configuración → Verificación en dos pasos, con una aplicación 
   acciones; tampoco cambiar la contraseña desde un enlace del correo. Reglas en `apps/web/src/lib/auth/second-step.ts`:
   todo se cierra salvo una lista de páginas públicas, así que una página nueva nace protegida.
 - Quitar un dispositivo pide un código vigente.
-- **También en la base** (`20261225100000_second_step_in_database.sql`; **pendiente de aplicar en producción**): todas las
+- **También en la base** (`20261225100000_second_step_in_database.sql`; en producción desde el 2026-12-25): todas las
   tablas y los archivos tienen una política restrictiva `second_step`, que en las cuentas que la activaron solo deja pasar
   sesiones con el código (`second_step_done()`). Mientras no se aplique, quien tenga la contraseña y sepa llamar directo
   a la API de Supabase puede leer esa cuenta. Quien no la activó no nota nada.

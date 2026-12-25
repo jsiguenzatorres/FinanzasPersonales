@@ -919,8 +919,10 @@ export type Database = {
           cut_date: string
           due_date: string
           fees_charged: number
+          fees_transaction_id: string | null
           id: string
           interest_charged: number
+          interest_transaction_id: string | null
           is_paid: boolean
           minimum_payment: number
           new_balance: number
@@ -942,8 +944,10 @@ export type Database = {
           cut_date: string
           due_date: string
           fees_charged?: number
+          fees_transaction_id?: string | null
           id?: string
           interest_charged?: number
+          interest_transaction_id?: string | null
           is_paid?: boolean
           minimum_payment?: number
           new_balance?: number
@@ -964,8 +968,10 @@ export type Database = {
           cut_date?: string
           due_date?: string
           fees_charged?: number
+          fees_transaction_id?: string | null
           id?: string
           interest_charged?: number
+          interest_transaction_id?: string | null
           is_paid?: boolean
           minimum_payment?: number
           new_balance?: number
@@ -4698,6 +4704,22 @@ export type Database = {
       post_installment_interest: {
         Args: { p_items: Json; p_plan_id: string }
         Returns: number
+      }
+      delete_card_statement: {
+        Args: { p_statement_id: string }
+        Returns: undefined
+      }
+      save_card_statement: {
+        Args: {
+          p_card_id: string
+          p_cut_date: string
+          p_due_date: string
+          p_fees: number
+          p_interest: number
+          p_minimum_payment: number
+          p_payment_no_interest: number
+        }
+        Returns: Json
       }
       resolve_budget_category_id: {
         Args: { p_category_id: string }

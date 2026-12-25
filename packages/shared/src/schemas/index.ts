@@ -19,3 +19,4 @@ export * from './trip';
 export * from './collab';
 export * from './portal';
 export * from './installment';
+export * from './card-statement';
