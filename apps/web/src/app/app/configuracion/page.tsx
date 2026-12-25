@@ -4,6 +4,7 @@ import {
   Briefcase,
   ChevronRight,
   Compass,
+  Download,
   Flag,
   HandCoins,
   Heart,
@@ -30,6 +31,12 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Verificación en dos pasos',
     description: 'Pide un código de tu teléfono además de la contraseña.',
     icon: ShieldCheck,
+  },
+  {
+    href: '/app/configuracion/mis-datos',
+    title: 'Mis datos',
+    description: 'Descarga una copia de todo lo que has registrado.',
+    icon: Download,
   },
   {
     href: '/app/configuracion/correos',
