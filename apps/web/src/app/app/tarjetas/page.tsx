@@ -6,6 +6,7 @@ import { archiveCreditCardAction, deleteCreditCardAction } from '@/lib/credit-ca
 import { cancelInstallmentPlanAction } from '@/lib/installments/actions';
 import { fetchActivePlans, groupPlansByCard, todayIso } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
+import { loadCurrentDue } from '@/lib/credit-cards/statement';
 import {
   dueNow,
   ownershipOf,
@@ -78,12 +79,17 @@ export default async function CreditCardsPage({
   // Compras a cuotas (con o sin intereses): el saldo incluye lo que el banco aún no factura.
   const today = todayIso();
   const creditCards = (cards ?? []).filter((c) => c.card_type !== 'debit');
-  const [plans, ownership] = await Promise.all([
+  const [plans, ownership, currentDue] = await Promise.all([
     fetchActivePlans(
       supabase,
       creditCards.map((c) => c.id),
     ),
     loadDebtOwnership(supabase, today),
+    loadCurrentDue(
+      supabase,
+      creditCards.map((c) => c.id),
+      today,
+    ),
   ]);
   const splits = new Map(creditCards.map((c) => [c.id, ownership.card(c)]));
   const totals = splitsByCurrency(
@@ -247,6 +253,7 @@ export default async function CreditCardsPage({
             const cardPlans = plansByCard.get(card.id) ?? [];
             const pending = isDebit ? 0 : pendingToBill(cardPlans, today);
             const due = dueNow(card.current_balance, cardPlans, today);
+            const statement = isDebit ? undefined : currentDue.get(card.id);
             const split = splits.get(card.id);
             const dueSplit = split && ownership.cardDue(card, due, today);
             return (
@@ -334,6 +341,22 @@ export default async function CreditCardsPage({
                       <p className="text-xs text-muted-foreground">
                         Corte día {card.cut_day} · Pago día {card.payment_due_day}
                       </p>
+                      {statement && (
+                        <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+                          {statement.total > 0 ? (
+                            <>
+                              Paga{' '}
+                              <span className="font-mono text-foreground">
+                                {money(statement.total, card.currency)}
+                              </span>{' '}
+                              a más tardar el {longDate(statement.statement.due_date)} para no generar
+                              intereses
+                            </>
+                          ) : (
+                            'Último estado de cuenta pagado'
+                          )}
+                        </p>
+                      )}
                       {pending > 0 && (
                         <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
                           Exigible ahora{' '}
@@ -351,9 +374,14 @@ export default async function CreditCardsPage({
 
                   <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
                     {!isDebit && (
-                      <Button asChild variant="outline" size="sm">
-                        <Link href={`/app/tarjetas/${card.id}/pago`}>Registrar pago</Link>
-                      </Button>
+                      <>
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/app/tarjetas/${card.id}/pago`}>Registrar pago</Link>
+                        </Button>
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/app/tarjetas/${card.id}/estado`}>Estado de cuenta</Link>
+                        </Button>
+                      </>
                     )}
                     <Button asChild variant="outline" size="sm">
                       <Link href={`/app/tarjetas/${card.id}/editar`}>Editar</Link>

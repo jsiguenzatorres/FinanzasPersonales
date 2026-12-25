@@ -484,6 +484,23 @@ la fila de registro queda sin transacción (`set null`) y el interés no se vuel
 de la fórmula: la «cuota real del banco» del paso 5 cubre ese caso. (4) El valor depende de que el usuario realmente use cuotas con
 interés: si no las usa, el paso 1 y la vista previa ya dan la utilidad de decidir antes de financiar.
 
+### 5.8 Estado de cuenta del banco (2026-12-25)
+
+En `/app/tarjetas/[id]/estado` el usuario copia de su estado de cuenta: corte, fecha límite, pago de contado, pago mínimo, intereses
+y comisiones. Uno por tarjeta y corte; guardarlo otra vez lo corrige. Migración `20261225110000_card_statements.sql`,
+**pendiente de aplicar en producción**: la pantalla no se publica antes.
+
+- **Intereses:** se suma a la deuda solo lo que la app no tenía: el total del banco menos el interés de las compras a cuotas (§5.7)
+  facturado en ese ciclo. Si el banco cobró menos, no se resta nada y se avisa que hay que revisar la tasa.
+- **Comisiones:** entran como `fee` de la tarjeta, sin cuenta bancaria. Igual que los intereses, no cuentan en el presupuesto.
+- **Corte anterior a la tarjeta en la app:** se guarda, pero no suma cobros; ya venían en el saldo inicial.
+- **Todo o nada:** `save_card_statement` y `delete_card_statement` guardan el estado y sus movimientos juntos; quitarlo los quita.
+- **Mientras está vigente** (hasta el corte siguiente), Tarjetas y Registrar pago muestran lo que dice el banco menos los pagos hechos
+  después del corte. Sin él, se calcula con los movimientos, como antes.
+- **Comparación:** la pantalla muestra si el pago de contado del banco cuadra con los registros y cuánto falta o sobra.
+
+El calendario y las alertas siguen usando el cálculo propio. Falta leer el PDF del banco (`statement_pdf_url`, `ocr_data`).
+
 ---
 
 ## 6. API / Endpoints

@@ -228,7 +228,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     - **No sirve el módulo de gastos recurrentes** para esto: sumaría un gasto de $30 cada mes encima de los $90 de la compra y se
       duplicaría en presupuesto y reportes. Las cuotas son el calendario de cobro del banco, no gastos nuevos: el gasto se
       reconoce **una vez, el día de la compra, por el total** (decisión a confirmar).
-    - Los estados de cuenta (`cc_statements`) existen en la base pero la app aún no los usa.
+    - Los estados de cuenta (`cc_statements`) se registran a mano desde Tarjetas (`mod-15-tarjetas.md` §5.8).
   - **Diseño propuesto** (**Opus/Fable**, requiere migración y se escribe antes de implementar):
     - Tabla `cc_installment_plans` (usuario, tarjeta, transacción de la compra, descripción, total, número de cuotas, valor de la
       cuota, tasa anual = 0 por defecto —deja lista la variante con interés, fuera de alcance—, primer corte en que se factura,
@@ -310,7 +310,7 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
       intereses registrados (la deuda de la tarjeta baja capital e intereses y, al registrarla de nuevo, no se duplica). **Paso 5, aplazado por el
       usuario (2026-12-24), cada punto con su visto bueno:** comisión/seguro, interés del primer periodo, «cuota real del banco», liquidación anticipada y un
       candado en la base para cerrar la ventana de milisegundos entre revisar y guardar una edición (migración).
-    - **Pendiente:** usar los estados de cuenta (`cc_statements`) para el interés y los cortes cuando existan.
+    - ✅ Intereses y comisiones según el estado de cuenta del banco: `mod-15-tarjetas.md` §5.8 (pendiente de aplicar su migración).
   - **Reglas:** la migración se aplica a la base remota solo con aprobación; las tarjetas y compras existentes no cambian.
 
 ### MOD-13 — Préstamos familiares: mejoras pedidas (anotado 2026-12-23)
@@ -647,7 +647,7 @@ Pendiente, en orden sugerido:
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Decidir los mensajes diarios a Neto del plan Starter: el chat permite 30 al día y `plans.ts` dice 5 al día y 30 al mes | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
-| Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
+| Aplicar en producción la migración de estados de cuenta de tarjetas y publicar su pantalla (`mod-15-tarjetas.md` §5.8) | Opus |
 | Módulo fiscal para El Salvador (el diseño de MOD-19 es para México) | Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)

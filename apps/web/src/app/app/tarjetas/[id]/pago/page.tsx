@@ -12,6 +12,7 @@ import { Banknote } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
 import { registerPaymentAction } from '@/lib/credit-cards/actions';
 import { minimumPayment } from '@/lib/credit-cards/payment';
+import { loadCurrentDue } from '@/lib/credit-cards/statement';
 import { fetchActivePlans, todayIso } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
 import { dueNow, pendingToBill, todayIn } from '@flowfinance/shared/utils';
@@ -56,11 +57,23 @@ export default async function CardPaymentPage({
   }
 
   // Lo que el banco cobra de verdad: el saldo menos las cuotas que todavía no factura.
-  const plans = await fetchActivePlans(supabase, [card.id]);
   const today = todayIso();
+  const [plans, currentDue] = await Promise.all([
+    fetchActivePlans(supabase, [card.id]),
+    loadCurrentDue(supabase, [card.id], today),
+  ]);
+  // Con el estado de cuenta registrado manda lo que dice el banco; sin él, se calcula con los movimientos.
+  const fromBank = currentDue.get(card.id);
   const pending = pendingToBill(plans, today);
-  const paymentNoInterest = dueNow(card.current_balance, plans, today);
-  const minimum = minimumPayment(paymentNoInterest, card.min_payment_pct);
+  const estimated = dueNow(card.current_balance, plans, today);
+  const paymentNoInterest = fromBank ? fromBank.total : estimated;
+  const minimum = fromBank ? fromBank.minimum : minimumPayment(estimated, card.min_payment_pct);
+  const shortDate = (iso: string) =>
+    new Date(`${iso}T00:00:00Z`).toLocaleDateString('es-SV', {
+      timeZone: 'UTC',
+      day: 'numeric',
+      month: 'long',
+    });
   const money = (n: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency: card.currency }).format(n);
 
@@ -98,6 +111,14 @@ export default async function CardPaymentPage({
               Pago mínimo:{' '}
               <span className="font-mono text-ff-yellow">{money(minimum)}</span>
             </p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {fromBank
+                ? `Según tu estado de cuenta del ${shortDate(fromBank.statement.cut_date)}, menos lo que ya pagaste. Vence el ${shortDate(fromBank.statement.due_date)}. `
+                : 'Calculado con tus movimientos. '}
+              <Link href={`/app/tarjetas/${card.id}/estado`} className="underline underline-offset-4">
+                {fromBank ? 'Ver o corregir' : 'Registrar el estado de cuenta del banco'}
+              </Link>
+            </p>
             {pending > 0 && (
               <p className="mt-2 text-xs text-muted-foreground">
                 Tu saldo incluye {money(pending)} de compras a cuotas que el banco todavía
@@ -118,7 +139,7 @@ export default async function CardPaymentPage({
                 step="0.01"
                 min="0.01"
                 required
-                defaultValue={paymentNoInterest.toFixed(2)}
+                defaultValue={paymentNoInterest > 0 ? paymentNoInterest.toFixed(2) : ''}
               />
             </div>
 
