@@ -1,0 +1,121 @@
+# Política de privacidad de NovaCashtera
+
+> **Borrador, no publicado.** Pendientes en [README.md](README.md). Versión: `[fecha de publicación]`.
+
+## 1. Quién responde por tus datos
+
+`[Nombre o razón social]`, con domicilio en `[dirección]`, El Salvador.
+Correo: `[correo]`. Teléfono: `[teléfono]`.
+Delegado de protección de datos: `[nombre]`, `[correo]`.
+
+## 2. Qué datos guardamos
+
+- **Tu cuenta:** nombre, correo y contraseña. La contraseña se guarda cifrada de forma irreversible; no podemos verla.
+- **Tus finanzas, tal como las escribes o importas:** ingresos, gastos, cuentas, tarjetas, deudas, préstamos, inversiones,
+  presupuestos, metas y viajes. No nos conectamos a tu banco y no pedimos claves bancarias ni números completos de tarjeta.
+- **Archivos:** fotos de recibos y comprobantes.
+- **Personas a las que prestas o con las que compartes:** nombre, correo y lo que te deben.
+- **Lo que hablas con Neto**, nuestro asistente.
+- **Datos técnicos** mínimos para que el servicio funcione, como la dirección IP y los errores.
+
+Tus finanzas pueden revelar aspectos de tu vida privada. Las tratamos con el cuidado que la ley pide para los datos
+sensibles, y no estás obligado a registrar ningún dato que prefieras no compartir. `[Confirmar con abogado]`
+
+## 3. Para qué los usamos
+
+| Para qué | Con qué fundamento |
+|---|---|
+| Llevar tus cuentas, calcular reportes y avisarte de pagos y límites | El servicio que nos pides |
+| Enviarte correos de acceso, avisos y tu reporte mensual | El servicio que nos pides; puedes apagar los reportes |
+| Funciones con inteligencia artificial (sección 4) | Tu consentimiento |
+| Enviar recordatorios y estados de cuenta a quien te debe, si lo activas | Tu instrucción y el permiso de esa persona |
+| Proteger el servicio y corregir errores | Seguridad del servicio |
+
+No vendemos tus datos, no mostramos publicidad y no usamos herramientas de seguimiento.
+
+## 4. Inteligencia artificial
+
+Algunas funciones envían datos a proveedores de inteligencia artificial para darte una respuesta:
+
+| Función | Qué se envía |
+|---|---|
+| Neto, el asistente | Tu pregunta y los datos financieros necesarios para responderla: saldos, tarjetas, presupuesto y movimientos |
+| Nota de voz a Neto | El audio |
+| Leer un recibo | La foto |
+| Sugerir categoría de un gasto o tipo de ingreso | La descripción que escribiste |
+| Detectar suscripciones | Comercios, montos y fechas de tus gastos |
+| Itinerario de viaje | Destino, fechas, presupuesto y preferencias |
+
+No enviamos tu contraseña. Las respuestas pueden equivocarse; no son asesoría financiera, legal ni tributaria.
+
+## 5. Quién más recibe datos
+
+Usamos estos proveedores, que pueden tratar los datos fuera de El Salvador, sobre todo en Estados Unidos:
+
+| Proveedor | Para qué |
+|---|---|
+| Supabase (Virginia, Estados Unidos) | Base de datos, acceso y archivos |
+| Hostinger | Servidor de la app y copias de respaldo |
+| Resend | Envío de correos |
+| OpenRouter, que usa modelos de Anthropic y Google; Google y NVIDIA de forma directa cuando hace falta | Inteligencia artificial |
+| Open-Meteo | Clima de tus viajes; recibe el destino |
+| CoinGecko | Precio de criptomonedas; recibe qué moneda se consulta |
+| Google Fonts | Tipografías; recibe la dirección IP de tu navegador |
+
+`[Agregar el contacto de cada proveedor, art. 24-h, y las condiciones de retención de los de inteligencia artificial]`
+
+Al crear tu cuenta te pedimos permiso para estos envíos. Fuera de esta lista, solo entregaremos datos si una autoridad
+competente lo exige conforme a la ley.
+
+## 6. Si alguien registró tus datos
+
+Si te prestaron dinero, quien te prestó pudo escribir tu nombre, tu correo y el saldo. Con tu correo puedes entrar al portal a
+ver tu estado de cuenta. Cada correo que te enviamos trae un enlace para dejar de recibirlos, y puedes pedirnos ver, corregir o
+eliminar tus datos (sección 8). A veces no podremos borrar todo, porque el registro también es de quien te prestó; te lo explicaremos.
+
+## 7. Cuánto tiempo los guardamos
+
+- Mientras tengas tu cuenta.
+- Al eliminarla, borramos tus datos y archivos en `[plazo]`.
+- Las copias de respaldo duran un mes y luego se borran.
+- Guardamos un registro de lo que eliminas, por seguridad, durante `[plazo]`.
+
+## 8. Tus derechos
+
+Puedes pedir, sin costo:
+
+- **Acceso:** saber qué datos tenemos y recibir una copia.
+- **Rectificación:** corregirlos.
+- **Cancelación y olvido:** que los eliminemos.
+- **Oposición:** que dejemos de usarlos para algo.
+- **Limitación:** que los conservemos sin usarlos, mientras se resuelve una duda.
+- **Portabilidad:** recibirlos en un formato que puedas llevar a otro servicio.
+- **Retirar tu consentimiento** en cualquier momento. Lo aplicamos en cinco días hábiles.
+
+Escribe a `[correo del delegado]` con tu nombre, cómo contactarte, qué pides y un documento que compruebe quién eres. Respondemos
+en 20 días hábiles; si hace falta más tiempo, te avisaremos y serán como máximo otros 20. Si no quedas conforme, puedes
+denunciarlo ante la Agencia de Ciberseguridad del Estado.
+
+## 9. Cómo los protegemos
+
+- La conexión viaja cifrada.
+- La base de datos separa la información de cada usuario, y los archivos son privados.
+- Puedes activar la verificación en dos pasos en Configuración.
+- Hacemos copias de respaldo.
+
+Ningún sistema es infalible. Si una vulneración afecta tus datos, te avisaremos, junto con las autoridades, en un máximo de 72
+horas desde que lo sepamos.
+
+## 10. Cookies
+
+Usamos solo las necesarias para mantener tu sesión abierta. También guardamos en tu navegador si ya cerraste el aviso para
+instalar la app. No hay cookies de publicidad ni de análisis.
+
+## 11. Menores de edad
+
+La app es para personas de `[18]` años o más.
+
+## 12. Cambios
+
+Si cambiamos algo importante, te avisaremos por correo y dentro de la app antes de que se aplique. Si el cambio incluye un uso
+nuevo de tus datos, te volveremos a pedir permiso.
