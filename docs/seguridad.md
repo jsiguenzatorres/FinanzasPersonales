@@ -76,7 +76,7 @@ Opcional, en Configuración → Verificación en dos pasos, con una aplicación 
 
 - **Eliminar** (Configuración → Mis datos): pide la contraseña, el segundo paso si lo activó y escribir ELIMINAR. Borra los
   archivos y luego llama a `delete_account()`, que solo puede ejecutar el servidor y es todo o nada. Migración
-  `20261226100000_delete_account_and_ai_switch.sql`, **pendiente de aplicar en producción**: el código no se publica antes.
+  `20261226100000_delete_account_and_ai_switch.sql`, en producción desde el 2026-12-25.
 - **Al crear una tabla del usuario** que apunte a otra sin `on delete cascade` ni `set null`, agregarla a `delete_account()`
   en el orden correcto y a su prueba (`eliminar_cuenta.test.sql`).
 - **IA apagada:** todo envío a un proveedor de IA pasa antes por `aiPermissionError()` (`lib/finn/permission.ts`); una prueba

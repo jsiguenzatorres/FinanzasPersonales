@@ -658,7 +658,6 @@ Pendiente, en orden sugerido:
 | Tarea | Modelo |
 |---|---|
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
-| Aplicar en producción la migración para eliminar la cuenta y apagar la IA, con copia previa (`docs/seguridad.md` §1) | Opus |
 | Términos y privacidad: borrador en `docs/legal/`; faltan datos del responsable, revisión legal y los cambios en la app de su lista | Sonnet y Opus, según la lista |
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
