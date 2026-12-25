@@ -86,5 +86,17 @@ select ok(not has_function_privilege('authenticated', 'public.delete_account(uui
 select ok(not has_function_privilege('anon', 'public.delete_account(uuid)', 'execute'), 'ni una visita');
 select ok((select ai_enabled from public.user_settings where user_id = 'b0b00000-0000-4000-8000-000000000002'), 'la IA empieza encendida');
 
+-- Quien solo usa el portal no tiene perfil: se borra su acceso y los préstamos siguen siendo de quien los registró.
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+                        created_at, updated_at)
+values ('90e57000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+        'invitado@test.local', now(), '{}', '{"portal_guest": true}', now(), now());
+insert into public.family_loans (user_id, person_name, person_email, original_amount, balance, delivery_date, delivery_method)
+values ('b0b00000-0000-4000-8000-000000000002', 'Invitado', 'invitado@test.local', 100, 100, date '2026-12-01', 'cash');
+select ok(not exists (select 1 from public.users where id = '90e57000-0000-4000-8000-000000000004'), 'el invitado del portal no tiene perfil');
+select lives_ok($$ select public.delete_account('90e57000-0000-4000-8000-000000000004') $$, 'el invitado del portal puede eliminar su acceso');
+select ok(not exists (select 1 from auth.users where id = '90e57000-0000-4000-8000-000000000004'), 'y su correo ya no está en los accesos');
+select is((select count(*)::int from public.family_loans where person_email = 'invitado@test.local'), 1, 'el préstamo se queda con quien lo registró');
+
 select * from finish();
 rollback;

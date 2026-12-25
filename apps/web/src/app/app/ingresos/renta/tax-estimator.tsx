@@ -1,28 +1,38 @@
 'use client';
 
-import { useState } from 'react';
-import { Card, CardContent, Input, Label, cn } from '@flowfinance/ui';
+import { useState, useTransition } from 'react';
+import { Button, Card, CardContent, Input, Label, cn } from '@flowfinance/ui';
 import { ExportButton } from '@/components/export-button';
+import { saveTaxAdjustmentsAction } from '@/lib/tax/actions';
+import type { TaxAdjustments } from '@/lib/tax/adjustments';
 import { defaultsFor, estimateFrom, type IncomeGroup, type TaxFields } from '@/lib/tax/annual';
 import { filingText, money, outcomeOf, taxLines, taxReport } from '@/lib/tax/report';
 
 const TONES = { pay: 'text-ff-red', refund: 'text-ff-green', even: 'text-foreground' } as const;
 
-/** La estimación se recalcula al marcar ingresos o corregir montos. Nada de esto se guarda. */
+/** La estimación se recalcula al marcar ingresos o corregir montos; las correcciones se guardan por año. */
 export function TaxEstimator({
   year,
   groups,
   medical,
   education,
+  saved,
 }: {
   year: number;
   groups: IncomeGroup[];
   medical: number;
   education: number;
+  saved: TaxAdjustments;
 }) {
-  const [included, setIncluded] = useState(() => new Set(groups.filter((g) => g.taxable).map((g) => g.key)));
+  const [included, setIncluded] = useState(
+    () => new Set(groups.filter((g) => saved.included[g.key] ?? g.taxable).map((g) => g.key)),
+  );
   /** Solo lo que el usuario escribió; lo demás sale de sus registros. */
-  const [typed, setTyped] = useState<Partial<Record<keyof TaxFields, string>>>({});
+  const [typed, setTyped] = useState<Partial<Record<keyof TaxFields, string>>>(() =>
+    Object.fromEntries(Object.entries(saved.amounts).map(([field, amount]) => [field, String(amount)])),
+  );
+  const [isSaving, startSaving] = useTransition();
+  const [status, setStatus] = useState<'clean' | 'changed' | 'saved' | { error: string }>('clean');
 
   const chosen = groups.filter((g) => included.has(g.key));
   const defaults: TaxFields = { ...defaultsFor(chosen), costs: 0, medical, education };
@@ -41,11 +51,33 @@ export function TaxEstimator({
   const hasOther = chosen.some((g) => !g.isSalary);
   const personalApplies = estimate.fixedDeduction === 0;
 
-  const toggle = (key: string) =>
+  const toggle = (key: string) => {
+    setStatus('changed');
     setIncluded((current) => {
       const next = new Set(current);
       if (!next.delete(key)) next.add(key);
       return next;
+    });
+  };
+
+  /** `undefined` quita la corrección: el monto vuelve a salir de los registros. */
+  const correct = (name: keyof TaxFields, value: string | undefined) => {
+    setStatus('changed');
+    setTyped((current) => ({ ...current, [name]: value }));
+  };
+
+  const save = () =>
+    startSaving(async () => {
+      const amounts: TaxAdjustments['amounts'] = {};
+      for (const name of Object.keys(typed) as (keyof TaxFields)[]) {
+        if (typed[name] !== undefined) amounts[name] = valueOf(name);
+      }
+      const changed = groups.filter((g) => included.has(g.key) !== g.taxable);
+      const result = await saveTaxAdjustmentsAction(year, {
+        amounts,
+        included: Object.fromEntries(changed.map((g) => [g.key, included.has(g.key)])),
+      }).catch(() => ({ ok: false as const, error: 'No se pudieron guardar los cambios. Revisa tu conexión.' }));
+      setStatus(result.ok ? 'saved' : { error: result.error });
     });
 
   const field = (name: keyof TaxFields, label: string, help: string) => (
@@ -58,12 +90,21 @@ export function TaxEstimator({
         min="0"
         step="0.01"
         value={typed[name] ?? String(defaults[name])}
-        onChange={(e) => setTyped((current) => ({ ...current, [name]: e.target.value }))}
+        onChange={(e) => correct(name, e.target.value)}
         aria-describedby={`tax-${name}-help`}
       />
       <p id={`tax-${name}-help`} className="text-xs text-muted-foreground">
         {help}
       </p>
+      {typed[name] !== undefined && (
+        <button
+          type="button"
+          onClick={() => correct(name, undefined)}
+          className="min-h-9 text-left text-xs font-medium text-ff-blue hover:underline"
+        >
+          Volver a lo calculado: {money(defaults[name])}
+        </button>
+      )}
     </div>
   );
 
@@ -133,11 +174,11 @@ export function TaxEstimator({
           <div>
             <h2 className="font-display text-lg">Revisa estos montos</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Salen de tus registros. Los cambios que hagas aquí no se guardan; descarga el resultado si lo necesitas.
+              Salen de tus registros. Si corriges uno, guárdalo para que siga así la próxima vez.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            {field('withheld', 'Renta que ya te retuvieron', 'Está en tu constancia de retención. Calculado: lo descontado menos ISSS y AFP.')}
+            {field('withheld', 'Renta que ya te retuvieron', 'Está en tu constancia de retención. Si tus salarios no traen el detalle, se calcula: lo descontado menos ISSS y AFP.')}
             {hasSalary && field('exempt', 'Ingresos exentos', 'Aguinaldo hasta $1,500 y quincena 25, si los tienes registrados con ese nombre.')}
             {hasOther && field('costs', 'Gastos de tu actividad', 'Lo necesario para ganar tus ingresos por cuenta propia, con comprobante.')}
             {personalApplies && field('medical', 'Gastos médicos', 'Se descuentan hasta $800: tuyos, de tu cónyuge, tus padres o tus hijos menores de 25.')}
@@ -151,6 +192,20 @@ export function TaxEstimator({
               colegiatura.
             </p>
           )}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" onClick={save} disabled={isSaving || status === 'clean' || status === 'saved'}>
+              {isSaving ? 'Guardando…' : 'Guardar cambios'}
+            </Button>
+            <p role="status" className={cn('text-sm', typeof status === 'object' ? 'text-ff-red' : 'text-muted-foreground')}>
+              {typeof status === 'object'
+                ? status.error
+                : status === 'saved'
+                  ? `Guardado para ${year}.`
+                  : status === 'changed'
+                    ? 'Tienes cambios sin guardar, también en los ingresos que marcaste.'
+                    : ''}
+            </p>
+          </div>
         </CardContent>
       </Card>
 

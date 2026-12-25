@@ -19,6 +19,7 @@ vi.mock('next/headers', () => ({
 
 const mockSupabase = {
   auth: {
+    getUser: vi.fn(),
     signInWithOtp: vi.fn(),
     signOut: vi.fn(),
   },
@@ -28,12 +29,21 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
 
+const profile = vi.fn();
+const rpc = vi.fn();
+vi.mock('@/lib/supabase/admin', () => ({
+  createSupabaseAdminClient: () => ({
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: profile }) }) }),
+    rpc,
+  }),
+}));
+
 const isRegisteredDebtorEmail = vi.fn();
 vi.mock('@/lib/portal/debtor', () => ({
   isRegisteredDebtorEmail: (email: string) => isRegisteredDebtorEmail(email),
 }));
 
-const { requestPortalAccessAction, portalSignOutAction } = await import('./actions');
+const { deletePortalAccessAction, requestPortalAccessAction, portalSignOutAction } = await import('./actions');
 const { resetPortalAccessLimits } = await import('./rate-limit');
 
 function formData(fields: Record<string, string>): FormData {
@@ -180,5 +190,41 @@ describe('portalSignOutAction', () => {
 
     expect(mockSupabase.auth.signOut).toHaveBeenCalled();
     expect(url).toBe('/portal');
+  });
+});
+
+describe('deletePortalAccessAction', () => {
+  beforeEach(() => {
+    mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'g1' } } });
+    profile.mockResolvedValue({ data: null, error: null });
+    rpc.mockResolvedValue({ error: null });
+  });
+
+  it('elimina el acceso de quien tiene la sesión y la cierra', async () => {
+    expect(await captureRedirect(deletePortalAccessAction)).toContain('/portal?message=');
+    expect(rpc).toHaveBeenCalledWith('delete_account', { p_user_id: 'g1' });
+    expect(mockSupabase.auth.signOut).toHaveBeenCalled();
+  });
+
+  it('a quien también tiene cuenta en la app no le borra nada: lo lleva a donde se pide la contraseña', async () => {
+    profile.mockResolvedValue({ data: { id: 'g1' }, error: null });
+    expect(await captureRedirect(deletePortalAccessAction)).toBe('/app/configuracion/eliminar-cuenta');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('si no se sabe si tiene cuenta, no borra', async () => {
+    profile.mockResolvedValue({ data: null, error: { message: 'x' } });
+    expect(await captureRedirect(deletePortalAccessAction)).toContain('/portal/dashboard?error=');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('sin sesión vuelve al portal, y si la base falla no cierra la sesión', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    rpc.mockResolvedValue({ error: { message: 'x' } });
+    expect(await captureRedirect(deletePortalAccessAction)).toContain('/portal/dashboard?error=');
+    expect(mockSupabase.auth.signOut).not.toHaveBeenCalled();
+    mockSupabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    expect(await captureRedirect(deletePortalAccessAction)).toBe('/portal');
+    consoleError.mockRestore();
   });
 });

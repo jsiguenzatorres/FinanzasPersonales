@@ -26,7 +26,8 @@ Además:
 - **Acceso al portal:** el formulario solo envía el enlace si el correo figura como deudor, responde igual en
   todos los casos (no revela a quién le han prestado) y limita a 3 intentos por hora por correo y 15 por IP
   (`lib/portal/rate-limit.ts`; en memoria, un solo proceso).
-- Un invitado del portal (sesión sin perfil) que entre a `/app` es devuelto a `/portal/dashboard`.
+- Un invitado del portal (sesión sin perfil) que entre a `/app` es devuelto a `/portal/dashboard`. Puede eliminar su acceso desde
+  ahí; quien además tiene perfil solo puede hacerlo desde Configuración, con su contraseña.
 
 ### Pruebas
 

@@ -69,7 +69,7 @@ competente lo exige conforme a la ley.
 ## 6. Si alguien registró tus datos
 
 Si te prestaron dinero, quien te prestó pudo escribir tu nombre, tu correo y el saldo. Con tu correo puedes entrar al portal a
-ver tu estado de cuenta. Cada correo que te enviamos trae un enlace para dejar de recibirlos, y puedes pedirnos ver, corregir o
+ver tu estado de cuenta o eliminar tu acceso. Cada correo que te enviamos trae un enlace para dejar de recibirlos, y puedes pedirnos ver, corregir o
 eliminar tus datos (sección 8). A veces no podremos borrar todo, porque el registro también es de quien te prestó; te lo explicaremos.
 
 ## 7. Cuánto tiempo los guardamos

@@ -1,7 +1,7 @@
 # MOD-19 — Impuesto sobre la renta (El Salvador)
 
 > **Versión:** 1.0 (2026-12-25). Reemplaza el diseño para México, Colombia, España y Argentina de `MD/FLOWFINANCE-SPEC.md` §3.13.
-> **Pantalla:** Ingresos → Impuesto (`/app/ingresos/renta`). **Sin tablas nuevas.**
+> **Pantalla:** Ingresos → Impuesto (`/app/ingresos/renta`). **Sin tablas nuevas**: las correcciones van en `tax_records`.
 > **Código:** `packages/shared/src/utils/sv-income-tax.ts` (ley), `apps/web/src/lib/tax/` (datos y reporte).
 
 ## 1. Qué hace
@@ -40,19 +40,25 @@ Los saltos entre tramos (de $466.41 a $720 al pasar de $9,142.86) están en la l
 
 - **Ingresos:** los cobrados en el año y en dólares, por su monto bruto. Laboral, freelance, negocio y alquiler vienen marcados;
   abonos de préstamos, rendimientos, eventuales y otros vienen sin marcar, y el usuario decide.
-- **ISSS y AFP:** se calculan por mes con las tasas de `sv-payroll.ts`, porque la app guarda los descuentos en un solo monto.
-- **Renta retenida:** lo que se descontó del salario menos ISSS y AFP; en otros ingresos, la diferencia entre bruto y neto.
+- **ISSS, AFP y renta retenida:** lo registrado en cada salario (`income_entries.deductions`, desde el 2026-12-25). «Otros
+  descuentos» no cuenta como renta.
+- **Salarios sin ese detalle:** el ISSS y la AFP se calculan por mes con las tasas de `sv-payroll.ts`, y el resto de lo descontado se
+  toma como renta. Para corregirlo basta editar el ingreso y escribir los tres montos.
+- **Otros ingresos:** la retención es la diferencia entre bruto y neto.
 - **Aguinaldo y quincena 25:** por el nombre del ingreso.
 - **Gastos médicos:** categorías Médico, Farmacia y Dentista. **Colegiatura:** Colegiatura / Universidad. Sin reembolsos ni la parte
   prestada a otra persona.
 
-El usuario puede corregir lo retenido, lo exento, los gastos de su actividad, los médicos y la colegiatura. **No se guarda.**
+El usuario puede corregir lo retenido, lo exento, los gastos de su actividad, los médicos y la colegiatura, y marcar qué ingresos
+cuentan. **Se guarda por año** en `tax_records`, una fila por corrección con `fiscal_period = 'ajuste'` (`lib/tax/adjustments.ts`).
+Solo se guarda lo corregido: lo demás sigue saliendo de los registros. Un monto corregido no cambia si después se registran más
+ingresos; «Volver a lo calculado» lo quita.
 
 ## 4. Supuestos
 
 - El límite de $9,100 se compara con el salario **menos la AFP**, porque la AFP no es renta gravada. La ley dice «renta obtenida»
   sin aclararlo.
-- Si el descuento del salario incluye algo más (un préstamo, una cooperativa), la app lo toma como renta retenida. Por eso la pantalla
+- En un salario sin detalle, si el descuento incluye algo más (un préstamo, una cooperativa), la app lo toma como renta retenida. Por eso la pantalla
   pide compararlo con la constancia de retención.
 - No calcula ganancias de capital (art. 42), dividendos ni pago a cuenta de negocios.
 
@@ -66,6 +72,5 @@ diferencia es de $34.47 a $21.14 mensuales. Antes de cambiarla hay que ver una b
 
 | Tarea | Modelo |
 |---|---|
-| Guardar comprobantes y correcciones por año en `tax_records` (la tabla ya existe) | Opus (diseño), Sonnet (resto) |
+| Guardar comprobantes de gastos deducibles por año. Las correcciones ya se guardan (§3) | Opus (diseño), Sonnet (resto) |
 | Recordatorio antes del 30 de abril | Haiku |
-| Guardar ISSS, AFP y renta por separado al registrar un salario | Sonnet |

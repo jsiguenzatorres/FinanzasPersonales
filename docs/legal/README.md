@@ -38,7 +38,7 @@ Ciberseguridad del Estado (ACE). No se comprobó si hubo reformas ni qué lineam
 | ~~Eliminar la cuenta desde la app, con sus archivos y su registro de borrados~~ Hecho: Configuración → Mis datos | 10, 29 | — |
 | ~~Usar la app sin enviar datos a la IA~~ Hecho: Configuración → Inteligencia artificial, encendida por defecto. Falta pedir el permiso aparte, junto con la casilla del registro | 27-b, 29 | Sonnet |
 | ~~Plazo de conservación del registro de borrados (`audit_log`)~~ Hecho: 12 meses (`lib/account/retention.ts`) | 10-a | — |
-| Los deudores que solo usan el portal no pueden eliminar su acceso desde la app: hoy hay que pedirlo | 10, 29 | Sonnet |
+| ~~Los deudores que solo usan el portal no podían eliminar su acceso~~ Hecho: botón al pie del portal | 10, 29 | — |
 | ~~Procedimiento escrito para avisar de una vulneración en 72 horas~~ Hecho: `docs/vulneracion-de-datos.md`; falta llenar los contactos | 25 | Haiku |
 
 Las dos frases de la página de inicio que prometían de más ya se corrigieron.

@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
+import { readDeductions } from '@/lib/income/deductions';
 import { readAllPages } from '@/lib/read-all-pages';
+import { ADJUSTMENT_PERIOD, readAdjustments, type TaxAdjustments } from './adjustments';
 import {
   groupIncome,
   personalSpending,
@@ -15,6 +17,7 @@ export interface TaxYearData {
   education: number;
   /** Ingresos en otra moneda, que la estimación no cuenta. */
   otherCurrencies: number;
+  adjustments: TaxAdjustments;
 }
 
 /** Lo registrado en un año que sirve para estimar la renta: ingresos ya cobrados y gastos médicos y de colegiatura. */
@@ -26,11 +29,11 @@ export async function loadTaxYear(
 ): Promise<TaxYearData> {
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
-  const [incomes, expenses, categories, types, loans] = await Promise.all([
-    readAllPages<TaxIncomeRow>((a, b) =>
+  const [incomes, expenses, categories, types, saved, loans] = await Promise.all([
+    readAllPages<Omit<TaxIncomeRow, 'deductions'> & { deductions: unknown }>((a, b) =>
       supabase
         .from('income_entries')
-        .select('gross_amount, net_amount, currency, income_date, type, income_type_id, source_name')
+        .select('gross_amount, net_amount, currency, income_date, type, income_type_id, source_name, deductions')
         .eq('user_id', userId)
         .eq('is_collected', true)
         .is('deleted_at', null)
@@ -56,6 +59,14 @@ export async function loadTaxYear(
     ),
     supabase.from('categories').select('id, name').eq('is_system', true),
     supabase.from('catalog_items').select('id, label').eq('kind', 'income_type'),
+    supabase
+      .from('tax_records')
+      .select('type, deduction_category, amount, is_validated')
+      .eq('user_id', userId)
+      .eq('fiscal_year', year)
+      .eq('fiscal_period', ADJUSTMENT_PERIOD)
+      // Si un guardado se quedó a medias, gana lo último.
+      .order('created_at'),
     readAllPages<{ transaction_id: string | null; linked_amount: number | null }>((a, b) =>
       supabase
         .from('family_loans')
@@ -66,7 +77,7 @@ export async function loadTaxYear(
         .range(a, b),
     ),
   ]);
-  if (categories.error || types.error) throw new Error('No se pudieron leer los datos de la renta.');
+  if (categories.error || types.error || saved.error) throw new Error('No se pudieron leer los datos de la renta.');
 
   const labels = new Map(types.data.map((t) => [t.id, t.label]));
   const lent = new Map<string, number>();
@@ -78,10 +89,11 @@ export async function loadTaxYear(
 
   return {
     groups: groupIncome(
-      incomes,
+      incomes.map((row) => ({ ...row, deductions: readDeductions(row.deductions) })),
       (row) => (row.income_type_id ? labels.get(row.income_type_id) : undefined) ?? typeName(row.type),
     ),
     ...personalSpending(expenses, categories.data, lent),
+    adjustments: readAdjustments(saved.data),
     otherCurrencies: incomes.filter((i) => i.currency !== 'USD').length,
   };
 }

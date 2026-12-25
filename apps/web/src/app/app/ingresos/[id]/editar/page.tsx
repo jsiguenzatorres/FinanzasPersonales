@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { IncomeForm } from '../../nueva/income-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
+import { deductionFields } from '@/lib/income/deductions';
 import { withAccountLabels } from '@/lib/accounts/account-code';
 
 export default async function EditIncomePage({
@@ -45,6 +46,7 @@ export default async function EditIncomePage({
           is_collected: income.is_collected,
           expected_date: income.expected_date ?? undefined,
           notes: income.notes ?? undefined,
+          deductions: deductionFields(income.deductions),
         }}
       />
     </div>

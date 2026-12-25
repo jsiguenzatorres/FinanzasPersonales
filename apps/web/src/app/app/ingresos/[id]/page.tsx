@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { listAttachments } from '@/lib/attachments/actions';
 import { AttachmentsSection } from '@/components/attachments-section';
 import { listCatalogRows } from '@/lib/catalogs/queries';
+import { readDeductions } from '@/lib/income/deductions';
 import { INCOME_TYPE_LABELS } from '@/lib/income/labels';
 
 export default async function IncomeDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,10 +30,9 @@ export default async function IncomeDetailPage({ params }: { params: Promise<{ i
 
   const attachments = await listAttachments('income_entry', id);
 
-  const amountFmt = new Intl.NumberFormat('es-SV', {
-    style: 'currency',
-    currency: income.currency,
-  }).format(income.net_amount);
+  const money = new Intl.NumberFormat('es-SV', { style: 'currency', currency: income.currency });
+  const amountFmt = money.format(income.net_amount);
+  const deductions = readDeductions(income.deductions);
 
   return (
     <div className="mx-auto max-w-md space-y-6">
@@ -55,6 +55,16 @@ export default async function IncomeDetailPage({ params }: { params: Promise<{ i
             <p>Fecha: {income.income_date}</p>
             <p>Tipo: {typeName}</p>
           </div>
+          {deductions.length > 0 && (
+            <dl className="divide-y divide-border border-y border-border text-sm">
+              {[{ name: 'Salario bruto', amount: income.gross_amount }, ...deductions].map((line) => (
+                <div key={line.name} className="flex justify-between gap-4 py-2">
+                  <dt className="text-muted-foreground">{line.name}</dt>
+                  <dd className="font-mono">{money.format(line.amount)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {!income.is_collected && <p className="text-sm text-ff-yellow">Pendiente de cobro</p>}
           {income.notes && <p className="text-sm text-muted-foreground">{income.notes}</p>}
           <Button asChild variant="outline" size="sm">
