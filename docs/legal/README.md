@@ -1,10 +1,33 @@
 # Textos legales
 
-> **Borrador del 2026-12-25. No publicar todavía.** Lo escribió Claude a partir de lo que hace la app y del texto de la ley;
-> no lo ha revisado un abogado. Los datos entre `[corchetes]` faltan.
+> **Las páginas ya están en la app, pero ocultas.** Las escribió Claude a partir de lo que hace la app y del texto de la ley;
+> no las ha revisado un abogado.
 
-- [politica-privacidad.md](politica-privacidad.md): sirve como política y como aviso de privacidad (arts. 7 y 24).
-- [terminos.md](terminos.md): términos de uso.
+El texto vive en el código, en un solo lugar:
+
+- [`apps/web/src/lib/legal/privacidad.ts`](../../apps/web/src/lib/legal/privacidad.ts): política y aviso de privacidad (arts. 7 y 24), en `/privacidad`.
+- [`apps/web/src/lib/legal/terminos.ts`](../../apps/web/src/lib/legal/terminos.ts): términos de uso, en `/terminos`.
+
+## Cómo se publican
+
+Los datos del responsable se escriben en `.env.production` del servidor, no en el repositorio, y se recrea el contenedor (no
+hace falta compilar):
+
+```
+LEGAL_NAME=
+LEGAL_ADDRESS=
+LEGAL_EMAIL=
+LEGAL_PHONE=
+LEGAL_DPO_NAME=
+LEGAL_DPO_EMAIL=
+LEGAL_PUBLISHED_ON=
+```
+
+Mientras falte uno, las páginas responden 404, no hay enlaces y no se pide aceptar nada. Al estar todos: aparecen los enlaces
+(portada, portal y correos), el registro pide la aceptación y las cuentas que ya existen la ven al entrar. La casilla de la
+inteligencia artificial va aparte y sin marcar; quien no la marca queda con la IA apagada.
+
+Al cambiar algo importante del texto, cambiar `LEGAL_VERSION` en `lib/legal/info.ts`: se vuelve a pedir la aceptación.
 
 Ley de referencia: Ley para la Protección de Datos Personales de El Salvador, Decreto Legislativo 144 de 2024
 ([texto](https://www.icnl.org/wp-content/uploads/Ley-para-la-proteccion-de-datos-personales.pdf)). La supervisa la Agencia de
@@ -16,8 +39,12 @@ Ciberseguridad del Estado (ACE). No se comprobó si hubo reformas ni qué lineam
 
 - [ ] Nombre o razón social, domicilio, correo y teléfono del responsable (art. 7-c y 24-a)
 - [ ] Nombre y contacto del **delegado de protección de datos**: el art. 15 lo pide a todos los sujetos obligados
-- [ ] Edad mínima para usar la app (el borrador propone 18)
-- [ ] Qué se cobra y cómo: los planes de pago aparecen en la página de inicio, pero la app aún no cobra
+- [ ] Confirmar lo que se supuso: edad mínima de 18 años y 30 días de aviso si se cierra el servicio
+
+### Para que los textos digan la verdad
+
+- [ ] Las copias de respaldo diarias instaladas ([respaldos.md](../respaldos.md)): la política dice que existen y duran un mes
+- [ ] La clave de Gemini es de un proyecto con facturación ([modelos-ia.md](../modelos-ia.md)): en el nivel gratuito Google usa los datos
 
 ### Lo que debe resolver el abogado
 
@@ -28,20 +55,17 @@ Ciberseguridad del Estado (ACE). No se comprobó si hubo reformas ni qué lineam
 - [ ] **Datos fuera del país** (arts. 40, 41, 44 y 45): consentimiento previo, contrato con cada receptor y aviso a la ACE
 - [ ] Si basta la casilla del registro como consentimiento expreso (arts. 26 y 27)
 - [ ] Ley de Protección al Consumidor, cuando se cobre: retracto, renovación y facturación
+- [ ] Si los enlaces a la política de cada proveedor bastan como su contacto (art. 24-h)
 
-### Lo que falta en la app para cumplir lo que dicen los textos
+### Lo que falta en la app
 
 | Falta | Artículo | Modelo |
 |---|---|---|
-| Casilla de aceptación en el registro, con fecha y versión guardadas; y pedirla a las cuentas que ya existen | 24, 26, 27 | Sonnet |
-| Páginas `/privacidad` y `/terminos`, enlazadas en el pie, el registro, el portal y los correos | 7, 24 | Sonnet |
-| ~~Eliminar la cuenta desde la app, con sus archivos y su registro de borrados~~ Hecho: Configuración → Mis datos | 10, 29 | — |
-| ~~Usar la app sin enviar datos a la IA~~ Hecho: Configuración → Inteligencia artificial, encendida por defecto. Falta pedir el permiso aparte, junto con la casilla del registro | 27-b, 29 | Sonnet |
-| ~~Plazo de conservación del registro de borrados (`audit_log`)~~ Hecho: 12 meses (`lib/account/retention.ts`) | 10-a | — |
-| ~~Los deudores que solo usan el portal no podían eliminar su acceso~~ Hecho: botón al pie del portal | 10, 29 | — |
-| ~~Procedimiento escrito para avisar de una vulneración en 72 horas~~ Hecho: `docs/vulneracion-de-datos.md`; falta llenar los contactos | 25 | Haiku |
+| Enlace a la política en los correos de Supabase (confirmar cuenta y contraseña): se edita en el panel | 7 | Haiku |
+| Contactos del procedimiento de vulneración ([vulneracion-de-datos.md](../vulneracion-de-datos.md)) | 25 | Haiku |
 
-Las dos frases de la página de inicio que prometían de más ya se corrigieron.
+Ya está: aceptación con fecha y versión, páginas enlazadas, eliminar la cuenta o el acceso al portal, usar la app sin IA y
+conservar el registro de borrados doce meses.
 
 ## Plazos que fija la ley
 
@@ -54,4 +78,4 @@ Las dos frases de la página de inicio que prometían de más ya se corrigieron.
 
 ## Al cambiar la app
 
-Si se agrega un proveedor que recibe datos, un dato nuevo o un uso nuevo de la IA, actualizar la política en el mismo PR.
+Si se agrega un proveedor que recibe datos, un dato nuevo o un uso nuevo de la IA, actualizar `privacidad.ts` en el mismo PR.

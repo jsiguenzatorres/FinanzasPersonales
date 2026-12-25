@@ -7,6 +7,8 @@ const OPEN_PAGES = [
   '/signup',
   '/forgot-password',
   '/portal',
+  '/privacidad',
+  '/terminos',
   '/verificar',
   '/manifest.webmanifest',
   '/sw.js',

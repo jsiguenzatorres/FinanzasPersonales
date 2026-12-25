@@ -64,6 +64,7 @@ export const MY_DATA = {
   billing_subscriptions: 'user_id',
   ai_usage: 'user_id',
   plan_feedback: 'user_id',
+  legal_acceptances: 'user_id',
   audit_log: 'user_id',
 } as const satisfies Partial<Record<Table, 'id' | 'user_id' | 'owner_id' | null>>;
 

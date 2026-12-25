@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BrandLogo, NOMBRE_MARCA } from '@/components/brand-logo';
+import { LegalLinks } from '@/components/legal/legal-links';
 
 export function MarketingFooter() {
   return (
@@ -11,6 +12,7 @@ export function MarketingFooter() {
         <Link href="/portal" className="text-xs text-landing-ink-soft hover:underline">
           ¿Te prestaron dinero? Consulta tu préstamo
         </Link>
+        <LegalLinks className="text-xs text-landing-ink-soft" />
         <p className="font-mono text-xs text-landing-ink-soft/70">
           © {new Date().getFullYear()} {NOMBRE_MARCA} · Hecho en El Salvador 🇸🇻
         </p>

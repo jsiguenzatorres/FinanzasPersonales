@@ -22,6 +22,13 @@ const mockSupabase = {
   },
 };
 
+const recordAcceptance = vi.fn(async (..._args: unknown[]) => true);
+vi.mock('@/lib/legal/acceptance', () => ({ recordAcceptance: (...args: unknown[]) => recordAcceptance(...args) }));
+vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }));
+
+const legalInfo = vi.fn((): object | null => null);
+vi.mock('@/lib/legal/info', () => ({ legalInfo: () => legalInfo() }));
+
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
@@ -101,6 +108,22 @@ describe('signInAction', () => {
 });
 
 describe('signUpAction', () => {
+  const signUpFields = { email: 'user@test.com', password: 'password123', displayName: 'Juan' };
+
+  it('con los textos publicados, no crea la cuenta sin aceptarlos', async () => {
+    legalInfo.mockReturnValueOnce({});
+    const url = await captureRedirect(() => signUpAction(formData(signUpFields)));
+    expect(decodeURIComponent(url)).toContain('acepta los términos');
+    expect(mockSupabase.auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it('guarda la aceptación y la elección sobre la IA', async () => {
+    legalInfo.mockReturnValueOnce({});
+    mockSupabase.auth.signUp.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
+    await captureRedirect(() => signUpAction(formData({ ...signUpFields, acceptLegal: 'on' })));
+    expect(recordAcceptance).toHaveBeenCalledWith(expect.anything(), 'u1', false);
+  });
+
   it('rechaza una contraseña demasiado corta antes de llamar a Supabase', async () => {
     const url = await captureRedirect(() =>
       signUpAction(formData({ email: 'user@test.com', password: '123', displayName: 'Juan' })),

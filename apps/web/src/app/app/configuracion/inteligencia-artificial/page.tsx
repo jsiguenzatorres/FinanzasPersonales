@@ -5,7 +5,7 @@ import { readAiEnabled } from '@/lib/finn/permission';
 import { setAiEnabledAction } from '@/lib/finn/settings';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-/** Igual que la sección 4 de docs/legal/politica-privacidad.md: si cambia una, cambia la otra. */
+/** Igual que la sección 4 de lib/legal/privacidad.ts: si cambia una, cambia la otra. */
 const SENT: { feature: string; data: string }[] = [
   {
     feature: 'Chat con MiCartera',

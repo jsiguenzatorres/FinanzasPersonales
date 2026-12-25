@@ -3,7 +3,12 @@ import { User, Mail, Lock } from 'lucide-react';
 import { signUpAction } from '@/lib/auth/actions';
 import { AuthShell } from '@/components/auth-shell';
 import { AuthField } from '@/components/auth-field';
+import { ConsentFields } from '@/components/legal/consent-fields';
+import { legalInfo } from '@/lib/legal/info';
 import { SubmitButton } from '@/components/submit-button';
+
+// Las casillas dependen de la configuración del servidor, que se lee al responder.
+export const dynamic = 'force-dynamic';
 
 export default function SignupPage() {
   return (
@@ -52,6 +57,7 @@ export default function SignupPage() {
           autoComplete="new-password"
           placeholder="Mínimo 8 caracteres"
         />
+        {legalInfo() && <ConsentFields />}
         <SubmitButton className="w-full rounded-full bg-landing-terracotta text-landing-cream hover:bg-landing-terracotta-deep">
           Crear cuenta
         </SubmitButton>
