@@ -1,36 +1,12 @@
 #!/usr/bin/env bash
 # Copia diaria de la base de Supabase en el VPS. Instalación y restauración: docs/respaldos.md
+# El borrado de las copias viejas es otro proceso: prune-backups.sh.
 #
 # Lee la conexión de $BASE/.env.backup (chmod 600, solo en el servidor), con variables de libpq:
 # PGHOST, PGPORT, PGUSER, PGDATABASE, PGPASSWORD. Opcional: BACKUP_ALERT_TO, correo que recibe las fallas.
 set -euo pipefail
-
-BASE="${BASE:-/home/deploy/finanzas-personales}"
-DIR="${BACKUP_DIR:-$BASE/respaldos}"
+source "$(dirname "${BASH_SOURCE[0]}")/backup-common.sh"
 IMAGE="${PG_IMAGE:-postgres:17}"
-KEEP_DAILY=14
-KEEP_MONTHLY=12
-ENV_FILE="$BASE/.env.backup"
-
-umask 077
-mkdir -p "$DIR/diarias" "$DIR/mensuales"
-
-# El valor de una variable de un .env, sin ejecutarlo.
-read_var() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -1 | sed -E "s/^\"(.*)\"$/\1/; s/^'(.*)'$/\1/" || true; }
-
-alert() {
-  echo "$(date -Is) ERROR: $1" >&2
-  local to key from
-  to="$(read_var "$ENV_FILE" BACKUP_ALERT_TO)"
-  key="$(read_var "$BASE/.env.production" RESEND_API_KEY)"
-  from="$(read_var "$BASE/.env.production" EMAIL_FROM)"
-  [ -n "$to" ] && [ -n "$key" ] && [ -n "$from" ] || return 0
-  # La clave va por la entrada estándar: en los argumentos la vería cualquier usuario del servidor.
-  printf 'header = "Authorization: Bearer %s"\n' "$key" | curl -fsS -m 20 -o /dev/null -K - \
-    -H 'Content-Type: application/json' https://api.resend.com/emails \
-    -d "{\"from\":\"$from\",\"to\":[\"$to\"],\"subject\":\"Falló la copia de la base de NovaCashtera\",\"text\":\"$1. Revisa el registro en el servidor.\"}" \
-    || echo "$(date -Is) No se pudo enviar el aviso" >&2
-}
 
 part=''
 finish() {
@@ -42,9 +18,9 @@ finish() {
 trap finish EXIT
 
 [ -r "$ENV_FILE" ] || { echo "Falta $ENV_FILE" >&2; exit 2; }
+mkdir -p "$DIR"
 
-today="$(date +%F)"
-file="$DIR/diarias/finanzas-$today.dump"
+file="$DIR/finanzas-$(date +%F).dump"
 part="$file.part"
 
 # public = datos de la app; auth = cuentas de acceso. Los recibos (Storage) no van aquí.
@@ -58,13 +34,5 @@ for table in 'public transactions' 'public accounts' 'auth users'; do
 done
 mv "$part" "$file"
 part=''
-
-monthly="$DIR/mensuales/finanzas-${today%-*}.dump"
-[ -e "$monthly" ] || cp "$file" "$monthly"
-
-# Borra solo archivos con el nombre que pone este script, y siempre deja los más nuevos.
-prune() { find "$1" -maxdepth 1 -type f -name 'finanzas-*.dump' | sort -r | tail -n "+$(($2 + 1))" | xargs -r -d '\n' rm -f --; }
-prune "$DIR/diarias" "$KEEP_DAILY"
-prune "$DIR/mensuales" "$KEEP_MONTHLY"
 
 echo "$(date -Is) Copia lista: $file ($(du -h "$file" | cut -f1))"
