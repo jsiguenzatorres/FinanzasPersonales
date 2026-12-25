@@ -71,7 +71,7 @@ export default async function AppHomePage({
     { data: activeLoans },
     { data: activeGoals },
   ] = await Promise.all([
-    computeDashboardAlerts(supabase, userId, today),
+    computeDashboardAlerts(supabase, userId, today, profile?.country),
     supabase.from('v_net_worth_current').select('net_worth').eq('user_id', userId).single(),
     supabase
       .from('net_worth_snapshots')

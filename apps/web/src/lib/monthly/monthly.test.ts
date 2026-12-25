@@ -238,6 +238,19 @@ describe('sendOwnReports', () => {
     expect(mails).toHaveLength(1);
   });
 
+  it('en marzo y abril recuerda la declaración solo a quien le toca', async () => {
+    const { run, mails } = setup({
+      transactions: [expense('t1', ANA, 120, '2027-03-10'), expense('t2', BETO, 50, '2027-03-10')],
+      income_entries: [
+        { id: 'i1', user_id: ANA, income_date: '2026-06-30', is_collected: true, deleted_at: null, amount: 1, net_amount: 1, currency: 'USD' },
+      ],
+    });
+    await sendOwnReports({ ...run, now: new Date('2027-04-01T18:00:00Z') });
+    const mailTo = (name: string) => mails.find((mail) => mail.to.startsWith(name))!.html;
+    expect(mailTo('ana')).toContain('La declaración de renta de 2026 vence el 30 de abril');
+    expect(mailTo('beto')).not.toContain('declaración');
+  });
+
   it('si no sale, queda para el día siguiente', async () => {
     const { run, tables, answerWith } = setup({
       transactions: [expense('t1', ANA, 120, '2026-12-10')],

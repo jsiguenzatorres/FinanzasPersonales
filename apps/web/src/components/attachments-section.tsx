@@ -5,10 +5,9 @@ import { Button } from '@flowfinance/ui';
 import {
   deleteAttachmentAction,
   getAttachmentUrlAction,
-  uploadAttachmentAction,
   type AttachmentRecord,
 } from '@/lib/attachments/actions';
-import { compressImageFile } from '@/lib/attachments/compress-image';
+import { uploadAttachment } from '@/lib/attachments/upload';
 
 const FILE_TYPE_ICON: Record<string, string> = {
   image: '🖼️',
@@ -24,10 +23,14 @@ export function AttachmentsSection({
   entityType,
   entityId,
   initialAttachments,
+  title = 'Archivos de respaldo',
+  description = 'Fotos, capturas de WhatsApp o notas de voz que respalden esta operación.',
 }: {
   entityType: string;
   entityId: string;
   initialAttachments: AttachmentRecord[];
+  title?: string;
+  description?: string;
 }) {
   const [attachments, setAttachments] = useState(initialAttachments);
   const [isUploading, startUploading] = useTransition();
@@ -42,13 +45,7 @@ export function AttachmentsSection({
     setUploadError('');
 
     startUploading(async () => {
-      const compressed = await compressImageFile(file);
-      const fd = new FormData();
-      fd.append('file', compressed);
-      fd.append('entity_type', entityType);
-      fd.append('entity_id', entityId);
-
-      const result = await uploadAttachmentAction(fd);
+      const result = await uploadAttachment(file, entityType, entityId);
       if (result.ok) {
         setAttachments((prev) => [...prev, result.attachment]);
       } else {
@@ -75,7 +72,7 @@ export function AttachmentsSection({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium">Archivos de respaldo</p>
+        <p className="text-sm font-medium">{title}</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -95,7 +92,7 @@ export function AttachmentsSection({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Fotos, capturas de WhatsApp o notas de voz que respalden esta operación.
+        {description}
       </p>
 
       {uploadError && <p className="text-xs text-ff-red">{uploadError}</p>}

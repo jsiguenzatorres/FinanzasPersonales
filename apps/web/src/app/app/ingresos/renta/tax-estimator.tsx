@@ -5,7 +5,7 @@ import { Button, Card, CardContent, Input, Label, cn } from '@flowfinance/ui';
 import { ExportButton } from '@/components/export-button';
 import { saveTaxAdjustmentsAction } from '@/lib/tax/actions';
 import type { TaxAdjustments } from '@/lib/tax/adjustments';
-import { defaultsFor, estimateFrom, type IncomeGroup, type TaxFields } from '@/lib/tax/annual';
+import { defaultsFor, estimateFrom, type DeductionKind, type IncomeGroup, type TaxFields } from '@/lib/tax/annual';
 import { filingText, money, outcomeOf, taxLines, taxReport } from '@/lib/tax/report';
 
 const TONES = { pay: 'text-ff-red', refund: 'text-ff-green', even: 'text-foreground' } as const;
@@ -14,14 +14,12 @@ const TONES = { pay: 'text-ff-red', refund: 'text-ff-green', even: 'text-foregro
 export function TaxEstimator({
   year,
   groups,
-  medical,
-  education,
+  spending,
   saved,
 }: {
   year: number;
   groups: IncomeGroup[];
-  medical: number;
-  education: number;
+  spending: Record<DeductionKind, number>;
   saved: TaxAdjustments;
 }) {
   const [included, setIncluded] = useState(
@@ -35,7 +33,7 @@ export function TaxEstimator({
   const [status, setStatus] = useState<'clean' | 'changed' | 'saved' | { error: string }>('clean');
 
   const chosen = groups.filter((g) => included.has(g.key));
-  const defaults: TaxFields = { ...defaultsFor(chosen), costs: 0, medical, education };
+  const defaults: TaxFields = { ...defaultsFor(chosen), ...spending };
   const valueOf = (field: keyof TaxFields) =>
     typed[field] === undefined ? defaults[field] : Math.max(0, Number(typed[field]) || 0);
 
@@ -180,7 +178,7 @@ export function TaxEstimator({
           <div className="grid gap-4 sm:grid-cols-2">
             {field('withheld', 'Renta que ya te retuvieron', 'Está en tu constancia de retención. Si tus salarios no traen el detalle, se calcula: lo descontado menos ISSS y AFP.')}
             {hasSalary && field('exempt', 'Ingresos exentos', 'Aguinaldo hasta $1,500 y quincena 25, si los tienes registrados con ese nombre.')}
-            {hasOther && field('costs', 'Gastos de tu actividad', 'Lo necesario para ganar tus ingresos por cuenta propia, con comprobante.')}
+            {hasOther && field('costs', 'Gastos de tu actividad', 'Los gastos que marcaste como de tu actividad. Para marcar uno, ábrelo en Gastos.')}
             {personalApplies && field('medical', 'Gastos médicos', 'Se descuentan hasta $800: tuyos, de tu cónyuge, tus padres o tus hijos menores de 25.')}
             {personalApplies && field('education', 'Colegiatura', 'Se descuentan hasta $800: tu estudio o el de tus hijos de hasta 25 años.')}
           </div>

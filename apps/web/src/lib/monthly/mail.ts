@@ -77,6 +77,7 @@ export function mailLayout(input: {
   greeting: string;
   intro: string;
   rows: { label: string; value: string; strong?: boolean }[];
+  note?: string;
   closing: string;
   footer: string;
 }): string {
@@ -87,6 +88,7 @@ export function mailLayout(input: {
       <table role="presentation" style="width:100%;border-collapse:collapse;margin:16px 0">
         ${input.rows.map((row) => `<tr>${cell(row.label, false, row.strong)}${cell(row.value, true, row.strong)}</tr>`).join('')}
       </table>
+      ${input.note ? `<p><strong>${escapeHtml(input.note)}</strong></p>` : ''}
       <p>${escapeHtml(input.closing)}</p>
       <hr style="border:none;border-top:1px solid #e5e5e5;margin:24px 0 12px" />
       <p style="font-size:12px;color:#737373;line-height:1.5">${input.footer}</p>

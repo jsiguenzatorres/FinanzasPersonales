@@ -28,6 +28,12 @@ export interface TaxExpenseRow {
   amount: number;
   currency: string;
   category_id: string | null;
+  transaction_date: string;
+  merchant_name: string | null;
+  description: string | null;
+  receipt_url: string | null;
+  /** El usuario lo marcó como gasto de su actividad. */
+  is_tax_deductible: boolean;
 }
 
 export interface IncomeGroup {
@@ -145,21 +151,42 @@ function salaryParts(rows: readonly TaxIncomeRow[]) {
 const MEDICAL = new Set(['Médico / Consultas', 'Farmacia / Medicinas', 'Dentista / Oftalmólogo']);
 const EDUCATION = new Set(['Colegiatura / Universidad']);
 
-/** Gastos médicos y de colegiatura en dólares, sin la parte que se pagó como préstamo a otra persona. */
-export function personalSpending(
+/** En qué renglón de la estimación se resta un gasto. */
+export type DeductionKind = 'costs' | 'medical' | 'education';
+
+export interface DeductibleExpense {
+  id: string;
+  date: string;
+  label: string;
+  kind: DeductionKind;
+  /** Lo propio, sin lo prestado a otra persona. Un reembolso va en negativo. */
+  amount: number;
+  hasReceipt: boolean;
+}
+
+/** Los gastos en dólares que la ley deja restar. Lo marcado como de la actividad no se cuenta también como personal. */
+export function deductibleExpenses(
   rows: readonly TaxExpenseRow[],
   categories: readonly { id: string; name: string }[],
   lent: ReadonlyMap<string, number>,
-): { medical: number; education: number } {
+  withFile: ReadonlySet<string>,
+): DeductibleExpense[] {
   const nameOf = new Map(categories.map((c) => [c.id, c.name]));
-  const total = (names: ReadonlySet<string>) =>
-    sumMoney(
-      rows
-        .filter((r) => r.currency === 'USD' && names.has(nameOf.get(r.category_id ?? '') ?? ''))
-        // Un reembolso resta; lo prestado a otra persona no es gasto propio.
-        .map((r) => (r.kind === 'refund' ? -r.amount : Math.max(0, r.amount - (lent.get(r.id) ?? 0)))),
-    );
-  return { medical: Math.max(0, total(MEDICAL)), education: Math.max(0, total(EDUCATION)) };
+  return rows.flatMap((r) => {
+    const name = nameOf.get(r.category_id ?? '') ?? '';
+    const kind = r.is_tax_deductible ? 'costs' : MEDICAL.has(name) ? 'medical' : EDUCATION.has(name) ? 'education' : null;
+    if (!kind || r.currency !== 'USD') return [];
+    const amount = r.kind === 'refund' ? -r.amount : Math.max(0, roundMoney(r.amount - (lent.get(r.id) ?? 0)));
+    if (amount === 0) return [];
+    const label = r.merchant_name || r.description || name || 'Gasto';
+    return [{ id: r.id, date: r.transaction_date, label, kind, amount, hasReceipt: !!r.receipt_url || withFile.has(r.id) }];
+  });
+}
+
+export function deductionTotals(expenses: readonly DeductibleExpense[]): Record<DeductionKind, number> {
+  const total = (kind: DeductionKind) =>
+    Math.max(0, sumMoney(expenses.filter((e) => e.kind === kind).map((e) => e.amount)));
+  return { costs: total('costs'), medical: total('medical'), education: total('education') };
 }
 
 /** Lo que el usuario puede corregir en la pantalla. */

@@ -659,6 +659,8 @@ Corregido:
 - [x] ISSS, AFP, renta y otros descuentos por separado en cada salario. Antes, editar un salario borraba su detalle
 - [x] Las correcciones de la estimación de renta se guardan por año
 - [x] Quien solo usa el portal puede eliminar su acceso
+- [x] Comprobantes de gastos deducibles por año, gastos de la actividad y documentos del año
+- [x] Recordatorio de la declaración de renta en marzo y abril
 
 Pendiente, en orden sugerido:
 
@@ -669,7 +671,7 @@ Pendiente, en orden sugerido:
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
-| Módulo fiscal, lo que falta: guardar comprobantes por año (`mod-19-fiscal.md` §6) | Opus (diseño), Sonnet (resto) |
+| Decidir cuántos archivos incluye cada plan: el gratuito permite 20, pocos para las facturas de un año (`mod-19-fiscal.md` §6) | Opus |
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
 | Definir qué incluye el plan gratuito. Los mensajes a MiCartera ya están limitados; falta decidir qué módulos son de pago, porque hoy todos están abiertos | Fable/Opus |
 

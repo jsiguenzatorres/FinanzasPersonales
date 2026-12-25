@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { SV_TAX_FIRST_YEAR, roundMoney, todayIn } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ADJUSTMENT_PERIOD, adjustmentRows, type TaxAdjustments } from './adjustments';
+import { FILED_PERIOD } from './filing';
 
 const amount = z.number().min(0).max(999_999_999).transform(roundMoney).optional();
 const adjustmentsSchema = z.object({
@@ -57,4 +58,55 @@ export async function saveTaxAdjustmentsAction(
 
   revalidatePath('/app/ingresos/renta');
   return { ok: true };
+}
+
+/** Marca o desmarca un gasto como de la actividad del usuario. Falso si no se pudo guardar. */
+export async function setActivityExpenseAction(transactionId: string, on: boolean): Promise<boolean> {
+  if (!z.string().uuid().safeParse(transactionId).success || typeof on !== 'boolean') return false;
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const { data, error } = await supabase
+    .from('transactions')
+    .update({ is_tax_deductible: on })
+    .eq('id', transactionId)
+    .eq('user_id', user.id)
+    .in('kind', ['expense', 'cc_charge', 'refund'])
+    .select('id');
+  if (error || data.length === 0) return false;
+  revalidatePath('/app/ingresos/renta', 'layout');
+  return true;
+}
+
+/** Guarda que la declaración de un año ya se presentó, para dejar de recordarla. Falso si no se pudo guardar. */
+export async function setTaxFiledAction(year: number, on: boolean): Promise<boolean> {
+  const currentYear = Number(todayIn(null).slice(0, 4));
+  if (!Number.isInteger(year) || year < SV_TAX_FIRST_YEAR || year >= currentYear || typeof on !== 'boolean') return false;
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const { error } = on
+    ? await supabase.from('tax_records').insert({
+        user_id: user.id,
+        fiscal_year: year,
+        fiscal_period: FILED_PERIOD,
+        type: 'income_declaration',
+        amount: 0,
+      })
+    : await supabase
+        .from('tax_records')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('fiscal_year', year)
+        .eq('fiscal_period', FILED_PERIOD);
+  if (error) return false;
+  revalidatePath('/app/ingresos/renta', 'layout');
+  revalidatePath('/app');
+  return true;
 }

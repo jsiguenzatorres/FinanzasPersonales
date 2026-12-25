@@ -1,6 +1,6 @@
 # MOD-19 — Impuesto sobre la renta (El Salvador)
 
-> **Versión:** 1.0 (2026-12-25). Reemplaza el diseño para México, Colombia, España y Argentina de `MD/FLOWFINANCE-SPEC.md` §3.13.
+> **Versión:** 1.1 (2026-12-25). Reemplaza el diseño para México, Colombia, España y Argentina de `MD/FLOWFINANCE-SPEC.md` §3.13.
 > **Pantalla:** Ingresos → Impuesto (`/app/ingresos/renta`). **Sin tablas nuevas**: las correcciones van en `tax_records`.
 > **Código:** `packages/shared/src/utils/sv-income-tax.ts` (ley), `apps/web/src/lib/tax/` (datos y reporte).
 
@@ -48,6 +48,8 @@ Los saltos entre tramos (de $466.41 a $720 al pasar de $9,142.86) están en la l
 - **Aguinaldo y quincena 25:** por el nombre del ingreso.
 - **Gastos médicos:** categorías Médico, Farmacia y Dentista. **Colegiatura:** Colegiatura / Universidad. Sin reembolsos ni la parte
   prestada a otra persona.
+- **Gastos de la actividad:** los que el usuario marca al abrir un gasto (`transactions.is_tax_deductible`). Uno marcado no se cuenta
+  también como médico o colegiatura.
 
 El usuario puede corregir lo retenido, lo exento, los gastos de su actividad, los médicos y la colegiatura, y marcar qué ingresos
 cuentan. **Se guarda por año** en `tax_records`, una fila por corrección con `fiscal_period = 'ajuste'` (`lib/tax/adjustments.ts`).
@@ -68,9 +70,28 @@ La calculadora de salario (`calculateSvPayrollDeductions`) aplica la tabla mensu
 El D. E. 10, art. 1-e, dice que esa deducción «debe ser considerada» para quien gana hasta $9,100 al año. Con $800 al mes, la
 diferencia es de $34.47 a $21.14 mensuales. Antes de cambiarla hay que ver una boleta de pago real.
 
-## 6. Lo que sigue
+## 6. Comprobantes por año
+
+**Pantalla:** Impuesto → Comprobantes (`/app/ingresos/renta/comprobantes?anio=`). Se exporta a PDF y Excel.
+
+- Lista los gastos deducibles del año y dice cuáles no tienen factura y por cuánto. Se adjunta desde ahí o desde el gasto.
+- Un gasto tiene comprobante si se registró leyendo un recibo (`receipt_url`) o si tiene una imagen o un PDF adjunto. Una nota de voz no cuenta.
+- La constancia de retención y otros papeles que no son de un gasto van en «Documentos del año»: `attachments` con
+  `entity_type = 'tax_year'` y el año en `entity_id` (`lib/tax/receipts.ts`).
+- **La falta de comprobante no cambia la estimación**, solo se avisa.
+- Los archivos cuentan para el límite del plan. El gratuito permite 20 en total (`packages/shared/src/config/plans.ts`), pocos para las
+  facturas de un año: tenerlo en cuenta al definir los planes.
+
+## 7. Recordatorio de la declaración
+
+- Del 1 de marzo al 30 de abril, en Inicio. La última semana sale como urgente.
+- En el reporte mensual que se envía por correo en los primeros días de marzo y de abril, a quien lo tiene activado. No hay un correo aparte.
+- Solo a quien vive en El Salvador y registró ingresos cobrados el año anterior. No calcula si está obligado a declarar: lo lleva a la
+  pantalla que lo dice.
+- Se quita con «Ya presenté mi declaración», que se guarda en `tax_records` con `fiscal_period = 'declarada'` (`lib/tax/filing.ts`).
+
+## 8. Lo que sigue
 
 | Tarea | Modelo |
 |---|---|
-| Guardar comprobantes de gastos deducibles por año. Las correcciones ya se guardan (§3) | Opus (diseño), Sonnet (resto) |
-| Recordatorio antes del 30 de abril | Haiku |
+| Revisar cada enero la tabla, el aguinaldo exento y el plazo (§2) | Sonnet |

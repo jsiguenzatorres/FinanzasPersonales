@@ -5,6 +5,7 @@ import { readAllPages } from '@/lib/read-all-pages';
 import { buildUnsubscribeUrl } from '@/lib/reminders/unsubscribe';
 import { loadStatementLoans } from '@/lib/statements/load';
 import { readAsOwner } from '@/lib/supabase/as-owner';
+import { filingMailNote, loadFilingReminder } from '@/lib/tax/filing';
 import { pdfAttachment } from './mail';
 import { hasMovements, monthlyReport, monthlyReportMail, monthlySummary } from './own-report';
 import { monthToSend, type MonthlyPeriod } from './period';
@@ -15,6 +16,8 @@ interface Reader {
   email: string;
   display_name: string;
   currency_default: string;
+  country: string | null;
+  timezone: string | null;
 }
 
 /** Envía a cada usuario el reporte del mes que terminó. Un error con uno no detiene a los demás. */
@@ -34,7 +37,7 @@ export async function sendOwnReports(run: MonthlyRun): Promise<MonthlyResult> {
     if (!run.hasTime()) return { ...result, pending: true };
     const { data: user } = await admin
       .from('users')
-      .select('id, email, display_name, currency_default, timezone, deleted_at')
+      .select('id, email, display_name, currency_default, country, timezone, deleted_at')
       .eq('id', settings.user_id)
       .maybeSingle();
     const month = monthToSend(todayIn(user?.timezone, run.now));
@@ -65,9 +68,11 @@ async function sendReport(
     to: month.to,
   });
   if (!hasMovements({ data, month })) return 'none';
-  const [loans, { groups: commitments }] = await Promise.all([
+  const [loans, { groups: commitments }, filing] = await Promise.all([
     loadStatementLoans(owner, user.id),
     loadCommitments(owner, shiftPeriod(month.from, 'month', 1)),
+    // Sin este dato el reporte sale igual.
+    loadFilingReminder(owner, user.id, user.country, todayIn(user.timezone, run.now)).catch(() => null),
   ]);
 
   const { data: reserved, error: failure } = await admin
@@ -107,7 +112,13 @@ async function sendReport(
     const input = { data, loans, commitments, currency, month };
     const sent = await run.send({
       to: user.email,
-      ...monthlyReportMail(monthlySummary(input), currency, user.display_name, unsubscribeUrl),
+      ...monthlyReportMail(
+        monthlySummary(input),
+        currency,
+        user.display_name,
+        unsubscribeUrl,
+        filing ? filingMailNote(filing) : undefined,
+      ),
       unsubscribeUrl,
       attachment: await pdfAttachment(monthlyReport(input), run.now),
       idempotencyKey: `monthly-report/${user.id}/${month.period}`,

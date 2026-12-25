@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ChevronRight } from 'lucide-react';
 import { Button, Card, CardContent, cn } from '@flowfinance/ui';
-import { SV_TAX_FIRST_YEAR, svDefaultTaxYear, todayIn } from '@flowfinance/shared/utils';
+import { SV_TAX_FIRST_YEAR } from '@flowfinance/shared/utils';
+import { TaxFiledSwitch } from '@/components/tax-switches';
 import { INCOME_TYPE_LABELS } from '@/lib/income/labels';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { loadTaxYear } from '@/lib/tax/load';
+import { progressText } from '@/lib/tax/receipts';
 import { TAX_DISCLAIMER } from '@/lib/tax/report';
+import { taxYearFrom } from '@/lib/tax/year';
 import { TaxEstimator } from './tax-estimator';
 
 export default async function IncomeTaxPage({ searchParams }: { searchParams: Promise<{ anio?: string }> }) {
@@ -16,10 +20,7 @@ export default async function IncomeTaxPage({ searchParams }: { searchParams: Pr
   if (!user) redirect('/login');
 
   const { data: profile } = await supabase.from('users').select('country').eq('id', user.id).single();
-  const today = todayIn(null);
-  const currentYear = Number(today.slice(0, 4));
-  const asked = Number((await searchParams).anio);
-  const year = asked >= SV_TAX_FIRST_YEAR && asked <= currentYear ? asked : svDefaultTaxYear(today);
+  const { year, currentYear } = taxYearFrom((await searchParams).anio);
   const years = Array.from({ length: currentYear - SV_TAX_FIRST_YEAR + 1 }, (_, i) => currentYear - i);
   const supported = (profile?.country ?? 'SV') === 'SV';
   const data = supported
@@ -77,10 +78,27 @@ export default async function IncomeTaxPage({ searchParams }: { searchParams: Pr
           key={year}
           year={year}
           groups={data.groups}
-          medical={data.medical}
-          education={data.education}
+          spending={data.spending}
           saved={data.adjustments}
         />
+      )}
+
+      {data && (
+        <Card>
+          <CardContent className="divide-y divide-border py-2">
+            <Link
+              href={`/app/ingresos/renta/comprobantes?anio=${year}`}
+              className="group flex min-h-14 items-center justify-between gap-3 py-3"
+            >
+              <span className="min-w-0">
+                <span className="block font-medium group-hover:underline">Comprobantes de {year}</span>
+                <span className="block text-sm text-muted-foreground">{progressText(data.receipts)}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+            {year < currentYear && <TaxFiledSwitch key={year} year={year} enabled={data.filed} />}
+          </CardContent>
+        </Card>
       )}
 
       {data && data.otherCurrencies > 0 && (

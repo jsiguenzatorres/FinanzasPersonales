@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { defaultsFor, estimateFrom, groupIncome, personalSpending, type TaxIncomeRow } from './annual';
+import {
+  deductibleExpenses,
+  deductionTotals,
+  defaultsFor,
+  estimateFrom,
+  groupIncome,
+  type TaxExpenseRow,
+  type TaxIncomeRow,
+} from './annual';
 import { filingText, taxLines, taxReport } from './report';
 
 const row = (over: Partial<TaxIncomeRow>): TaxIncomeRow => ({
@@ -74,29 +82,62 @@ describe('groupIncome', () => {
   });
 });
 
-it('gastos médicos y colegiatura: resta reembolsos y lo prestado a otra persona', () => {
+describe('gastos deducibles', () => {
   const categories = [
     { id: 'm', name: 'Médico / Consultas' },
     { id: 'c', name: 'Colegiatura / Universidad' },
     { id: 'g', name: 'Gimnasio / Deporte' },
   ];
-  const tx = (id: string, category_id: string, amount: number, kind = 'expense') => ({
+  const tx = (id: string, category_id: string | null, amount: number, kind = 'expense', extra: Partial<TaxExpenseRow> = {}): TaxExpenseRow => ({
     id,
     kind,
     amount,
     currency: 'USD',
     category_id,
+    transaction_date: '2026-03-10',
+    merchant_name: null,
+    description: null,
+    receipt_url: null,
+    is_tax_deductible: false,
+    ...extra,
   });
-  expect(
-    personalSpending(
+  it('resta reembolsos y lo prestado a otra persona', () => {
+    const found = deductibleExpenses(
       [tx('1', 'm', 200), tx('2', 'm', 50, 'refund'), tx('3', 'm', 100), tx('4', 'c', 300), tx('5', 'g', 40)],
       categories,
       new Map([
         ['3', Infinity],
         ['4', 100],
       ]),
-    ),
-  ).toEqual({ medical: 150, education: 200 });
+      new Set(),
+    );
+    expect(deductionTotals(found)).toEqual({ costs: 0, medical: 150, education: 200 });
+  });
+
+  it('lo marcado como de la actividad cuenta una sola vez, con o sin categoría', () => {
+    const mark = { is_tax_deductible: true };
+    const found = deductibleExpenses(
+      [tx('1', 'm', 80, 'expense', mark), tx('2', null, 20, 'cc_charge', mark), tx('3', null, 9, 'expense', { ...mark, currency: 'EUR' })],
+      categories,
+      new Map(),
+      new Set(),
+    );
+    expect(deductionTotals(found)).toEqual({ costs: 100, medical: 0, education: 0 });
+  });
+
+  it('tiene comprobante si se leyó de un recibo o tiene un archivo adjunto', () => {
+    const found = deductibleExpenses(
+      [tx('1', 'm', 1), tx('2', 'm', 1, 'expense', { receipt_url: 'a/b.jpg' }), tx('3', 'm', 1, 'expense', { merchant_name: 'Clínica' })],
+      categories,
+      new Map(),
+      new Set(['3']),
+    );
+    expect(found.map((e) => [e.label, e.hasReceipt])).toEqual([
+      ['Médico / Consultas', false],
+      ['Médico / Consultas', true],
+      ['Clínica', true],
+    ]);
+  });
 });
 
 describe('estimateFrom', () => {

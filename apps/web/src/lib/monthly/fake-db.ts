@@ -95,6 +95,10 @@ export function fakeDb(tables: Record<string, Row[]>) {
           for (const row of found) Object.assign(row, JSON.parse(String(init!.body)));
           return url.searchParams.has('select') ? respond(found) : respond(null, 204);
         }
+        if (method === 'DELETE') {
+          tables[table] = rows.filter((row) => !found.includes(row));
+          return respond(null, 204);
+        }
         const single = headers.get('accept')?.includes('pgrst.object');
         if (single && found.length !== 1)
           return respond({ code: 'PGRST116', details: `${found.length} rows` }, 406);
