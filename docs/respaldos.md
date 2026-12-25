@@ -1,9 +1,14 @@
 # Copias de la base de datos
 
-El plan Free de Supabase no ofrece copias recuperables. `vps/scripts/backup-db.sh` guarda una copia diaria en el VPS, que
-es un proveedor distinto: si se pierde el proyecto de Supabase, los datos siguen ahí.
+El plan Free de Supabase no ofrece copias recuperables. Dos procesos separados corren a diario en el VPS, que es un
+proveedor distinto: si se pierde el proyecto de Supabase, los datos siguen ahí.
 
-**Estado (2026-12-24): preparado, sin instalar.** Falta probar una copia y una restauración reales.
+| Proceso | Qué hace |
+|---|---|
+| `vps/scripts/backup-db.sh` | Guarda la copia del día |
+| `vps/scripts/prune-backups.sh` | Borra las copias con más de un mes |
+
+**Estado (2026-12-24): instalación en curso.** Falta probar una copia y una restauración reales y programar los procesos.
 
 ## Qué guarda
 
@@ -12,9 +17,12 @@ es un proveedor distinto: si se pierde el proyecto de Supabase, los datos siguen
 | `public`: todos los datos de la app | Fotos de recibos y adjuntos (Supabase Storage) |
 | `auth`: cuentas de acceso, con las contraseñas ya cifradas | Ajustes de Supabase Auth (`docs/seguridad.md` §2) |
 
-- 14 copias diarias y 12 mensuales en `/home/deploy/finanzas-personales/respaldos`, legibles solo por `deploy`.
+- Una copia por día en `/home/deploy/finanzas-personales/respaldos`, legible solo por `deploy`. Dura un mes: pasado ese
+  tiempo no hay forma de volver a un punto anterior.
+- El borrado solo toca archivos `finanzas-AAAA-MM-DD.dump`. Si no hay una copia de los últimos 3 días no borra nada y
+  avisa, para no quedarse sin ninguna cuando las copias fallan.
 - Antes de aceptar una copia comprueba que se pueda leer y que traiga movimientos, cuentas y usuarios.
-- Si falla, envía un correo a `BACKUP_ALERT_TO` con el Resend de la app. Si el servidor está apagado no hay aviso.
+- Si alguno de los dos falla, envía un correo a `BACKUP_ALERT_TO` con el Resend de la app. Si el servidor está apagado no hay aviso.
 - Las copias no van cifradas: quien entre como `deploy` o `root` al VPS puede leerlas.
 
 ## Instalar
@@ -34,10 +42,11 @@ es un proveedor distinto: si se pierde el proyecto de Supabase, los datos siguen
    La contraseña de la base la escribe el dueño del proyecto; no se comparte por chat ni se guarda en el repositorio.
 3. `chown deploy:deploy` y `chmod 600` a ese archivo.
 4. Probar como `deploy`: `bash /home/deploy/finanzas-personales/src/vps/scripts/backup-db.sh`.
-5. Agregar al crontab de `deploy` (09:30 UTC = 3:30 a. m. en El Salvador):
+5. Agregar al crontab de `deploy` (copia a las 3:30 a. m. y borrado a las 4:30 a. m. de El Salvador):
 
    ```
    30 9 * * * bash /home/deploy/finanzas-personales/src/vps/scripts/backup-db.sh >> /home/deploy/cron-finanzas-respaldos.log 2>&1
+   30 10 * * * bash /home/deploy/finanzas-personales/src/vps/scripts/prune-backups.sh >> /home/deploy/cron-finanzas-respaldos.log 2>&1
    ```
 
 La versión de `postgres` del script (17) debe ser igual o mayor que la del proyecto de Supabase.
