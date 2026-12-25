@@ -5,6 +5,7 @@ import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { portalUrlLabel } from '@/lib/portal/portal-url';
 import { LoansReport } from '@/components/panel/loans-report';
+import { PeopleList } from '@/components/statements/people-list';
 import { ViewTabs } from '@/components/view-tabs';
 import { planLabel } from '@/lib/installments/terms';
 import { loadLoanFacts } from '@/lib/loans/load-loan-facts';
@@ -20,7 +21,8 @@ const STATUS_LABELS: Record<string, string> = {
 
 const TABS = [
   { value: 'lista', label: 'Lista', href: '/app/prestamos' },
-  { value: 'resumen', label: 'Por fuente y categoría', href: '/app/prestamos?ver=resumen' },
+  { value: 'personas', label: 'Por persona', href: '/app/prestamos?ver=personas' },
+  { value: 'resumen', label: 'Por fuente', href: '/app/prestamos?ver=resumen' },
 ];
 
 export default async function FamilyLoansPage({
@@ -28,12 +30,19 @@ export default async function FamilyLoansPage({
 }: {
   searchParams: Promise<{ ver?: string }>;
 }) {
-  const grouped = (await searchParams).ver === 'resumen';
+  const { ver } = await searchParams;
+  const view = ver === 'resumen' || ver === 'personas' ? ver : 'lista';
+  const grouped = view === 'resumen';
   const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const [{ data: loans }, ownership, { data: cards }, { data: debts }] = await Promise.all([
     supabase
       .from('family_loans')
       .select('*')
+      // La base también deja leer los préstamos donde el usuario es el deudor (portal): esos no son suyos.
+      .eq('user_id', user!.id)
       .order('status', { ascending: true })
       .order('delivery_date', { ascending: false }),
     loadDebtOwnership(supabase),
@@ -123,7 +132,7 @@ export default async function FamilyLoansPage({
       tables: [table],
     };
   };
-  const report = !grouped && loans?.length ? buildReport() : null;
+  const report = view === 'lista' && loans?.length ? buildReport() : null;
 
   return (
     <div className="space-y-6">
@@ -138,7 +147,7 @@ export default async function FamilyLoansPage({
       </div>
 
       {(loans ?? []).length > 0 && (
-        <ViewTabs tabs={TABS} current={grouped ? 'resumen' : 'lista'} />
+        <ViewTabs tabs={TABS} current={view} />
       )}
       {groups === null && (
         <p className="rounded-xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
@@ -146,8 +155,9 @@ export default async function FamilyLoansPage({
         </p>
       )}
       {groups && groups.length > 0 && <LoansReport groups={groups} />}
+      {view === 'personas' && (loans ?? []).length > 0 && <PeopleList />}
 
-      {!grouped && active.length > 0 && (
+      {view === 'lista' && active.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Card className="animate-fade-in-up border-t-[3px] border-t-ff-yellow">
             <CardContent className="py-4">
@@ -196,7 +206,7 @@ export default async function FamilyLoansPage({
             </Button>
           </CardContent>
         </Card>
-      ) : grouped ? null : (
+      ) : view !== 'lista' ? null : (
         <div className="animate-fade-in-up overflow-hidden rounded-xl border border-border bg-card">
           {loans.map((loan, i) => {
             const isOverdue =

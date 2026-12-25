@@ -73,8 +73,8 @@ export function TrendChart({
   measure: PivotMeasure;
   format: (value: number) => string;
   formatAxis: (value: number) => string;
-  /** Pasa a ver solo el período elegido. */
-  onZoom: (start: string) => void;
+  /** Pasa a ver solo el período elegido. Sin ella no se ofrece. */
+  onZoom?: (start: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -134,7 +134,7 @@ export function TrendChart({
                 ))}
               </p>
             </div>
-            {starts.length > 1 && (
+            {onZoom && starts.length > 1 && (
               <button
                 type="button"
                 onClick={() => onZoom(active)}

@@ -24,6 +24,27 @@ const STATUS_LABELS: Record<string, string> = {
   written_off: 'Incobrable',
 };
 
+const TOOLS = [
+  {
+    href: '/app/deudas/estrategia',
+    title: 'Estrategia de pago',
+    help: 'Bola de nieve o avalancha',
+    action: 'Ver simulador',
+  },
+  {
+    href: '/app/deudas/compromisos',
+    title: 'Cuotas comprometidas',
+    help: 'Cuánto debes cada mes y cuándo se libera',
+    action: 'Ver meses',
+  },
+  {
+    href: '/app/deudas/compromisos?ver=intereses',
+    title: 'Costo de los intereses',
+    help: 'Lo que pagas y lo que ahorras con tasa cero',
+    action: 'Ver costo',
+  },
+];
+
 export default async function DebtsPage({
   searchParams,
 }: {
@@ -129,14 +150,18 @@ export default async function DebtsPage({
             )}
           </OwnershipSummary>
           <Card className="animate-fade-in-up border-t-[3px] border-t-ff-orange" style={{ animationDelay: '40ms' }}>
-            <CardContent className="flex items-center justify-between py-4">
-              <div>
-                <p className="text-xs text-muted-foreground">Estrategia de pago</p>
-                <p className="text-sm">Bola de nieve o avalancha</p>
-              </div>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/app/deudas/estrategia">Ver simulador</Link>
-              </Button>
+            <CardContent className="divide-y divide-border py-1">
+              {TOOLS.map((tool) => (
+                <div key={tool.href} className="flex items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">{tool.title}</p>
+                    <p className="text-sm">{tool.help}</p>
+                  </div>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={tool.href}>{tool.action}</Link>
+                  </Button>
+                </div>
+              ))}
             </CardContent>
           </Card>
         </div>

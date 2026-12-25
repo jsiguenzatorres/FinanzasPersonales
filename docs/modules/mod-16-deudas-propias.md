@@ -113,6 +113,28 @@ En **estrategia**, de una deuda compartida se simula solo la parte elegida del s
 ### 5.5 Pendiente (necesita migración y visto bueno)
 - Guardar en la meta si es de deudas propias o de familiares, para que su avance se calcule solo — diseño **Opus**, ejecución **Sonnet**.
 
+### 5.6 Lo que viene por pagar (hecho 2026-12-24)
+
+`/app/deudas/compromisos` tiene dos vistas, ambas con el control Propio / Familiares o amigos / Todo, un bloque por
+moneda y exportación. No guardan nada: se calculan de lo ya registrado.
+
+**Cuotas por mes.** Cuánto de los próximos 6 o 12 meses (o de todo el plazo) ya está comprometido, por tarjeta o crédito,
+compra o persona, y cuándo termina cada una.
+- Cuotas de tarjeta: solo las que el banco aún no factura; las facturadas ya están en el saldo.
+- Créditos: el saldo, la tasa y la mensualidad anotados, hasta terminar de pagar. Sin mensualidad no se proyecta y se
+  avisa; si la mensualidad no alcanza para terminar en 10 años, también.
+- No incluye el saldo de compras de un solo pago.
+
+**Costo de intereses.**
+- Pagado en 12 meses: intereses de tarjeta (`interest_paid`) más la parte de intereses de cada abono a créditos. Cada uno
+  se reparte según para quién fue la compra o el crédito; el interés de una tarjeta que no viene de una compra a cuotas
+  es propio.
+- Por pagar: los intereses que van dentro de los pagos proyectados.
+- Ahorro a tasa cero: lo que habría costado esa compra al mismo plazo con la tasa registrada en **esa** tarjeta. Si la
+  tarjeta no tiene tasa no se supone una: la compra se cuenta aparte y se avisa.
+
+Motor: `packages/shared/src/utils/commitments.ts`; carga y armado en `apps/web/src/lib/commitments/`.
+
 ## 6. Campos (ya existen, sin cambios de esquema)
 
 | Campo | Tipo | Notas |

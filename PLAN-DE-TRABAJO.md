@@ -628,12 +628,13 @@ Mejoras propuestas, en orden de valor para el esfuerzo que piden:
 
 | # | Mejora | Qué resuelve | Modelo |
 |---|---|---|---|
-| 1 | Estado de cuenta por persona, para enviar | Compras, abonos y saldo de un familiar en un PDF | Sonnet |
-| 2 | Cuotas comprometidas por mes | Cuánto de los próximos meses ya está gastado en cuotas y cuándo se libera | Sonnet |
-| 3 | Costo de los intereses | Cuánto se paga en intereses por tarjeta y crédito, y cuánto se ahorró con tasa cero | Opus (reglas), Sonnet (pantalla) |
+| 1 ✅ | Estado de cuenta por persona, para enviar (`mod-13` §6.2) | Compras, abonos y saldo de un familiar en un PDF | Sonnet |
+| 2 ✅ | Cuotas comprometidas por mes (`mod-16` §5.6) | Cuánto de los próximos meses ya está gastado en cuotas y cuándo se libera | Sonnet |
+| 3 ✅ | Costo de los intereses (`mod-16` §5.6) | Cuánto se paga en intereses por tarjeta y crédito, y cuánto se ahorró con tasa cero | Opus (reglas), Sonnet (pantalla) |
 | 4 | Vistas guardadas | Volver con un toque a «Tarjeta X por categoría, trimestre» | Sonnet |
 | 5 | Límite por fuente | Avisar al pasar de un monto al mes en una tarjeta | Sonnet |
 | 6 | Reporte mensual por correo | Recibir el PDF del mes sin entrar | Opus (envío y privacidad), Sonnet (resto) |
+| 6b | Estado de cuenta mensual por correo a cada deudor | La persona recibe su PDF sin que haya que enviárselo | Opus (envío y privacidad), Sonnet (resto) |
 | 7 | Exportar el plan para salir de deudas | Llevar el calendario de pagos a Excel | Haiku |
 | 8 | Exportar pasivos manuales | Única lista de deudas sin botón, porque cambia en otro PR | Haiku |
 
