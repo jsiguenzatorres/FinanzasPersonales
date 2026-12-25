@@ -610,12 +610,13 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
 - ✅ **Hecho (2026-12-24, sin migración): panel de movimientos en el inicio** — KPIs, viñetas, gráficos y resumen que se filtran, agrupan y
   cambian de período juntos (semana a año, o fechas propias), pensado para el celular. Reemplaza a «Flujo del mes» y corrige que los gastos
   no incluían las compras con tarjeta de crédito. Diseño y reglas en `docs/modules/mod-01-dashboard.md` §2.2.
-  - **Pendiente:** sumas en SQL si hay usuarios con más de unos 10,000 movimientos (**Opus**).
+  - **Hecho (2026-12-25):** sumas completas con más de 1,000 movimientos en todas las pantallas. Se midió con 12,000 y no hizo falta
+    pasarlas a SQL (`mod-01-dashboard.md` §2.2.3).
 - ✅ **Hecho (2026-12-24, sin migración): deudas propias y para familiares o amigos separadas** en inicio, deudas, estrategia, tarjetas,
   gastos, calendario, patrimonio, metas, préstamos, alertas y Neto. Regla y pantallas en `docs/modules/mod-16-deudas-propias.md` §5.
   - **Hecho (2026-12-24, migración `20261224160000`):** marcar pasivos manuales para un familiar o amigo,
     completos o en parte, y poder editarlos.
-  - **Pendiente (con migración):** guardar en la meta de qué deudas se trata (diseño **Opus**, ejecución **Sonnet**).
+  - **Hecho (2026-12-25, migración `20261226110000`):** una meta puede seguir una deuda concreta y avanzar sola (`mod-05-metas.md` §6).
 - Realtime subscriptions de Supabase para actualizar al instante
 
 ### Revisión general (2026-12-24)
@@ -652,6 +653,9 @@ Corregido:
 - [x] Apagar la inteligencia artificial (Configuración → Inteligencia artificial)
 - [x] El registro de borrados caduca a los doce meses
 - [x] La limpieza de archivos sobrantes ya no borra recibos en uso si falla la lectura o hay más de 1,000. No está programada en el servidor
+- [x] Metas ligadas a una deuda, que avanzan solas con cada pago (`mod-05-metas.md` §6)
+- [x] Gastos, ingresos, presupuestos, suscripciones y MiCartera ya no se quedan en los primeros 1,000 movimientos
+- [x] MiCartera contaba como gastos del mes solo los pagados desde una cuenta, sin las compras con tarjeta
 
 Pendiente, en orden sugerido:
 

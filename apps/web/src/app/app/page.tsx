@@ -275,7 +275,7 @@ export default async function AppHomePage({
             icon={Target}
             tint="green"
             label={`Metas activas (${goalsCount})`}
-            value={`${fmt(goalsSaved)} ahorrado`}
+            value={`${fmt(goalsSaved)} de avance`}
             valueClass="text-ff-green"
           />
         )}

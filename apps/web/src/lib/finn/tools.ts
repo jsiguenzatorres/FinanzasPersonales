@@ -1,3 +1,4 @@
+import { spentInCategory } from '@/lib/expenses/category-spend';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import type { Database } from '@flowfinance/shared/types';
@@ -63,17 +64,9 @@ export async function executeFinnTool(
         return { error: `No encontré la categoría "${categoryName}"` };
       }
 
-      const { data: txs } = await supabase
-        .from('transactions')
-        .select('amount')
-        .eq('user_id', userId)
-        .eq('category_id', categoryId)
-        .in('kind', ['expense', 'cc_charge'])
-        .is('deleted_at', null)
-        .gte('transaction_date', start)
-        .lte('transaction_date', end);
-
-      const spent = (txs ?? []).reduce((sum, t) => sum + t.amount, 0);
+      // Con sus subcategorías; si no se pudo leer todo, no se da una cifra incompleta.
+      const spent = await spentInCategory(supabase, userId, categoryId, { from: start, to: end }).catch(() => null);
+      if (spent === null) return { error: 'No se pudieron leer los gastos. Intenta de nuevo.' };
       return { category: categoryName, spent, period };
     }
 
@@ -160,7 +153,7 @@ export async function executeFinnTool(
       const status = String(args.status ?? 'active');
       let query = supabase
         .from('goals')
-        .select('name, type, current_amount, target_amount, progress_pct, currency, target_date, auto_contribution_pct, status')
+        .select('name, type, current_amount, target_amount, progress_pct, currency, target_date, auto_contribution_pct, status, debt_start_balance')
         .eq('user_id', userId)
         .is('deleted_at', null)
         .order('priority', { ascending: true });
@@ -170,7 +163,13 @@ export async function executeFinnTool(
       }
 
       const { data } = await query;
-      return { goals: data ?? [] };
+      return {
+        goals: (data ?? []).map(({ debt_start_balance: start, ...goal }) => ({
+          ...goal,
+          // Avanza sola con los pagos de la deuda: no se le registran abonos.
+          follows_a_debt: start !== null,
+        })),
+      };
     }
 
     case 'get_subscriptions': {

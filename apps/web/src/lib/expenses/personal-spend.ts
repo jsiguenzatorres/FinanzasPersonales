@@ -40,7 +40,7 @@ export async function computePersonalExpenseTotal(
   userId: string,
   range: DateRange,
 ): Promise<number> {
-  const [rows, { data: lent, error }] = await Promise.all([
+  const [rows, lent] = await Promise.all([
     readAllPages<SpendRow>((from, to) =>
       supabase
         .from('transactions')
@@ -54,12 +54,15 @@ export async function computePersonalExpenseTotal(
         .order('id')
         .range(from, to),
     ),
-    supabase
-      .from('family_loans')
-      .select('transaction_id, linked_amount')
-      .eq('user_id', userId)
-      .not('transaction_id', 'is', null),
+    readAllPages<LentRow>((from, to) =>
+      supabase
+        .from('family_loans')
+        .select('transaction_id, linked_amount')
+        .eq('user_id', userId)
+        .not('transaction_id', 'is', null)
+        .order('id')
+        .range(from, to),
+    ),
   ]);
-  if (error) throw new Error('No se pudieron leer los préstamos.');
   return personalSpend(rows, lent);
 }

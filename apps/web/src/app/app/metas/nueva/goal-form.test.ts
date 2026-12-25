@@ -54,3 +54,28 @@ describe('GoalForm: tipo de la meta', () => {
     expect(salida).toMatch(/<option value="" selected/);
   });
 });
+
+describe('GoalForm: deuda que sigue la meta', () => {
+  const C = '44444444-4444-4444-8444-444444444444';
+  const props: Props = {
+    ...base,
+    goalTypes: [{ id: C, label: 'Pago de deuda', behavior: 'debt_payoff', archived: false }],
+    goalDebts: [
+      { ref: `debt:${A}`, kind: 'debt', name: 'Crédito Ejemplo', balance: 600, currency: 'USD', href: '', open: true },
+    ],
+  };
+
+  it('solo se ofrece en metas de pagar deudas', () => {
+    expect(html(props)).toContain('Crédito Ejemplo');
+    expect(html({ ...props, goalTypes })).not.toContain('name="debt_ref"');
+  });
+
+  it('con una deuda elegida no pide moneda, cuenta ni porcentaje, y limita el objetivo a lo que se debía al empezar', () => {
+    const salida = html({
+      ...props,
+      initialValues: { ...initialValues, goal_type_id: C, debt_ref: `debt:${A}`, debt_start_balance: 1000 },
+    });
+    expect(salida).toContain('max="1000"');
+    for (const name of ['currency', 'account_id', 'auto_contribution_pct']) expect(salida).not.toContain(`name="${name}"`);
+  });
+});

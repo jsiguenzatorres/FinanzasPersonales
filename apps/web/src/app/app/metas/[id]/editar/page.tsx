@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { GoalForm } from '../../nueva/goal-form';
 import { loadDebtOverview } from '@/lib/debts/overview';
+import { goalDebtRef, loadGoalDebts } from '@/lib/goals/debts';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { withAccountLabels } from '@/lib/accounts/account-code';
@@ -28,7 +29,11 @@ export default async function EditGoalPage({
   const currentTypeId =
     goal.goal_type_id ?? goalTypes.find((t) => t.behavior === goal.type)?.id ?? '';
 
-  const { total: debt } = await loadDebtOverview(supabase, goal.user_id, goal.currency);
+  const debtRef = goalDebtRef(goal);
+  const [{ total: debt }, goalDebts] = await Promise.all([
+    loadDebtOverview(supabase, goal.user_id, goal.currency),
+    loadGoalDebts(supabase, goal.user_id, debtRef),
+  ]);
 
   return (
     <div className="mx-auto max-w-lg">
@@ -36,6 +41,7 @@ export default async function EditGoalPage({
         accounts={withAccountLabels(accounts)}
         currency={goal.currency}
         debt={debt}
+        goalDebts={goalDebts}
         spaces={spaces}
         goalTypes={goalTypes}
         initialValues={{
@@ -51,6 +57,9 @@ export default async function EditGoalPage({
           status: goal.status,
           collab_space_id: goal.collab_space_id ?? undefined,
           goal_type_id: currentTypeId,
+          type: goal.type,
+          debt_ref: debtRef,
+          debt_start_balance: goal.debt_start_balance,
         }}
       />
     </div>

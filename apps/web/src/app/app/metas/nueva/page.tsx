@@ -1,5 +1,6 @@
 import { GoalForm } from './goal-form';
 import { loadDebtOverview } from '@/lib/debts/overview';
+import { loadGoalDebts } from '@/lib/goals/debts';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
@@ -24,7 +25,10 @@ export default async function NewGoalPage() {
   ]);
 
   const currency = profile?.currency_default ?? 'USD';
-  const { total: debt } = await loadDebtOverview(supabase, user!.id, currency);
+  const [{ total: debt }, goalDebts] = await Promise.all([
+    loadDebtOverview(supabase, user!.id, currency),
+    loadGoalDebts(supabase, user!.id),
+  ]);
 
   return (
     <div className="mx-auto max-w-lg">
@@ -32,6 +36,7 @@ export default async function NewGoalPage() {
         accounts={withAccountLabels(accounts)}
         currency={currency}
         debt={debt}
+        goalDebts={goalDebts}
         spaces={spaces}
         goalTypes={goalTypes}
       />

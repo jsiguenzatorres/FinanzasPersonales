@@ -9,6 +9,7 @@ import {
   buildPanelData,
   type IncomeRow,
   type PanelData,
+  type PanelLookups,
   type RepaymentRow,
   type TransactionRow,
 } from './facts';
@@ -76,19 +77,25 @@ export async function loadPanelData(
     supabase.from('accounts').select('id, name').eq('user_id', userId).then(required),
     supabase.from('credit_cards').select('id, card_name').eq('user_id', userId).then(required),
     supabase.from('collab_spaces').select('id, name').then(required),
-    supabase
-      .from('family_loans')
-      .select('id, person_name, transaction_id, linked_amount')
-      .eq('user_id', userId)
-      .not('transaction_id', 'is', null)
-      .then(required),
-    supabase
-      .from('cc_installment_plans')
-      .select('transaction_id, installments_count, interest_rate_annual')
-      .eq('user_id', userId)
-      .neq('status', 'cancelled')
-      .not('transaction_id', 'is', null)
-      .then(required),
+    readAllPages<PanelLookups['loanLinks'][number]>((from, to) =>
+      supabase
+        .from('family_loans')
+        .select('id, person_name, transaction_id, linked_amount')
+        .eq('user_id', userId)
+        .not('transaction_id', 'is', null)
+        .order('id')
+        .range(from, to),
+    ),
+    readAllPages<PanelLookups['plans'][number]>((from, to) =>
+      supabase
+        .from('cc_installment_plans')
+        .select('transaction_id, installments_count, interest_rate_annual')
+        .eq('user_id', userId)
+        .neq('status', 'cancelled')
+        .not('transaction_id', 'is', null)
+        .order('id')
+        .range(from, to),
+    ),
     readAllPages<RepaymentRow>((from, to) =>
       supabase
         .from('family_loan_payments')

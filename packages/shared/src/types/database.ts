@@ -2244,13 +2244,17 @@ export type Database = {
           color: string | null
           completed_at: string | null
           created_at: string
+          credit_card_id: string | null
           currency: string
           current_amount: number
+          debt_id: string | null
+          debt_start_balance: number | null
           deleted_at: string | null
           description: string | null
           goal_type_id: string | null
           icon: string | null
           id: string
+          liability_id: string | null
           monthly_contribution: number | null
           name: string
           priority: number | null
@@ -2274,13 +2278,17 @@ export type Database = {
           color?: string | null
           completed_at?: string | null
           created_at?: string
+          credit_card_id?: string | null
           currency?: string
           current_amount?: number
+          debt_id?: string | null
+          debt_start_balance?: number | null
           deleted_at?: string | null
           description?: string | null
           goal_type_id?: string | null
           icon?: string | null
           id?: string
+          liability_id?: string | null
           monthly_contribution?: number | null
           name: string
           priority?: number | null
@@ -2303,13 +2311,17 @@ export type Database = {
           color?: string | null
           completed_at?: string | null
           created_at?: string
+          credit_card_id?: string | null
           currency?: string
           current_amount?: number
+          debt_id?: string | null
+          debt_start_balance?: number | null
           deleted_at?: string | null
           description?: string | null
           goal_type_id?: string | null
           icon?: string | null
           id?: string
+          liability_id?: string | null
           monthly_contribution?: number | null
           name?: string
           priority?: number | null
@@ -2323,6 +2335,27 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "goals_debt_id_fkey"
+            columns: ["debt_id"]
+            isOneToOne: false
+            referencedRelation: "debts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goals_credit_card_id_fkey"
+            columns: ["credit_card_id"]
+            isOneToOne: false
+            referencedRelation: "credit_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goals_liability_id_fkey"
+            columns: ["liability_id"]
+            isOneToOne: false
+            referencedRelation: "manual_liabilities"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "goals_goal_type_id_fkey"
             columns: ["goal_type_id"]

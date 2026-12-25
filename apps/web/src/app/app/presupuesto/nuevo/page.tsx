@@ -1,10 +1,11 @@
 import { BudgetForm } from './budget-form';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { monthlyAverageByGroup } from '@/lib/expenses/category-spend';
 import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
-import { periodStart, todayIn } from '@flowfinance/shared/utils';
+import { addDays, periodStart, todayIn } from '@flowfinance/shared/utils';
 
 export default async function NewBudgetPage() {
   const supabase = await createSupabaseServerClient();
@@ -34,28 +35,22 @@ export default async function NewBudgetPage() {
       .map((c) => [c.id, c.parent_id as string]),
   );
 
-  const threeMonthsAgo = new Date();
-  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-
-  const { data: recentExpenses } = await supabase
-    .from('transactions')
-    .select('amount, category_id')
-    .in('kind', ['expense', 'cc_charge'])
-    .is('deleted_at', null)
-    .gte('transaction_date', threeMonthsAgo.toISOString().slice(0, 10));
-
-  const spentByParent = new Map<string, number>();
-  for (const tx of recentExpenses ?? []) {
-    if (!tx.category_id) continue;
-    const parentId = childToParent.get(tx.category_id) ?? tx.category_id;
-    spentByParent.set(parentId, (spentByParent.get(parentId) ?? 0) + tx.amount);
-  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const today = todayIn(null);
+  const average = await monthlyAverageByGroup(
+    supabase,
+    user!.id,
+    { from: addDays(today, -90), to: today },
+    childToParent,
+  );
 
   const categories = parentCategories.map((c) => ({
     id: c.id,
     name: c.name,
     icon: c.icon,
-    avgSpent: (spentByParent.get(c.id) ?? 0) / 3,
+    avgSpent: average.get(c.id) ?? 0,
   }));
 
   const { data: monthIncomes } = await supabase
@@ -63,7 +58,7 @@ export default async function NewBudgetPage() {
     .select('net_amount')
     .is('deleted_at', null)
     .eq('is_collected', true)
-    .gte('income_date', periodStart(todayIn(null), 'month'));
+    .gte('income_date', periodStart(today, 'month'));
 
   const suggestedIncome = (monthIncomes ?? []).reduce((sum, i) => sum + i.net_amount, 0);
 
