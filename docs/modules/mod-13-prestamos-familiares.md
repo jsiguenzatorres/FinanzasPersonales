@@ -164,6 +164,7 @@ la dirección), que se exporta a PDF o Excel para enviárselo.
 - **Corte:** el saldo a una fecha es el de hoy más lo que se abonó después; lo posterior al corte no aparece.
 - **No se muestran** las notas del usuario, números de cuenta ni los préstamos dados por incobrables.
 - Cálculo puro y probado en `apps/web/src/lib/statements/`.
+- **Se envía solo por correo** cada mes a quien tiene correo registrado: `feature-recordatorios-cobro.md` §8.
 
 ## 7. Reglas de negocio (heredadas + nuevas)
 

@@ -88,7 +88,7 @@ export function LoanDebtorFields({
         )}
         <p className="text-xs text-muted-foreground">
           Si lo agregas, le llegan recordatorios automáticos por correo antes y después de la fecha
-          de pago.
+          de pago, y su estado de cuenta cada mes.
         </p>
         <label className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
           <input
@@ -97,7 +97,7 @@ export function LoanDebtorFields({
             defaultChecked={stored.remindersEnabled}
             className="h-4 w-4 rounded border-border"
           />
-          Enviarle recordatorios de pago
+          Enviarle recordatorios de pago y su estado de cuenta mensual
         </label>
       </div>
     </>

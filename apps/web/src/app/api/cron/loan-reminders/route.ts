@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sendMonthlyMails } from '@/lib/monthly';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getEligibleTrigger, type ReminderTrigger } from '@/lib/reminders/eligibility';
 import { sendLoanReminderEmail } from '@/lib/reminders/email';
@@ -224,5 +225,8 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ evaluated: candidates.length, sent, failed, skipped, capped });
+  // Los primeros días del mes: estado de cuenta a cada deudor y reporte mensual a cada usuario.
+  const monthly = await sendMonthlyMails(supabase);
+
+  return NextResponse.json({ evaluated: candidates.length, sent, failed, skipped, capped, monthly });
 }

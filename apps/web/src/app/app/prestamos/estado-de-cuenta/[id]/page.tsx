@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ExportButton } from '@/components/export-button';
+import { MailLine } from '@/components/statements/mail-line';
 import { StatementView } from '@/components/statements/statement-view';
 import { todayIn } from '@/lib/dashboard/panel/load';
+import { loadMonthlySettings } from '@/lib/monthly/recipients';
 import { loadStatementLoans } from '@/lib/statements/load';
 import { groupByPerson } from '@/lib/statements/people';
 import { longDate, statementReport } from '@/lib/statements/report';
@@ -19,9 +21,10 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const [loans, { data: profile }] = await Promise.all([
+  const [loans, { data: profile }, monthly] = await Promise.all([
     loadStatementLoans(supabase, user!.id),
     supabase.from('users').select('display_name, timezone').eq('id', user!.id).single(),
+    loadMonthlySettings(supabase, user!.id),
   ]);
   const person = groupByPerson(loans).find((p) => p.loans.some((loan) => loan.id === id));
   if (!person) notFound();
@@ -48,6 +51,7 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
           <ExportButton report={statementReport(statement, lender)} />
         </div>
       </div>
+      <MailLine person={person} {...monthly} />
       <StatementView statement={statement} lender={lender} />
     </div>
   );

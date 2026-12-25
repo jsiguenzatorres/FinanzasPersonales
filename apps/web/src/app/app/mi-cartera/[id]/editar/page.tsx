@@ -60,7 +60,7 @@ export default async function EditLoanPortfolioPage({
                 defaultChecked={loan.reminders_enabled}
                 className="h-4 w-4 rounded border-border"
               />
-              Enviarle recordatorios de pago
+              Enviarle recordatorios de pago y su estado de cuenta mensual
             </label>
 
             <div className="space-y-1.5">

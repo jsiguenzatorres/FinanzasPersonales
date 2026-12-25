@@ -155,7 +155,7 @@ export function LoanForm({
             )}
             <p className="text-xs text-muted-foreground">
               Si lo agregas, le llegan recordatorios automáticos por correo antes y después de la
-              fecha de pago — no tienes que escribirle tú.
+              fecha de pago, y su estado de cuenta cada mes — no tienes que escribirle tú.
             </p>
             <label className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
               <input
@@ -164,7 +164,7 @@ export function LoanForm({
                 defaultChecked
                 className="h-4 w-4 rounded border-border"
               />
-              Enviarle recordatorios de pago
+              Enviarle recordatorios de pago y su estado de cuenta mensual
             </label>
           </div>
 

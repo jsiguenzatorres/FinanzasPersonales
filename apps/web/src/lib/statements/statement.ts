@@ -15,6 +15,8 @@ export interface StatementLoan {
   kind: 'family' | 'portfolio';
   person: string;
   email: string | null;
+  /** Los avisos por correo de este préstamo están encendidos. Los apaga quien prestó o quien debe. */
+  reminders: boolean;
   /** Qué fue: el comercio de la compra o cómo se entregó el dinero. */
   concept: string;
   /** De dónde salió el dinero: tarjeta, cuenta, crédito o dinero propio de quien prestó. */

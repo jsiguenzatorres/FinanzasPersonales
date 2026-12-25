@@ -113,6 +113,38 @@ titular, así que se agregaron estas protecciones:
   espacios (esquemas de `packages/shared` y trigger `normalize_debtor_email` en la base). Es
   requisito del portal del deudor, que compara por igualdad exacta con el correo de la sesión.
 
+## 8. Correos mensuales (agregado 2026-12-24)
+
+Los primeros **5 días del mes** (en la zona horaria de cada usuario) la misma tarea diaria envía, después de los
+recordatorios, los correos del mes que terminó. No hay un cron nuevo. Código: `apps/web/src/lib/monthly/`.
+
+| Correo | A quién | Qué lleva |
+|---|---|---|
+| Estado de cuenta | Cada persona con correo que le debe al usuario (o que terminó de pagarle ese mes). Copia oculta al usuario | Resumen en el correo y PDF: saldo, movimiento del mes, saldo por fuente y categoría, detalle fuente → categoría → compra, próximos pagos y abonos (MOD-13 §6.2) |
+| Reporte mensual | El propio usuario, si tuvo movimientos ese mes | PDF: gastos propios y de familiares, por fuente y categoría, ingresos, quién le debe y las cuotas de los próximos 6 meses |
+
+**Reglas del estado de cuenta**
+- Un correo por dirección, y solo con los préstamos que tienen **ese** correo. Un préstamo sin correo podría ser de otra
+  persona con el mismo nombre, así que no se incluye; la pantalla del estado de cuenta lo avisa.
+- El PDF dice el nombre de la tarjeta, cuenta o crédito de donde salió el dinero (pedido del usuario). Nunca lleva notas,
+  números de cuenta ni datos de otras personas.
+- No se envía si el usuario lo apagó (para todos o para esa persona), si la persona se dio de baja o si están apagados los
+  avisos de todos sus préstamos. **La baja de la persona no la puede deshacer el usuario:** la base solo le permite cambiar
+  `enabled`.
+- Se controla en Configuración → **Correos automáticos**. Los dos envíos nacen encendidos.
+
+**Una sola vez por mes.** Antes de enviar se reserva el mes (`statement_recipients.last_sent_period`,
+`user_settings.monthly_report_period`) con una actualización condicional; si el correo falla se libera y se intenta al día
+siguiente. Además Resend recibe una llave de idempotencia por destinatario y mes.
+
+**Aislamiento.** La tarea usa la llave de administrador, que no pasa por RLS. Por eso los reportes leen con
+`readAsOwner(admin, userId)` (`lib/supabase/as-owner.ts`): agrega el filtro de dueño a cada consulta, solo permite leer una
+lista cerrada de tablas y rechaza el resto. Una prueba comprueba que todas las consultas de los reportes van filtradas.
+
+**Límites.** 25 estados por usuario y corrida, 35 segundos por corrida y 600 ms entre correos; lo que falte sale al día
+siguiente. Cada envío queda en `notifications` (`debtor_statement`, `monthly_report`). La respuesta de la tarea trae
+`monthly` con enviados, fallidos y si quedó algo pendiente.
+
 ### Portal del deudor
 
 El deudor ya no lee las tablas de préstamos ni el perfil del titular: las políticas SELECT por

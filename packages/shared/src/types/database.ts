@@ -3311,6 +3311,42 @@ export type Database = {
           },
         ]
       }
+      saved_views: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          query: string
+          screen: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          query?: string
+          screen: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          query?: string
+          screen?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_views_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       simulations: {
         Row: {
           baseline_snapshot: Json | null
@@ -3367,6 +3403,104 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "simulations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      spending_limits: {
+        Row: {
+          account_id: string | null
+          alert_pct: number
+          amount: number
+          card_id: string | null
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id?: string | null
+          alert_pct?: number
+          amount: number
+          card_id?: string | null
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string | null
+          alert_pct?: number
+          amount?: number
+          card_id?: string | null
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spending_limits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spending_limits_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: true
+            referencedRelation: "credit_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spending_limits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      statement_recipients: {
+        Row: {
+          created_at: string
+          email: string
+          enabled: boolean
+          id: string
+          last_sent_period: string | null
+          unsubscribed_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          enabled?: boolean
+          id?: string
+          last_sent_period?: string | null
+          unsubscribed_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          enabled?: boolean
+          id?: string
+          last_sent_period?: string | null
+          unsubscribed_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "statement_recipients_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
@@ -4273,9 +4407,12 @@ export type Database = {
           finn_personality: string
           finn_proactive: boolean
           hide_zero_balances: boolean
+          monthly_report_period: string | null
           notif_channels: NonNullable<Json>
           notif_quiet_hours: Json | null
           receipt_auto_attach: boolean
+          send_debtor_statements: boolean
+          send_monthly_report: boolean
           updated_at: string
           user_id: string
         }
@@ -4290,9 +4427,12 @@ export type Database = {
           finn_personality?: string
           finn_proactive?: boolean
           hide_zero_balances?: boolean
+          monthly_report_period?: string | null
           notif_channels?: NonNullable<Json>
           notif_quiet_hours?: Json | null
           receipt_auto_attach?: boolean
+          send_debtor_statements?: boolean
+          send_monthly_report?: boolean
           updated_at?: string
           user_id: string
         }
@@ -4306,9 +4446,12 @@ export type Database = {
           finn_personality?: string
           finn_proactive?: boolean
           hide_zero_balances?: boolean
+          monthly_report_period?: string | null
           notif_channels?: NonNullable<Json>
           notif_quiet_hours?: Json | null
           receipt_auto_attach?: boolean
+          send_debtor_statements?: boolean
+          send_monthly_report?: boolean
           updated_at?: string
           user_id?: string
         }

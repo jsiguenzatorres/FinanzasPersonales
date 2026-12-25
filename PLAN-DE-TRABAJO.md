@@ -610,11 +610,11 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
 - ✅ **Hecho (2026-12-24, sin migración): panel de movimientos en el inicio** — KPIs, viñetas, gráficos y resumen que se filtran, agrupan y
   cambian de período juntos (semana a año, o fechas propias), pensado para el celular. Reemplaza a «Flujo del mes» y corrige que los gastos
   no incluían las compras con tarjeta de crédito. Diseño y reglas en `docs/modules/mod-01-dashboard.md` §2.2.
-  - **Pendiente:** vistas guardadas con nombre (**Sonnet**); sumas en SQL si hay usuarios con más de unos 10,000 movimientos (**Opus**).
+  - **Pendiente:** sumas en SQL si hay usuarios con más de unos 10,000 movimientos (**Opus**).
 - ✅ **Hecho (2026-12-24, sin migración): deudas propias y para familiares o amigos separadas** en inicio, deudas, estrategia, tarjetas,
   gastos, calendario, patrimonio, metas, préstamos, alertas y Neto. Regla y pantallas en `docs/modules/mod-16-deudas-propias.md` §5.
-  - **Preparado (2026-12-24, falta aplicar la migración `20261224160000` y publicar):** marcar pasivos manuales para un familiar o amigo,
-    completos o en parte, y poder editarlos. Aplicar con copia previa y visto bueno del usuario (**Sonnet**).
+  - **Hecho (2026-12-24, migración `20261224160000`):** marcar pasivos manuales para un familiar o amigo,
+    completos o en parte, y poder editarlos.
   - **Pendiente (con migración):** guardar en la meta de qué deudas se trata (diseño **Opus**, ejecución **Sonnet**).
 - Realtime subscriptions de Supabase para actualizar al instante
 
@@ -631,10 +631,10 @@ Mejoras propuestas, en orden de valor para el esfuerzo que piden:
 | 1 ✅ | Estado de cuenta por persona, para enviar (`mod-13` §6.2) | Compras, abonos y saldo de un familiar en un PDF | Sonnet |
 | 2 ✅ | Cuotas comprometidas por mes (`mod-16` §5.6) | Cuánto de los próximos meses ya está gastado en cuotas y cuándo se libera | Sonnet |
 | 3 ✅ | Costo de los intereses (`mod-16` §5.6) | Cuánto se paga en intereses por tarjeta y crédito, y cuánto se ahorró con tasa cero | Opus (reglas), Sonnet (pantalla) |
-| 4 | Vistas guardadas | Volver con un toque a «Tarjeta X por categoría, trimestre» | Sonnet |
-| 5 | Límite por fuente | Avisar al pasar de un monto al mes en una tarjeta | Sonnet |
-| 6 | Reporte mensual por correo | Recibir el PDF del mes sin entrar | Opus (envío y privacidad), Sonnet (resto) |
-| 6b | Estado de cuenta mensual por correo a cada deudor | La persona recibe su PDF sin que haya que enviárselo | Opus (envío y privacidad), Sonnet (resto) |
+| 4 | Vistas guardadas ✅ 2026-12-24 | Volver con un toque a «Tarjeta X por categoría, trimestre» | Sonnet |
+| 5 | Límite por fuente ✅ 2026-12-24 | Avisar al pasar de un monto al mes en una tarjeta | Sonnet |
+| 6 | Reporte mensual por correo ✅ 2026-12-24 | Recibir el PDF del mes sin entrar | Opus (envío y privacidad), Sonnet (resto) |
+| 6b | Estado de cuenta mensual por correo a cada deudor ✅ 2026-12-24 | La persona recibe su PDF sin que haya que enviárselo | Opus (envío y privacidad), Sonnet (resto) |
 | 7 | Exportar el plan para salir de deudas | Llevar el calendario de pagos a Excel | Haiku |
 | 8 | Exportar pasivos manuales | Única lista de deudas sin botón, porque cambia en otro PR | Haiku |
 

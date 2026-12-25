@@ -11,6 +11,7 @@ import { SCOPE_LABELS, parseScope, scopeHref } from '@/lib/debts/scope';
 import { planLabel } from '@/lib/installments/terms';
 import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
+import { loadSavedViews } from '@/lib/saved-views/load';
 import { textKey } from '@/lib/text-key';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteExpenseAction } from '@/lib/expenses/actions';
@@ -312,10 +313,10 @@ async function GroupedExpenses({
   const today = todayIn(profile?.timezone);
   const year = Number(today.slice(0, 4));
   const from = `${year - 1}-01-01`;
-  const data = await loadPanelData(supabase, user!.id, currency, {
-    from,
-    to: `${year}-12-31`,
-  }).catch(() => null);
+  const [data, views] = await Promise.all([
+    loadPanelData(supabase, user!.id, currency, { from, to: `${year}-12-31` }).catch(() => null),
+    loadSavedViews(supabase, user!.id, 'expenses'),
+  ]);
   if (!data) {
     return (
       <p className="rounded-xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
@@ -336,6 +337,7 @@ async function GroupedExpenses({
       today={today}
       initialQuery={query.toString()}
       scope={scope}
+      views={views}
     />
   );
 }

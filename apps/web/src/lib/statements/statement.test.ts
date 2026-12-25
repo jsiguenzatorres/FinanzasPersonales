@@ -10,6 +10,7 @@ const loan = (id: string, extra: Partial<StatementLoan> = {}): StatementLoan => 
   kind: 'family',
   person: 'Persona Ejemplo',
   email: null,
+  reminders: true,
   concept: `Compra ${id}`,
   source: 'Banco Ejemplo Clásica',
   category: 'Hogar',

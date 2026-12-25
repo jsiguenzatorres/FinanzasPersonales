@@ -141,6 +141,17 @@ Días:  20/30                Promedio necesario/día: $27.30
 3. Crea `notification` con `in_app` (siempre) + canales según preferencias del usuario.
 4. Neto puede generar insight: "Restaurantes lleva 89% con 10 días del mes por delante. Necesitas gastar <$3/día para no sobregirar."
 
+### CU-04b — Límite mensual por tarjeta o cuenta (2026-12-24)
+En `/app/presupuesto/limites` (también desde Tarjetas) el usuario pone cuánto quiere gastar al mes, como máximo, en una
+tarjeta o cuenta, y desde qué porcentaje quiere el aviso. No depende de tener un presupuesto y **no bloquea compras**.
+
+- Cuenta lo comprado en el mes en curso con esa fuente (compras, comisiones e intereses; los reembolsos restan), en la moneda
+  de la fuente. Lo que está en otra moneda no se suma y se dice cuántos movimientos son.
+- **Incluye lo comprado para familiares o amigos**, porque el límite es de la tarjeta; se muestra aparte cuánto fue.
+- Una compra a cuotas cuenta completa en el mes en que se hizo.
+- Avisos en el inicio: amarillo al llegar al porcentaje, rojo al pasarse. Gastar justo el límite no es pasarse.
+- Tabla `spending_limits`; cálculo probado en `apps/web/src/lib/limits/`.
+
 ### CU-05 — Cierre de mes con rollover
 **Trigger:** `pg_cron` primer día del mes 3am UTC.
 **Flujo:**

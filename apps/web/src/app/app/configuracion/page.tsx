@@ -8,6 +8,7 @@ import {
   HandCoins,
   Heart,
   Landmark,
+  Mail,
   Plane,
   Receipt,
   Send,
@@ -23,6 +24,12 @@ import {
  * categorías de gasto). Para sumar uno, agrega una entrada a SECCIONES y crea su pantalla en /app/configuracion/<ruta>.
  */
 const SECCIONES: { href: string; title: string; description: string; icon: LucideIcon }[] = [
+  {
+    href: '/app/configuracion/correos',
+    title: 'Correos automáticos',
+    description: 'Tu reporte mensual y el estado de cuenta que reciben quienes te deben.',
+    icon: Mail,
+  },
   {
     href: '/app/configuracion/categorias',
     title: 'Categorías de gasto',

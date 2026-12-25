@@ -4,6 +4,7 @@ import { dueNow } from '@flowfinance/shared/utils';
 import { peopleLabel } from '@/lib/debts/scope';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { computePersonalExpenseTotal } from '@/lib/expenses/personal-spend';
+import { loadLimits } from '@/lib/limits/load';
 import { addDaysIso, fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 
 export interface DashboardAlert {
@@ -31,6 +32,8 @@ const SEVERITY_ORDER: Record<DashboardAlert['severity'], number> = {
 export async function computeDashboardAlerts(
   supabase: SupabaseClient<Database>,
   userId: string,
+  /** El día donde vive el usuario: decide de qué mes son los límites de gasto. */
+  localToday = new Date().toISOString().slice(0, 10),
 ): Promise<DashboardAlert[]> {
   const alerts: DashboardAlert[] = [];
   const today = new Date();
@@ -189,6 +192,27 @@ export async function computeDashboardAlerts(
         actionHref: '/app/mi-cartera',
       });
     }
+  }
+
+  // ─── Límite mensual por tarjeta o cuenta ───────────────────────────────
+  // Si no se pudieron leer, el resto de las alertas se muestra igual.
+  const limits = await loadLimits(supabase, userId, localToday).catch(() => []);
+  for (const status of ['over', 'near'] as const) {
+    const reached = limits.filter((limit) => limit.status === status);
+    const [first] = reached;
+    if (!first) continue;
+    const plural = `${reached.length} tarjetas o cuentas`;
+    alerts.push({
+      severity: status === 'over' ? 'critical' : 'warning',
+      title:
+        status === 'over'
+          ? `Pasaste tu límite del mes en ${reached.length === 1 ? first.source : plural}`
+          : reached.length === 1
+            ? `Llevas ${Math.round(first.pct)} % de tu límite del mes en ${first.source}`
+            : `${plural} cerca de tu límite del mes`,
+      actionLabel: 'Ver límites',
+      actionHref: '/app/presupuesto/limites',
+    });
   }
 
   // ─── Deudas propias: próximo pago vencido o cercano ────────────────────
