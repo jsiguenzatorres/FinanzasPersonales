@@ -26,13 +26,32 @@ producción y enviarle datos personales. Se quitó el respaldo que apuntaba all�
 | Gemini 2.5 Flash Lite | 12/12 | 20/22 | Contestó sin consultar los datos | 1 a 3 s | Sirve para clasificar y leer, no para el asistente |
 | Particle 1 (gratis) | 7 de 8 contestadas | 22/22 cuando contestó | Sin medir: no contestó | 2 a 11 s | De 9 a 13 rechazos por saturación en cada ronda |
 | Nemotron 3.5 Super VL (gratis) | 11/12 | Ninguno: error 503 | Consultó bien los datos | 1 a 3 s | No aceptó imágenes en ninguna ronda |
-| Gemma 4 31B, GLM 5.3 (gratis) | — | — | — | — | Saturados: ninguna respuesta |
+| Gemma 4 26B y 31B, GLM 5.3 (gratis) | — | — | — | — | Cupo compartido agotado: 0 respuestas en 172 intentos seguidos, de uno en uno |
 | Qwen4 35B (NVIDIA) | 12/12 | Ninguno: error 503 | Consultó bien los datos | hasta 19 s | No permitido en producción |
 
 «Datos correctos» cuenta total, fecha, forma de pago, IVA y número de líneas. El punto que perdió Haiku fue de la app:
 rechazaba recibos con líneas sin precio unitario. Ya los acepta.
 
 La muestra es pequeña: sirve para descartar, no para afinar entre modelos parecidos.
+
+## Gemma 4 y GLM 5.3 de pago (2026-12-25)
+
+Misma prueba, con `data_collection: 'deny'`. Todos aceptan esa condición. El costo es el de la batería completa, unas 25
+llamadas; GLM 5.3 no lee imágenes, así que la suya no incluye los recibos.
+
+| Modelo | Rondas | Categorías | Recibos | Asistente | Respuesta media | Costo en USD |
+|---|---|---|---|---|---|---|
+| **Gemma 4 26B** | 3 | 36/36 | 66/66 | Cifras correctas; en 2 de 3 rondas no consultó los viajes antes de contestar | 1 s | 0.0015 a 0.0017 |
+| Gemma 4 31B | 2 | 24/24 | 40/44: una lectura inservible | Bien | 1 s | 0.0032 |
+| Haiku 5.5 | 1 | 12/12 | 21/22 | Bien | 1.3 s | 0.0057 |
+| GLM 5.3 Flash | 1 | 12/12 | 22/22 | Bien | 1.5 s, con casos de 26 s | 0.0064 |
+| GLM 5.3 | 1 | 12/12 | No lee imágenes | Bien, con voseo | 1.7 s, con casos de 22 s | 0.0244 |
+
+**Gemma 4 26B es la mejor opción para categorías y recibos:** igual de precisa que Haiku y cerca de un tercio del costo. Para
+el asistente conviene seguir con Haiku hasta probar más conversaciones. Los GLM obligan a razonar antes de contestar, y eso
+los hace más caros y a ratos lentos.
+
+Gemma se midió con el razonamiento apagado (`reasoning.enabled = false`), que la app todavía no envía.
 
 ## Cuánto cuesta Haiku 5.5
 
