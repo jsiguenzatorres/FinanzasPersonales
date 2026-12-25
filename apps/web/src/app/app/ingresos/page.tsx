@@ -6,18 +6,8 @@ import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteIncomeAction } from '@/lib/income/actions';
+import { INCOME_TYPE_LABELS } from '@/lib/income/labels';
 import { listCatalogRows } from '@/lib/catalogs/queries';
-
-const INCOME_TYPE_LABELS: Record<string, string> = {
-  salary: 'Laboral',
-  freelance: 'Freelance',
-  rental: 'Renta',
-  investment_yield: 'Rendimientos',
-  loan_payment: 'Abono préstamo',
-  business: 'Negocio',
-  eventual: 'Eventual',
-  other: 'Otro',
-};
 
 export default async function IncomePage() {
   const supabase = await createSupabaseServerClient();
@@ -75,7 +65,10 @@ export default async function IncomePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl">Ingresos</h1>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/app/ingresos/renta">Impuesto</Link>
+          </Button>
           {report && <ExportButton report={report} />}
           <Button asChild>
             <Link href="/app/ingresos/nueva">+ Nuevo ingreso</Link>

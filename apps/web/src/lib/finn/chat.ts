@@ -8,15 +8,11 @@ import { startOfToday } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from './ai-client';
 import { buildFinnContext } from './context';
+import { messageLimitError, startOfMonth } from './message-limit';
 import { executeFinnTool } from './tools';
 
-/** Mensajes de chat permitidos por día, según plan (spec §8.1). */
-const RATE_LIMITS: Record<string, number> = {
-  free: 5,
-  starter: 30,
-  pro: 50,
-  elite: 100,
-};
+/** Mensajes anteriores de la conversación que se le mandan al modelo: los más recientes. */
+const HISTORY_MESSAGES = 20;
 
 export async function sendFinnMessageAction(formData: FormData) {
   const message = String(formData.get('message') ?? '').trim();
@@ -43,20 +39,23 @@ export async function sendFinnMessageAction(formData: FormData) {
 
   const plan = profile?.plan ?? 'free';
 
-  const { count: todayCount } = await supabase
-    .from('finn_messages')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .eq('role', 'user')
-    .gte('created_at', startOfToday().toISOString());
-
-  const limit = RATE_LIMITS[plan] ?? RATE_LIMITS.free!;
-  if ((todayCount ?? 0) >= limit) {
+  const sentSince = async (start: Date) => {
+    const { count } = await supabase
+      .from('finn_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .eq('role', 'user')
+      .gte('created_at', start.toISOString());
+    return count ?? 0;
+  };
+  const [today, month] = await Promise.all([sentSince(startOfToday()), sentSince(startOfMonth())]);
+  const limitError = messageLimitError(plan, { today, month });
+  if (limitError) {
     redirect(
       '/app/finn?' +
         (existingConversationId ? `conversation_id=${existingConversationId}&` : '') +
         'error=' +
-        encodeURIComponent(`Alcanzaste tu límite diario de MiCartera (${limit} mensajes). Vuelve mañana.`),
+        encodeURIComponent(limitError),
     );
   }
 
@@ -78,15 +77,18 @@ export async function sendFinnMessageAction(formData: FormData) {
     .from('finn_messages')
     .select('role, content')
     .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true })
-    .limit(20);
+    .order('created_at', { ascending: false })
+    .limit(HISTORY_MESSAGES);
 
   const geminiHistory = (history ?? [])
+    .reverse()
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content)
     .map((m) => ({
       role: m.role === 'assistant' ? ('model' as const) : ('user' as const),
       parts: [{ text: m.content! }],
     }));
+  // Al cortar por los más recientes puede quedar primero una respuesta sin su pregunta, y Gemini exige empezar por el usuario.
+  while (geminiHistory[0]?.role === 'model') geminiHistory.shift();
 
   if (!isAiConfigured()) {
     redirect(

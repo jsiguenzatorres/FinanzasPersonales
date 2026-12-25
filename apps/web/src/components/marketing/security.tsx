@@ -5,7 +5,7 @@ import { Reveal, RevealGroup, RevealItem } from './reveal';
 const POINTS = [
   {
     title: 'Aislamiento total entre usuarios',
-    description: 'Row Level Security a nivel de base de datos — ni siquiera un bug en el código podría filtrar tus datos a otro usuario.',
+    description: 'La propia base de datos comprueba en cada consulta que los datos sean tuyos, además de la app.',
   },
   {
     title: 'Tus adjuntos, solo tuyos',
@@ -28,8 +28,7 @@ export function Security() {
               Tratamos tus finanzas como lo que son
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-landing-ink-soft">
-              Nada de esto es opcional ni un "roadmap futuro" — está construido desde el
-              primer día.
+              Nada de esto es opcional ni un plan a futuro: ya funciona en tu cuenta.
             </p>
           </Reveal>
 

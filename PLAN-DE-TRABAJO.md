@@ -640,6 +640,12 @@ Corregido:
 - [x] El asistente se llama MiCartera (antes Neto), con icono animado; el módulo «Mi Cartera» (MOD-14) se muestra como «Préstamos con interés»
 - [x] Modelos gratuitos de IA evaluados y descartados para usuarios reales (`docs/modelos-ia.md`); la IA solo usa proveedores que no entrenan con los datos
 - [x] La categoría de un gasto se sugiere primero del historial del usuario, sin IA
+- [x] Categorías, suscripciones y recibos con Gemma 4 26B y Haiku de respaldo (`docs/modelos-ia.md`)
+- [x] El chat aplica los límites de cada plan: Free 5 al día y 15 al mes, Starter 5 al día y 30 al mes. Antes no había tope mensual y Starter tenía 30 al día
+- [x] En conversaciones largas, MiCartera recibía los primeros 20 mensajes en lugar de los últimos
+- [x] Estimación anual del impuesto sobre la renta de El Salvador (`docs/modules/mod-19-fiscal.md`)
+- [x] La portada ya no promete lo que no se puede asegurar (seguridad «imposible de romper», control fiscal «multi-país»)
+- [x] Procedimiento ante una vulneración de datos (`docs/vulneracion-de-datos.md`)
 
 Pendiente, en orden sugerido:
 
@@ -650,11 +656,11 @@ Pendiente, en orden sugerido:
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
 | Exigir el segundo paso también en la base de datos (`docs/seguridad.md` §1) | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
-| Decidir los mensajes diarios a Neto del plan Starter: el chat permite 30 al día y `plans.ts` dice 5 al día y 30 al mes | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
 | Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
-| Módulo fiscal para El Salvador (el diseño de MOD-19 es para México) | Opus |
-| Definir qué incluye el plan gratuito, sobre todo cuántos mensajes al asistente: es casi todo el gasto de IA (`docs/modelos-ia.md`) | Fable/Opus |
+| Módulo fiscal, lo que falta: guardar comprobantes y correcciones por año (`mod-19-fiscal.md` §6) | Opus (diseño), Sonnet (resto) |
+| Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
+| Definir qué incluye el plan gratuito. Los mensajes a MiCartera ya están limitados; falta decidir qué módulos son de pago, porque hoy todos están abiertos | Fable/Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 
