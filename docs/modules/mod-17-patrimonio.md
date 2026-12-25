@@ -135,6 +135,8 @@ Todos los valores convertidos a `users.currency_default` (USD para SV) usando `g
 5. En Fase 2: cálculo automático de depreciación con `appreciation_rate_yr`.
 
 ### CU-04 — Agregar pasivo manual
+> Desde 2026-12-24 también se puede editar y marcar para un familiar o amigo, completo o en parte (`mod-16-deudas-propias.md` §5).
+
 **Actor:** Usuario debe $500 al primo, no lo modela como préstamo formal.
 **Flujo:**
 1. `/app/patrimonio` → tab "Pasivos manuales" → "Agregar".

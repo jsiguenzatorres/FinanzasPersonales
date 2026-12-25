@@ -613,8 +613,9 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - **Pendiente:** vistas guardadas con nombre (**Sonnet**); sumas en SQL si hay usuarios con más de unos 10,000 movimientos (**Opus**).
 - ✅ **Hecho (2026-12-24, sin migración): deudas propias y para familiares o amigos separadas** en inicio, deudas, estrategia, tarjetas,
   gastos, calendario, patrimonio, metas, préstamos, alertas y Neto. Regla y pantallas en `docs/modules/mod-16-deudas-propias.md` §5.
-  - **Pendiente (con migración):** marcar pasivos manuales como «para familiar» (**Sonnet**); guardar en la meta de qué deudas se trata
-    (diseño **Opus**, ejecución **Sonnet**).
+  - **Preparado (2026-12-24, falta aplicar la migración `20261224160000` y publicar):** marcar pasivos manuales para un familiar o amigo,
+    completos o en parte, y poder editarlos. Aplicar con copia previa y visto bueno del usuario (**Sonnet**).
+  - **Pendiente (con migración):** guardar en la meta de qué deudas se trata (diseño **Opus**, ejecución **Sonnet**).
 - Realtime subscriptions de Supabase para actualizar al instante
 
 ### MOD-03 — Presupuesto híbrido

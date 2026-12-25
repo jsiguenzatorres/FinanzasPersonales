@@ -1,26 +1,37 @@
 import Link from 'next/link';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Input,
-  Label,
-} from '@flowfinance/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle } from '@flowfinance/ui';
 import { TrendingDown } from 'lucide-react';
 import { LIABILITY_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
-import { CatalogSelect } from '@/components/catalog-select';
-import { SubmitButton } from '@/components/submit-button';
+import { ownershipOf, scopedAmount } from '@flowfinance/shared/utils';
+import { OwnershipBadge, OwnershipSummary, ScopeTabs } from '@/components/debts/ownership';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { fetchCatalogLabels, typeLabel } from '@/lib/catalogs/labels';
-import { createManualLiabilityAction, deleteManualLiabilityAction } from '@/lib/net-worth/actions';
+import { fetchContactOptions } from '@/lib/contacts/queries';
+import { splitManualLiability, splitsByCurrency } from '@/lib/debts/ownership';
+import { parseScope } from '@/lib/debts/scope';
+import { deleteManualLiabilityAction } from '@/lib/net-worth/actions';
+import { LiabilityForm } from './liability-form';
 
-export default async function ManualLiabilitiesPage() {
+const money = (amount: number, currency: string) =>
+  new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(amount);
+
+export default async function ManualLiabilitiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ de?: string }>;
+}) {
+  const { de } = await searchParams;
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: liabilities }, { data: currencies }, liabilityTypes, liabilityTypeLabels] = await Promise.all([
+  const [
+    { data: liabilities },
+    { data: currencies },
+    liabilityTypes,
+    liabilityTypeLabels,
+    contacts,
+    relationships,
+  ] = await Promise.all([
     supabase
       .from('manual_liabilities')
       .select('*')
@@ -29,20 +40,31 @@ export default async function ManualLiabilitiesPage() {
     supabase.from('currencies').select('code').eq('is_active', true).order('code'),
     fetchCatalogOptions(supabase, 'liability_type'),
     fetchCatalogLabels(supabase, 'liability_type'),
+    fetchContactOptions(supabase, 'debtor'),
+    fetchCatalogOptions(supabase, 'relationship'),
   ]);
+
+  const rows = (liabilities ?? []).map((l) => ({ ...l, split: splitManualLiability(l) }));
+  const hasFamily = rows.some((l) => l.split.family > 0);
+  const scope = hasFamily ? parseScope(de) : 'all';
+  // Un pasivo compartido aparece en las dos vistas, en cada una con su parte.
+  const shown = rows.filter(
+    (l) => scope === 'all' || ownershipOf(l.split) === 'mixed' || ownershipOf(l.split) === scope,
+  );
 
   return (
     <div className="mx-auto max-w-md space-y-6">
       <div>
         <h1 className="font-display text-2xl">Pasivos manuales</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Cuentan como deuda propia. Si lo adquiriste para un familiar o amigo, regístralo en{' '}
-          <Link href="/app/deudas/nueva" className="underline">
-            Deudas
-          </Link>{' '}
-          y vincula su préstamo: así lo verás aparte.
+          Lo que debes y no está en Tarjetas ni en Deudas, tuyo o adquirido para un familiar o
+          amigo.
         </p>
       </div>
+
+      {hasFamily && (
+        <OwnershipSummary title="Total en pasivos manuales" groups={splitsByCurrency(rows)} />
+      )}
 
       <Card className="animate-fade-in-up">
         <CardHeader>
@@ -51,77 +73,69 @@ export default async function ManualLiabilitiesPage() {
           </div>
           <CardTitle className="text-base">Agregar pasivo</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <form action={createManualLiabilityAction} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="name">Nombre</Label>
-              <Input id="name" name="name" required placeholder="Préstamo BBVA auto" />
-            </div>
-            <CatalogSelect
-              kind="liability_type"
-              name="liability_type_id"
-              label="Tipo"
-              options={liabilityTypes}
-              required
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="amount">Monto</Label>
-                <Input id="amount" name="amount" type="number" step="0.01" min="0.01" required />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="currency">Moneda</Label>
-                <select
-                  id="currency"
-                  name="currency"
-                  required
-                  defaultValue="USD"
-                  className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {(currencies ?? []).map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <SubmitButton className="w-full">Agregar</SubmitButton>
-          </form>
+        <CardContent>
+          <LiabilityForm
+            types={liabilityTypes}
+            currencies={(currencies ?? []).map((c) => c.code)}
+            contacts={contacts}
+            relationships={relationships}
+          />
         </CardContent>
       </Card>
 
-      {!liabilities || liabilities.length === 0 ? (
-        <p className="text-center text-sm text-muted-foreground">Sin pasivos manuales registrados.</p>
+      {hasFamily && <ScopeTabs path="/app/patrimonio/pasivos" scope={scope} masculine />}
+
+      {shown.length === 0 ? (
+        <p className="text-center text-sm text-muted-foreground">
+          {scope === 'own' ? 'Sin pasivos propios.' : 'Sin pasivos manuales registrados.'}
+        </p>
       ) : (
         <div className="animate-fade-in-up overflow-hidden rounded-xl border border-border bg-card">
-          {liabilities.map((l, i) => (
-            <div
-              key={l.id}
-              className={`flex items-center justify-between px-4 py-3 ${i > 0 ? 'border-t border-border' : ''}`}
-            >
-              <div>
-                <p className="font-medium">{l.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {typeLabel(liabilityTypeLabels, l.liability_type_id, l.type, LIABILITY_BEHAVIOR_LABELS)}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <p className="font-mono text-ff-red">
-                  {new Intl.NumberFormat('es-SV', {
-                    style: 'currency',
-                    currency: l.currency,
-                  }).format(l.amount)}
-                </p>
-                <form action={deleteManualLiabilityAction}>
-                  <input type="hidden" name="liability_id" value={l.id} />
-                  <Button type="submit" variant="ghost" size="sm">
-                    Eliminar
+          {shown.map((l, i) => {
+            const amount = scopedAmount(l.split, scope);
+            return (
+              <div
+                key={l.id}
+                className={`space-y-2 px-4 py-3 ${i > 0 ? 'border-t border-border' : ''}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="truncate font-medium">{l.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {typeLabel(
+                        liabilityTypeLabels,
+                        l.liability_type_id,
+                        l.type,
+                        LIABILITY_BEHAVIOR_LABELS,
+                      )}
+                    </p>
+                    <OwnershipBadge split={l.split} />
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-mono text-ff-red">{money(amount, l.currency)}</p>
+                    {ownershipOf(l.split) === 'mixed' && (
+                      <p className="text-xs text-muted-foreground">
+                        {scope === 'all'
+                          ? `${money(l.split.family, l.currency)} de familiares`
+                          : `parte de ${money(l.amount, l.currency)}`}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/app/patrimonio/pasivos/${l.id}/editar`}>Editar</Link>
                   </Button>
-                </form>
+                  <form action={deleteManualLiabilityAction}>
+                    <input type="hidden" name="liability_id" value={l.id} />
+                    <Button type="submit" variant="ghost" size="sm">
+                      Eliminar
+                    </Button>
+                  </form>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { manualAssetCreateSchema, manualLiabilityCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
+import { contactErrorMessage, formText } from '@/lib/contacts/form';
+import { resolveContact } from '@/lib/contacts/queries';
 
 const ASSET_TYPE_ERROR = 'Elige el tipo de activo.';
 const LIABILITY_TYPE_ERROR = 'Elige el tipo de pasivo.';
@@ -72,32 +74,71 @@ export async function deleteManualAssetAction(formData: FormData) {
   revalidatePath('/app/patrimonio/activos');
 }
 
-export async function createManualLiabilityAction(formData: FormData) {
-  const supabase = await createSupabaseServerClient();
+const LIABILITIES = '/app/patrimonio/pasivos';
 
-  const typeId = formData.get('liability_type_id');
-  const liabilityType =
-    typeof typeId === 'string' && typeId
-      ? await resolveCatalogItem(supabase, 'liability_type', typeId)
-      : null;
-  if (!liabilityType) {
-    redirect('/app/patrimonio/pasivos?error=' + encodeURIComponent(LIABILITY_TYPE_ERROR));
-  }
+/**
+ * Lee el pasivo del formulario; si algo no sirve vuelve a `page` con el motivo. `current` es lo que el pasivo ya
+ * tenía: se aceptan su tipo y su contacto aunque se hayan archivado después.
+ */
+async function readLiability(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  formData: FormData,
+  page: string,
+  current?: { liability_type_id: string | null; contact_id: string | null },
+) {
+  const fail = (message: string): never => redirect(`${page}?error=` + encodeURIComponent(message));
 
-  const raw = {
+  const typeId = formText(formData.get('liability_type_id'));
+  const liabilityType = typeId
+    ? await resolveCatalogItem(supabase, 'liability_type', typeId, current?.liability_type_id)
+    : null;
+  if (!liabilityType) return fail(LIABILITY_TYPE_ERROR);
+
+  // Propio, o para un familiar o amigo. Si eligió un contacto, el nombre sale de él y no de lo que llegue escrito.
+  const forFamily = formData.get('owner') === 'family';
+  const contactId = forFamily ? formText(formData.get('contact_id')) : null;
+  const contact = contactId
+    ? await resolveContact(supabase, contactId, 'debtor', current?.contact_id)
+    : null;
+  if (contactId && !contact) return fail(contactErrorMessage('debtor'));
+  const familyAmount = forFamily ? formText(formData.get('family_amount')) : null;
+
+  const parsed = manualLiabilityCreateSchema.safeParse({
     name: formData.get('name'),
     type: liabilityType.behavior,
     liability_type_id: liabilityType.id,
     amount: Number(formData.get('amount')),
     currency: formData.get('currency'),
     notes: formData.get('notes') || undefined,
-  };
+    person_name: forFamily
+      ? (contact?.name.slice(0, 100) ?? formData.get('person_name') ?? '')
+      : undefined,
+    family_amount: familyAmount === null ? undefined : Number(familyAmount),
+  });
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Datos inválidos.');
 
-  const parsed = manualLiabilityCreateSchema.safeParse(raw);
-  if (!parsed.success) {
-    const message = parsed.error.issues[0]?.message ?? 'Datos inválidos.';
-    redirect('/app/patrimonio/pasivos?error=' + encodeURIComponent(message));
-  }
+  return {
+    name: parsed.data.name,
+    type: parsed.data.type,
+    liability_type_id: parsed.data.liability_type_id ?? null,
+    amount: parsed.data.amount,
+    currency: parsed.data.currency,
+    person_name: parsed.data.person_name ?? null,
+    contact_id: contact?.id ?? null,
+    family_amount: parsed.data.family_amount ?? null,
+  };
+}
+
+function refreshLiabilities() {
+  revalidatePath('/app');
+  revalidatePath('/app/metas');
+  revalidatePath('/app/patrimonio');
+  revalidatePath(LIABILITIES);
+}
+
+export async function createManualLiabilityAction(formData: FormData) {
+  const supabase = await createSupabaseServerClient();
+  const liability = await readLiability(supabase, formData, LIABILITIES);
 
   const {
     data: { user },
@@ -106,23 +147,41 @@ export async function createManualLiabilityAction(formData: FormData) {
     redirect('/login');
   }
 
-  const { error } = await supabase.from('manual_liabilities').insert({
-    user_id: user.id,
-    name: parsed.data.name,
-    type: parsed.data.type,
-    liability_type_id: parsed.data.liability_type_id ?? null,
-    amount: parsed.data.amount,
-    currency: parsed.data.currency,
-    notes: parsed.data.notes ?? null,
-  });
-
+  const { error } = await supabase
+    .from('manual_liabilities')
+    .insert({ user_id: user.id, ...liability, notes: formText(formData.get('notes')) });
   if (error) {
-    redirect('/app/patrimonio/pasivos?error=' + encodeURIComponent(error.message));
+    redirect(`${LIABILITIES}?error=` + encodeURIComponent(error.message));
   }
 
-  revalidatePath('/app/patrimonio');
-  revalidatePath('/app/patrimonio/pasivos');
-  redirect('/app/patrimonio/pasivos');
+  refreshLiabilities();
+  redirect(LIABILITIES);
+}
+
+export async function updateManualLiabilityAction(formData: FormData) {
+  const id = formText(formData.get('liability_id'));
+  if (!id) return;
+  const supabase = await createSupabaseServerClient();
+  const page = `${LIABILITIES}/${encodeURIComponent(id)}/editar`;
+
+  const { data: current } = await supabase
+    .from('manual_liabilities')
+    .select('liability_type_id, contact_id')
+    .eq('id', id)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (!current) {
+    redirect(`${LIABILITIES}?error=` + encodeURIComponent('No se encontró el pasivo.'));
+  }
+
+  const liability = await readLiability(supabase, formData, page, current);
+  const { error } = await supabase.from('manual_liabilities').update(liability).eq('id', id);
+  if (error) {
+    redirect(`${page}?error=` + encodeURIComponent(error.message));
+  }
+
+  refreshLiabilities();
+  redirect(LIABILITIES);
 }
 
 export async function deleteManualLiabilityAction(formData: FormData) {
@@ -132,8 +191,7 @@ export async function deleteManualLiabilityAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   await supabase.from('manual_liabilities').update({ is_active: false }).eq('id', liabilityId);
 
-  revalidatePath('/app/patrimonio');
-  revalidatePath('/app/patrimonio/pasivos');
+  refreshLiabilities();
 }
 
 export async function takeSnapshotAction() {

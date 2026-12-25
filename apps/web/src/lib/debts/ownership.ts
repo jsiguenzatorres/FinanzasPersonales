@@ -277,6 +277,22 @@ export async function loadDebtOwnership(
   }
 }
 
+/**
+ * Un pasivo manual no tiene préstamo vinculado: lo de la persona es lo que el usuario marcó (todo, si no puso una
+ * parte). Usa la misma clave que los préstamos, así la misma persona se suma una sola vez en los reportes.
+ */
+export function splitManualLiability(liability: {
+  amount: number;
+  person_name: string | null;
+  family_amount: number | null;
+}): DebtSplit {
+  const name = liability.person_name?.trim();
+  if (!name) return splitBalance(liability.amount, []);
+  return splitBalance(liability.amount, [
+    { key: textKey('p', name), name, amount: liability.family_amount ?? liability.amount },
+  ]);
+}
+
 /** Un reparto por moneda: montos de monedas distintas no se suman. */
 export function splitsByCurrency(
   items: readonly { currency: string; split: DebtSplit }[],

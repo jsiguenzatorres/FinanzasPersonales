@@ -2975,13 +2975,16 @@ export type Database = {
       manual_liabilities: {
         Row: {
           amount: number
+          contact_id: string | null
           created_at: string
           currency: string
+          family_amount: number | null
           id: string
           is_active: boolean
           liability_type_id: string | null
           name: string
           notes: string | null
+          person_name: string | null
           type: Database["public"]["Enums"]["liability_type"]
           updated_at: string
           user_id: string
@@ -2989,31 +2992,44 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          contact_id?: string | null
           created_at?: string
           currency?: string
+          family_amount?: number | null
           id?: string
           is_active?: boolean
           liability_type_id?: string | null
           name: string
           notes?: string | null
+          person_name?: string | null
           type: Database["public"]["Enums"]["liability_type"]
           updated_at?: string
           user_id: string
         }
         Update: {
           amount?: number
+          contact_id?: string | null
           created_at?: string
           currency?: string
+          family_amount?: number | null
           id?: string
           is_active?: boolean
           liability_type_id?: string | null
           name?: string
           notes?: string | null
+          person_name?: string | null
           type?: Database["public"]["Enums"]["liability_type"]
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "manual_liabilities_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "manual_liabilities_liability_type_id_fkey"
             columns: ["liability_type_id"]
