@@ -2,7 +2,14 @@
 
 import { useMemo, useState } from 'react';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
-import { simulateDebtPayoff, type DebtPayoffInput, type DebtScope } from '@flowfinance/shared/utils';
+import {
+  simulateDebtPayoff,
+  todayIn,
+  type DebtPayoffInput,
+  type DebtScope,
+} from '@flowfinance/shared/utils';
+import { ExportButton } from '@/components/export-button';
+import { payoffReport } from '@/lib/debts/payoff-report';
 import { mergeOrder } from '@/lib/debts/rules';
 import { confirmDebtStrategyAction } from '@/lib/debts/strategy';
 
@@ -37,11 +44,31 @@ export function StrategySimulator({
   const nameById = new Map(debts.map((d) => [d.id, d.name]));
   const fmt = (n: number) => new Intl.NumberFormat('es-SV', { style: 'currency', currency: 'USD' }).format(n);
 
+  const plans = {
+    avalanche: { label: 'Avalancha', result: avalanche },
+    snowball: { label: 'Bola de nieve', result: snowball },
+  };
+  const buildReport = (strategy: 'avalanche' | 'snowball') =>
+    payoffReport({
+      debts,
+      plan: plans[strategy],
+      other: plans[strategy === 'avalanche' ? 'snowball' : 'avalanche'],
+      extraMonthly,
+      scope,
+      currency: 'USD',
+      today: todayIn(null),
+    });
+
   function renderResult(label: string, result: ReturnType<typeof simulateDebtPayoff>, strategy: 'avalanche' | 'snowball') {
     return (
       <Card>
         <CardContent className="space-y-3 py-5">
-          <p className="font-medium">{label}</p>
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-medium">{label}</p>
+            {result.months_to_freedom !== null && (
+              <ExportButton report={() => buildReport(strategy)} />
+            )}
+          </div>
           {result.months_to_freedom === null ? (
             <p className="text-sm text-ff-red">
               Con este monto extra, el pago mínimo no alcanza a cubrir ni el interés de alguna deuda —

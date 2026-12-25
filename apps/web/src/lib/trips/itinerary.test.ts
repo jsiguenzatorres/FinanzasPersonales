@@ -35,6 +35,7 @@ const tripSingle = vi.fn();
 const updateEq = vi.fn();
 const updateMock = vi.fn(() => ({ eq: updateEq }));
 const mockSupabase = {
+  auth: { getUser: vi.fn(() => Promise.resolve({ data: { user: { id: 'u1' } } })) },
   from: vi.fn(() => ({
     select: () => ({ eq: () => ({ single: tripSingle }) }),
     update: updateMock,

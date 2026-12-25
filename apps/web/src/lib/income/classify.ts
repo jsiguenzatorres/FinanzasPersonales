@@ -8,6 +8,7 @@ import {
   type UserIncomeType,
 } from '@flowfinance/finn/prompts/classify-income';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
+import { takeAiUse } from '@/lib/finn/daily-limit';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -56,6 +57,9 @@ export async function classifyIncomeType(input: {
       types.push({ id: option.id, label: option.label, behavior: behavior.data });
   }
   if (types.length === 0) return { ok: false, error: 'No tienes tipos de ingreso disponibles.' };
+
+  const limited = takeAiUse(user.id, 'incomeType');
+  if (limited) return { ok: false, error: limited };
 
   const prompt = buildClassifyIncomePrompt({ ...parsed.data, user_types: types });
 

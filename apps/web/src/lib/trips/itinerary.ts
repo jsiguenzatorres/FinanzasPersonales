@@ -6,6 +6,7 @@ import { createFinnClient } from '@flowfinance/finn/client';
 import { buildTripItineraryPrompt } from '@flowfinance/finn/prompts/trip-itinerary';
 import { generateItineraryInputSchema } from '@flowfinance/shared/schemas';
 import { resolveCatalogItems } from '@/lib/catalogs/queries';
+import { takeAiUse } from '@/lib/finn/daily-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function generateTripItineraryAction(formData: FormData) {
@@ -29,6 +30,10 @@ export async function generateTripItineraryAction(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
 
   // El nombre de cada preferencia es la frase que lee el modelo; se toma del catálogo, no de lo que llegó del formulario.
   const chosen = await resolveCatalogItems(supabase, 'trip_preference', parsed.data.preference_ids);
@@ -48,6 +53,9 @@ export async function generateTripItineraryAction(formData: FormData) {
   if (!trip) {
     redirect('/app/viajes?error=' + encodeURIComponent('No se encontró el viaje.'));
   }
+
+  const limited = takeAiUse(user!.id, 'itinerary');
+  if (limited) redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent(limited));
 
   const client = createFinnClient({ apiKey: process.env.GEMINI_API_KEY });
   const prompt = buildTripItineraryPrompt({

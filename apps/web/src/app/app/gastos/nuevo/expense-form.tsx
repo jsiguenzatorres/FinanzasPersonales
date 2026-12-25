@@ -117,6 +117,7 @@ export function ExpenseForm({
   const [cardId, setCardId] = useState(initialValues?.card_id ?? cards[0]?.id ?? '');
   const selectedCard = cards.find((c) => c.id === cardId);
   const [suggestion, setSuggestion] = useState<{ name: string; confidence: number } | null>(null);
+  const [suggestionError, setSuggestionError] = useState('');
   const [isClassifying, startClassifying] = useTransition();
 
   const [receiptPath, setReceiptPath] = useState(initialValues?.receipt_url ?? '');
@@ -136,7 +137,8 @@ export function ExpenseForm({
         amount: amountNum,
         currency,
       });
-      if (result) {
+      setSuggestionError(result.ok ? '' : result.error);
+      if (result.ok) {
         setCategoryId(result.category_id);
         setSuggestion({ name: result.category_name, confidence: result.confidence });
       }
@@ -298,6 +300,11 @@ export function ExpenseForm({
             >
               {isClassifying ? 'Consultando a Neto...' : '✨ Sugerir categoría con IA'}
             </Button>
+            {suggestionError && (
+              <p role="alert" className="text-xs text-ff-red">
+                {suggestionError}
+              </p>
+            )}
             {suggestion && (
               <p className="text-xs text-muted-foreground">
                 Neto sugiere: <span className="text-ff-green">{suggestion.name}</span> (

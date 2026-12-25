@@ -87,8 +87,13 @@ $cfg | Select-Object mailer_autoconfirm, disable_signup, smtp_host, mailer_otp_e
 - **Imágenes:** `/_next/image` está cerrado (`images.unoptimized` en `next.config.mjs`). La app solo muestra logos SVG
   y ese procesador ha tenido fallos críticos (2026-09 y 2026-10). Si se vuelve a usar, permitir solo el host del
   proyecto propio, nunca `*.supabase.co`: cualquiera puede publicar un archivo en su propio proyecto.
-- **Dependencias:** revisar `pnpm audit --prod` cada mes y actualizar Next.js en cuanto salga un arreglo crítico.
-
+- **Dependencias:** revisar `pnpm audit --prod` cada mes y actualizar Next.js en cuanto salga un arreglo crítico. Las que
+  llegan por medio de otros paquetes se fijan en `pnpm.overrides` del `package.json` raíz, siempre dentro de la misma
+  versión mayor. Quedan 4 avisos (2026-12-24) que piden cambiar de versión mayor: `zod` 4, y `glob` y `minimatch`, que
+  solo usa el cliente de voz de Google.
+- **Uso de la IA:** todas las funciones tienen un tope diario por usuario (`apps/web/src/lib/finn/daily-limit.ts`), que
+  empieza a la medianoche de El Salvador. Los mensajes a Neto y los recibos se cuentan en la base; lo demás vive en
+  memoria y se reinicia con el contenedor. Una función nueva que llame al modelo debe pasar por `takeAiUse()`.
 - El límite de intentos del portal vive en memoria: se reinicia al reiniciar el contenedor y no se comparte entre
   réplicas. Con más de una réplica hay que moverlo a Redis/Postgres.
 - Los correos de cobro salen del dominio verificado hacia direcciones que escribe cada titular. Hay escape de

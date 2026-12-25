@@ -627,16 +627,20 @@ Corregido:
 - [x] «Hoy» es el día de El Salvador, no el de UTC: usar siempre `todayIn()` de `@flowfinance/shared/utils`
 - [x] La alerta de liquidez cuenta las compras con tarjeta, con el mismo criterio que el panel
 
+- [x] Límite diario para todas las funciones de IA, que empieza a la medianoche de El Salvador (`docs/seguridad.md` §3)
+- [x] Dependencias con avisos de seguridad: de 33 avisos quedan 4, que piden cambiar de versión mayor
+- [x] Simulador de deudas: contaba un mes de más y no pasaba el sobrante a la siguiente deuda (`mod-16` §3)
+
 Pendiente, en orden sugerido:
 
 | Tarea | Modelo |
 |---|---|
 | Copias automáticas de la base (el plan Free no ofrece copias recuperables) | Opus |
 | Términos y privacidad, con revisión legal | Sonnet |
-| Contraseñas más fuertes (hoy bastan 6 caracteres), CAPTCHA y verificación en dos pasos | Opus |
+| Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas), CAPTCHA y verificación en dos pasos | Opus |
 | Aviso automático de errores (Sentry u otro) | Sonnet |
-| Límite diario de uso para todas las funciones de IA; los de chat y recibos se reinician a las 6 p. m. | Opus |
-| Actualizar las demás dependencias con avisos de seguridad | Sonnet |
+| Pasar `zod` a la versión 4 (validación de todos los formularios) | Sonnet |
+| Decidir los mensajes diarios a Neto del plan Starter: el chat permite 30 al día y `plans.ts` dice 5 al día y 30 al mes | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
 | Guía de bienvenida e importación desde CSV | Sonnet |
 | Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
@@ -659,8 +663,8 @@ Mejoras propuestas, en orden de valor para el esfuerzo que piden:
 | 5 | Límite por fuente ✅ 2026-12-24 | Avisar al pasar de un monto al mes en una tarjeta | Sonnet |
 | 6 | Reporte mensual por correo ✅ 2026-12-24 | Recibir el PDF del mes sin entrar | Opus (envío y privacidad), Sonnet (resto) |
 | 6b | Estado de cuenta mensual por correo a cada deudor ✅ 2026-12-24 | La persona recibe su PDF sin que haya que enviárselo | Opus (envío y privacidad), Sonnet (resto) |
-| 7 | Exportar el plan para salir de deudas | Llevar el calendario de pagos a Excel | Haiku |
-| 8 | Exportar pasivos manuales | Única lista de deudas sin botón, porque cambia en otro PR | Haiku |
+| 7 | Exportar el plan para salir de deudas ✅ 2026-12-24 | Llevar el calendario de pagos a Excel | Haiku |
+| 8 | Exportar pasivos manuales ✅ 2026-12-24 | Única lista de deudas que no tenía botón | Haiku |
 
 ### MOD-03 — Presupuesto híbrido
 - 3 modos: zero-based, flexible, 50/30/20
