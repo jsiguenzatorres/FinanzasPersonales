@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { investmentCreateSchema, investmentUpdateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { PLUS_ONLY, isPlusLocked } from '@/lib/plans/access';
 
 function parseInvestmentForm(formData: FormData) {
   return {
@@ -34,6 +35,7 @@ export async function createInvestmentAction(formData: FormData) {
   } = await supabase.auth.getUser();
 
   if (!user) redirect('/login');
+  if (await isPlusLocked(supabase)) redirect('/app/inversiones?error=' + encodeURIComponent(PLUS_ONLY));
 
   const { error } = await supabase.from('investments').insert({
     user_id: user.id,
@@ -77,6 +79,7 @@ export async function editInvestmentAction(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+  if (await isPlusLocked(supabase)) redirect(`/app/inversiones/${investmentId}?error=` + encodeURIComponent(PLUS_ONLY));
   const { data: existing } = await supabase
     .from('investments')
     .select('current_price')

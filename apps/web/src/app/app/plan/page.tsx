@@ -5,6 +5,7 @@ import { PLUS_MODULES } from '@/lib/plans/features';
 import { savePlanFeedbackAction } from '@/lib/plans/feedback';
 import { readMonthUsage } from '@/lib/plans/usage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { locksOn } from '@/lib/plans/access';
 
 const ANSWERS = [
   { value: 'yes', label: 'Sí' },
@@ -77,22 +78,23 @@ export default async function PlanPage() {
 
       <Card className="animate-fade-in-up">
         <CardHeader>
-          <CardTitle className="text-base">Acceso anticipado</CardTitle>
+          <CardTitle className="text-base">{locksOn() ? 'Plan Plus' : 'Acceso anticipado'}</CardTitle>
           <CardDescription>
-            Hoy no se cobra nada y todos los módulos están abiertos. Más adelante habrá un plan Plus de $
+            {locksOn() ? 'Cuesta $' : 'Hoy no se cobra nada y todos los módulos están abiertos. Más adelante habrá un plan Plus de $'}
             {PLANS.plus.priceMonthlyUsd} al mes o ${PLANS.plus.priceAnnualUsd} al año, con IVA incluido.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <p>Plus tendrá cupos más grandes y estas funciones:</p>
+          <p>Plus {locksOn() ? 'tiene' : 'tendrá'} cupos más grandes y estas funciones:</p>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
             {PLUS_MODULES.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
           <p className="text-muted-foreground">
-            Te avisaremos 30 días antes de empezar a cobrar, y por usar la app desde ahora tendrás 3 meses de Plus sin
-            costo. Nada de lo que registres se borra.
+            {locksOn()
+              ? 'En Gratis, lo que ya registraste de estas funciones se conserva y lo puedes ver y borrar.'
+              : 'Te avisaremos 30 días antes de empezar a cobrar, y por usar la app desde ahora tendrás 3 meses de Plus sin costo. Nada de lo que registres se borra.'}
           </p>
         </CardContent>
       </Card>

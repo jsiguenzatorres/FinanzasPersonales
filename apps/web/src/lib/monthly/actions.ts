@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { loadStatementLoans } from '@/lib/statements/load';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { isPlusLocked } from '@/lib/plans/access';
 
 export type MailSwitch =
   | { kind: 'statements' }
@@ -17,6 +18,8 @@ export async function setMonthlyMailAction(target: MailSwitch, enabled: boolean)
     data: { user },
   } = await supabase.auth.getUser();
   if (!user || typeof enabled !== 'boolean') return false;
+  // Apagar se puede siempre; encender el envío a quienes deben es de Plus.
+  if (enabled && target.kind !== 'report' && (await isPlusLocked(supabase))) return false;
 
   if (target.kind === 'person') {
     const loans = await loadStatementLoans(supabase, user.id).catch(() => []);

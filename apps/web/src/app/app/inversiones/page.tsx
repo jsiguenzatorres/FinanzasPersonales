@@ -5,6 +5,8 @@ import { ExportButton } from '@/components/export-button';
 import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { PlusNotice } from '@/components/plus/plus-notice';
+import { isPlusLocked } from '@/lib/plans/access';
 
 const TYPE_LABELS: Record<string, string> = {
   stock: 'Acción',
@@ -25,6 +27,8 @@ export default async function InvestmentsPage() {
     .select('*')
     .eq('is_active', true)
     .order('created_at', { ascending: false });
+
+  const locked = await isPlusLocked(supabase);
 
   const totalValue = (investments ?? []).reduce((sum, i) => sum + (i.current_value ?? 0), 0);
   const totalInvested = (investments ?? []).reduce((sum, i) => sum + (i.total_invested ?? 0), 0);
@@ -74,11 +78,15 @@ export default async function InvestmentsPage() {
         <h1 className="font-display text-2xl">Inversiones</h1>
         <div className="flex shrink-0 gap-2">
           {report && <ExportButton report={report} />}
-          <Button asChild>
-            <Link href="/app/inversiones/nueva">+ Agregar</Link>
-          </Button>
+          {!locked && (
+            <Button asChild>
+              <Link href="/app/inversiones/nueva">+ Agregar</Link>
+            </Button>
+          )}
         </div>
       </div>
+
+      {locked && <PlusNotice />}
 
       {investments && investments.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -115,9 +123,11 @@ export default async function InvestmentsPage() {
               Aún no tienes inversiones registradas. Agrega acciones, ETFs, cripto, o cualquier otro
               activo que estés siguiendo.
             </p>
-            <Button asChild size="sm" className="mt-1">
-              <Link href="/app/inversiones/nueva">+ Agregar</Link>
-            </Button>
+            {!locked && (
+              <Button asChild size="sm" className="mt-1">
+                <Link href="/app/inversiones/nueva">+ Agregar</Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (

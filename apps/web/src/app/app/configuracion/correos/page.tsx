@@ -6,6 +6,8 @@ import { loadMonthlySettings, mailStatus, type Recipient } from '@/lib/monthly/r
 import { loadStatementLoans } from '@/lib/statements/load';
 import { groupByPerson } from '@/lib/statements/people';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { PlusNotice } from '@/components/plus/plus-notice';
+import { isPlusLocked } from '@/lib/plans/access';
 
 const lastSent = (recipient: Recipient | undefined) =>
   recipient?.lastSent
@@ -40,6 +42,8 @@ export default async function AutomaticMailsPage() {
           Salen una vez al mes, en los primeros días, con lo del mes que terminó.
         </p>
       </div>
+
+      {(await isPlusLocked(supabase)) && <PlusNotice />}
 
       <Card>
         <CardContent className="divide-y divide-border py-2">

@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { getPlanLimits } from '@flowfinance/shared/config';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { PLUS_ONLY, plusLocked } from '@/lib/plans/access';
+import { TAX_YEAR_ENTITY } from '@/lib/tax/receipts';
 
 const ALLOWED_TYPES: Record<string, 'image' | 'audio' | 'document'> = {
   'image/jpeg': 'image',
@@ -73,6 +75,9 @@ export async function uploadAttachmentAction(formData: FormData): Promise<Upload
     .select('plan, is_superadmin')
     .eq('id', user.id)
     .single();
+
+  // Los documentos del año son parte del módulo de renta, que es de Plus.
+  if (entityType === TAX_YEAR_ENTITY && plusLocked(profile)) return { ok: false, error: PLUS_ONLY };
 
   if (!profile?.is_superadmin) {
     const { attachments: quota } = getPlanLimits(profile?.plan).limits;

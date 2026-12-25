@@ -18,6 +18,8 @@ import {
 } from '@/lib/tax/receipts';
 import { money } from '@/lib/tax/report';
 import { taxYearFrom } from '@/lib/tax/year';
+import { PlusNotice } from '@/components/plus/plus-notice';
+import { isPlusLocked } from '@/lib/plans/access';
 
 const day = new Intl.DateTimeFormat('es-SV', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -38,6 +40,7 @@ export default async function TaxReceiptsPage({ searchParams }: { searchParams: 
     listAttachments(TAX_YEAR_ENTITY, taxYearEntityId(year)),
   ]);
   const groups = receiptGroups(expenses);
+  const locked = await isPlusLocked(supabase);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -52,9 +55,12 @@ export default async function TaxReceiptsPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
+      {locked && <PlusNotice />}
+
       <Card>
         <CardContent className="py-5">
           <AttachmentsSection
+            canAdd={!locked}
             entityType={TAX_YEAR_ENTITY}
             entityId={taxYearEntityId(year)}
             initialAttachments={documents}
@@ -85,6 +91,8 @@ export default async function TaxReceiptsPage({ searchParams }: { searchParams: 
                       <Check className="h-4 w-4" aria-hidden="true" />
                       Guardado
                     </span>
+                  ) : locked ? (
+                    <span className="shrink-0 text-sm text-muted-foreground">Sin comprobante</span>
                   ) : (
                     <ReceiptUploadButton transactionId={item.id} label={item.label} />
                   )}

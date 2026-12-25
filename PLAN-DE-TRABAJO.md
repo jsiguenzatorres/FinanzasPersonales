@@ -662,6 +662,7 @@ Corregido:
 - [x] Comprobantes de gastos deducibles por año, gastos de la actividad y documentos del año
 - [x] Recordatorio de la declaración de renta en marzo y abril
 - [x] Páginas de privacidad y términos, aceptación en el registro y permiso aparte para la IA (ocultos hasta tener los datos)
+- [x] Candados de los módulos Plus, apagados (`MD/FLOWFINANCE-SPEC.md` §6)
 - [x] Planes Gratis y Plus: cupos mensuales, página de precios, pantalla «Tu plan» y encuesta (`MD/FLOWFINANCE-SPEC.md` §6)
 
 Pendiente, en orden sugerido:
@@ -674,7 +675,7 @@ Pendiente, en orden sugerido:
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
-| Candados de los módulos Plus, con solo lectura al volver a Gratis | Opus |
+| Encender los candados Plus (`PLUS_LOCKS=on`): al cobrar, con los 3 meses de cortesía resueltos | Opus |
 | Cobro con Wompi: cuenta del comercio (usuario), migración de `billing_*`, avisos de pago y cancelación | Fable/Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)

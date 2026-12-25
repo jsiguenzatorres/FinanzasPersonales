@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@flowfinance/ui';
 import { BadgePercent } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
@@ -7,6 +7,7 @@ import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { fetchContactOptions } from '@/lib/contacts/queries';
 import { editLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
 import { BorrowerFields } from './borrower-fields';
+import { PLUS_ONLY, isPlusLocked } from '@/lib/plans/access';
 
 export default async function EditLoanPortfolioPage({
   params,
@@ -15,6 +16,7 @@ export default async function EditLoanPortfolioPage({
 }) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
+  if (await isPlusLocked(supabase)) redirect(`/app/mi-cartera/${id}?error=` + encodeURIComponent(PLUS_ONLY));
 
   const { data: loan } = await supabase.from('loan_portfolio').select('*').eq('id', id).single();
   if (!loan) notFound();
