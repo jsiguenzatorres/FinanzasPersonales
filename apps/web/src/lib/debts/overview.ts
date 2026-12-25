@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { splitBalance, sumSplits, type DebtSplit } from '@flowfinance/shared/utils';
-import { loadDebtOwnership } from './ownership';
+import { loadDebtOwnership, splitManualLiability } from './ownership';
 
 type Client = SupabaseClient<Database>;
 
@@ -26,8 +26,8 @@ const KINDS: readonly DebtKind[] = ['card', 'debt', 'manual', 'overdraft'];
 
 /**
  * Todo lo que el usuario debe, de cualquier tipo, separado entre lo propio y lo de familiares o amigos. Cuenta lo mismo
- * que los pasivos del patrimonio (mismas deudas y misma conversión de moneda; lo que no tiene tasa no se suma). Los
- * pasivos manuales y los sobregiros no se pueden vincular a un préstamo, así que son propios.
+ * que los pasivos del patrimonio (mismas deudas y misma conversión de moneda; lo que no tiene tasa no se suma). En
+ * los pasivos manuales manda lo que el usuario marcó; los sobregiros son propios.
  */
 export async function loadDebtOverview(
   supabase: Client,
@@ -51,7 +51,7 @@ export async function loadDebtOverview(
       .is('deleted_at', null),
     supabase
       .from('manual_liabilities')
-      .select('amount, currency')
+      .select('amount, currency, person_name, family_amount')
       .eq('user_id', userId)
       .eq('is_active', true),
     supabase
@@ -78,7 +78,7 @@ export async function loadDebtOverview(
     ...(manual.data ?? []).map((item) => ({
       kind: 'manual' as const,
       currency: item.currency,
-      split: splitBalance(item.amount, []),
+      split: splitManualLiability(item),
     })),
     ...(overdrafts.data ?? []).map((account) => ({
       kind: 'overdraft' as const,

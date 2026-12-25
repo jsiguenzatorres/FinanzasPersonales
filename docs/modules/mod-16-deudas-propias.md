@@ -62,12 +62,12 @@ Página aparte (`/app/deudas/estrategia`) que corre esta simulación con los sal
 
 `debts.current_balance` (WHERE `status = 'active'`) se suma a `v_net_worth_current` como un **nuevo bucket de pasivo** (`personal_debts`, distinto de `credit_cards`/`overdrafts`/`manual` que ya existen) — es dinero que el usuario debe, reduce su patrimonio neto.
 
-## 5. Deudas propias y adquiridas para familiares o amigos (2026-12-24, sin migración)
+## 5. Deudas propias y adquiridas para familiares o amigos (2026-12-24)
 
 El usuario usa sus tarjetas y créditos también para otras personas. La app separa **lo propio** de **lo adquirido para familiares o amigos** en reportes, metas y filtros, para cualquier tipo de deuda.
 
 ### 5.1 La regla
-> De una deuda es **de familiares** lo que la persona **todavía le debe al usuario**, sin pasar de lo que **sigue pendiente** de esa compra o de ese crédito. **Lo demás es propio.** Una deuda sin préstamo familiar vinculado es propia.
+> De una deuda es **de familiares** lo que la persona **todavía le debe al usuario**, sin pasar de lo que **sigue pendiente** de esa compra o de ese crédito. **Lo demás es propio.** Una deuda sin préstamo familiar vinculado es propia. En los pasivos manuales, que no se vinculan a un préstamo, manda lo que marcó el usuario.
 
 Propio + familiares siempre es igual al total (se suma en centavos).
 
@@ -77,12 +77,14 @@ Propio + familiares siempre es igual al total (se suma en centavos).
 | Tarjeta | `family_loans.transaction_id` → compra → tarjeta | Lo pendiente de esa compra × la parte prestada (`linked_amount`), con tope en lo que la persona debe |
 | Compra a cuotas | La misma compra | Capital pendiente × la parte prestada, con el mismo tope |
 | Próximo pago de la tarjeta | La misma compra | Lo que debe la persona se asigna primero a las cuotas sin facturar; solo el resto entra al pago |
-| Pasivo manual y sobregiro | No hay vínculo | Siempre propio |
+| Pasivo manual | `manual_liabilities.person_name`: el usuario marca para quién es | `family_amount`, o todo el monto si es nulo |
+| Sobregiro | No hay vínculo | Siempre propio |
 
 ### 5.2 Casos que conviene conocer
 - **La persona ya pagó, pero el usuario aún no abona al banco:** esa parte pasa a ser propia. El dinero ya lo tiene el usuario.
 - **Pagos a la tarjeta:** el banco no dice qué compra cubre cada pago. Se supone que cubren primero las compras más antiguas; las cuotas sin facturar siempre siguen pendientes.
 - **Préstamo con compra y crédito a la vez:** cuenta solo en el crédito, para no restarlo dos veces.
+- **Pasivo manual:** no registra abonos. Si la persona va pagando, el usuario baja su parte al editarlo. No crea un préstamo ni cambia el patrimonio, que sigue sumando el pasivo completo. Si además hay un préstamo familiar por lo mismo, no se vinculan: el préstamo cuenta como hecho con dinero propio.
 - **Moneda distinta** entre el préstamo y la deuda: no se descuenta.
 - **No se pudieron leer los préstamos:** la pantalla lo avisa; nunca muestra todo como propio en silencio.
 
@@ -94,7 +96,7 @@ Propio + familiares siempre es igual al total (se suma en centavos).
 | Deudas, detalle y estrategia | Totales, por persona, filtro y simulación solo de esa parte |
 | Tarjetas | Deuda, próximo pago y compras a cuotas |
 | Gastos y calendario | Filtro; el calendario muestra solo la parte elegida de cada pago |
-| Patrimonio | «De quién es lo que debes», por tipo de deuda |
+| Patrimonio | «De quién es lo que debes», por tipo de deuda; en Pasivos manuales, «¿Para quién es?», filtro y totales |
 | Metas | Monto objetivo con las propias, las de familiares o todas; reporte si hay una meta de pagar deudas |
 | Préstamos | Con qué se financió cada uno: tarjeta, crédito o dinero propio |
 | Alertas y Neto | Cuánto del pago o del saldo es de familiares |
@@ -105,10 +107,10 @@ En **estrategia**, de una deuda compartida se simula solo la parte elegida del s
 
 ### 5.4 Cómo está hecho
 - Motor puro y probado: `packages/shared/src/utils/debt-ownership.ts`.
+- Base: solo los pasivos manuales necesitaron columnas nuevas (`person_name`, `contact_id`, `family_amount`), en `20261224160000_manual_liability_family.sql`. **Se aplica antes de publicar la app que las lee.**
 - Carga y armado: `apps/web/src/lib/debts/` (`ownership`, `overview`, `scope`). Componentes: `apps/web/src/components/debts/`.
 
 ### 5.5 Pendiente (necesita migración y visto bueno)
-- Marcar un pasivo manual como «para familiar» — **Sonnet**.
 - Guardar en la meta si es de deudas propias o de familiares, para que su avance se calcule solo — diseño **Opus**, ejecución **Sonnet**.
 
 ## 6. Campos (ya existen, sin cambios de esquema)

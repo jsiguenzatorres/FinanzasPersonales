@@ -6,6 +6,7 @@ import { convertSplit } from './overview';
 import {
   buildOwnership,
   loadDebtOwnership,
+  splitManualLiability,
   splitsByCurrency,
   type OwnershipLoan,
   type OwnershipRows,
@@ -36,6 +37,25 @@ const build = (rows: Partial<OwnershipRows>) =>
   buildOwnership({ loans: [], loanCharges: [], charges: [], plans: [], ...rows }, TODAY);
 const debt = { id: 'd1', current_balance: 1000, original_amount: 1000, currency: 'USD' };
 const card = { id: 'k1', current_balance: 400, currency: 'USD' };
+
+describe('splitManualLiability', () => {
+  const manual = (person_name: string | null, family_amount: number | null = null) =>
+    splitManualLiability({ amount: 300, person_name, family_amount });
+
+  it('sin persona es propio; con persona y sin parte, todo es suyo', () => {
+    expect(manual(null)).toMatchObject({ own: 300, family: 0, people: [] });
+    expect(manual('Persona A')).toMatchObject({ own: 0, family: 300 });
+  });
+
+  it('con una parte, el resto es propio', () => {
+    expect(manual('Persona A', 120.5)).toMatchObject({ total: 300, own: 179.5, family: 120.5 });
+  });
+
+  it('usa la misma clave que los préstamos de esa persona', () => {
+    const fromLoan = build({ loans: [loan({ funded_by_debt_id: 'd1' })] }).debt(debt);
+    expect(manual(' persona a ').people[0]!.key).toBe(fromLoan.people[0]!.key);
+  });
+});
 
 describe('buildOwnership', () => {
   it('sin préstamos, todo es propio', () => {
