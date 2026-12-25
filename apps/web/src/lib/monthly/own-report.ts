@@ -124,7 +124,7 @@ export function monthlyReport(input: MonthlyReportInput): Report {
       cell('Balance', summary.balance),
       cell('Gastos de familiares', summary.family),
       cell('Te deben', summary.receivable),
-      cell('Cuotas del mes que empieza', summary.committed),
+      cell('Próximas cuotas', summary.committed),
     ],
     charts: [
       ...(own.length > 0
