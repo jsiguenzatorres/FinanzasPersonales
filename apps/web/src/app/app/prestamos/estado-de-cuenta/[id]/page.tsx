@@ -20,7 +20,7 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
     data: { user },
   } = await supabase.auth.getUser();
   const [loans, { data: profile }] = await Promise.all([
-    loadStatementLoans(supabase),
+    loadStatementLoans(supabase, user!.id),
     supabase.from('users').select('display_name, timezone').eq('id', user!.id).single(),
   ]);
   const person = groupByPerson(loans).find((p) => p.loans.some((loan) => loan.id === id));

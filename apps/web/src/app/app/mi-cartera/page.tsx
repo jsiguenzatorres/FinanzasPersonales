@@ -25,9 +25,14 @@ const STATUS_TINT: Record<string, string> = {
 
 export default async function LoanPortfolioPage() {
   const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const { data: loans } = await supabase
     .from('loan_portfolio')
     .select('*')
+    // La base también deja leer los préstamos donde el usuario es el deudor (portal): esos no son suyos.
+    .eq('user_id', user!.id)
     .is('deleted_at', null)
     .order('status', { ascending: true })
     .order('start_date', { ascending: false });

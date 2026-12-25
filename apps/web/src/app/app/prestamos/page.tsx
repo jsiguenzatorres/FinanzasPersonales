@@ -34,10 +34,15 @@ export default async function FamilyLoansPage({
   const view = ver === 'resumen' || ver === 'personas' ? ver : 'lista';
   const grouped = view === 'resumen';
   const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const [{ data: loans }, ownership, { data: cards }, { data: debts }] = await Promise.all([
     supabase
       .from('family_loans')
       .select('*')
+      // La base también deja leer los préstamos donde el usuario es el deudor (portal): esos no son suyos.
+      .eq('user_id', user!.id)
       .order('status', { ascending: true })
       .order('delivery_date', { ascending: false }),
     loadDebtOwnership(supabase),

@@ -12,7 +12,10 @@ const money = (amount: number, currency: string) =>
 /** Quién debe y cuánto, sumando sus préstamos familiares y los de Mi Cartera. Cada persona abre su estado de cuenta. */
 export async function PeopleList() {
   const supabase = await createSupabaseServerClient();
-  const loans = await loadStatementLoans(supabase).catch(() => null);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const loans = await loadStatementLoans(supabase, user!.id).catch(() => null);
   if (!loans) {
     return (
       <p className="rounded-xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">

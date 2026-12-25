@@ -58,13 +58,20 @@ async function byIds<T>(
  * Todo lo que le deben al usuario (préstamos familiares y Mi Cartera), listo para el estado de cuenta. Los incobrables
  * no se incluyen: el usuario ya decidió no cobrarlos. Si algo no se puede leer, lanza: un estado de cuenta incompleto
  * es peor que ninguno.
+ *
+ * Se filtra por dueño porque la base también deja leer los préstamos donde el usuario es el DEUDOR (portal), y esos no
+ * son dinero que le deban.
  */
-export async function loadStatementLoans(supabase: Client): Promise<StatementLoan[]> {
+export async function loadStatementLoans(
+  supabase: Client,
+  userId: string,
+): Promise<StatementLoan[]> {
   const [family, familyPayments, portfolio, portfolioPayments, accounts] = await Promise.all([
     readAllPages<FamilyLoan>((from, to) =>
       supabase
         .from('family_loans')
         .select('*')
+        .eq('user_id', userId)
         .neq('status', 'written_off')
         .order('id')
         .range(from, to),
@@ -73,6 +80,7 @@ export async function loadStatementLoans(supabase: Client): Promise<StatementLoa
       supabase
         .from('family_loan_payments')
         .select('id, loan_id, amount, paid_at')
+        .eq('user_id', userId)
         .order('id')
         .range(from, to),
     ),
@@ -81,6 +89,7 @@ export async function loadStatementLoans(supabase: Client): Promise<StatementLoa
       .select(
         'id, borrower_name, borrower_email, principal, balance_pending, currency, start_date, term_months, interest_rate_monthly, account_id, amortization, status',
       )
+      .eq('user_id', userId)
       .is('deleted_at', null)
       .neq('status', 'written_off')
       .then(required),
@@ -94,6 +103,7 @@ export async function loadStatementLoans(supabase: Client): Promise<StatementLoa
       supabase
         .from('loan_payments')
         .select('id, loan_id, amount, principal_portion, payment_date')
+        .eq('user_id', userId)
         .order('id')
         .range(from, to),
     ),
