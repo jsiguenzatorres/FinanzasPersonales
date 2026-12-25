@@ -12,13 +12,13 @@ export const MAX_INSTALLMENT_RATE = 100;
  */
 export const installmentPlanInputSchema = z.object({
   installments_count: z
-    .number({ invalid_type_error: 'Indica en cuántas cuotas se paga' })
+    .number({ error: 'Indica en cuántas cuotas se paga' })
     .int('El número de cuotas debe ser entero')
     .min(MIN_INSTALLMENTS, `Mínimo ${MIN_INSTALLMENTS} cuotas`)
     .max(MAX_INSTALLMENTS, `Máximo ${MAX_INSTALLMENTS} cuotas`),
   first_billing_date: isoDateSchema,
   interest_rate_annual: z
-    .number({ invalid_type_error: 'Indica la tasa anual en %' })
+    .number({ error: 'Indica la tasa anual en %' })
     .min(0, 'La tasa no puede ser negativa')
     .max(MAX_INSTALLMENT_RATE, `La tasa anual debe ser de ${MAX_INSTALLMENT_RATE} % como máximo`)
     .optional(),

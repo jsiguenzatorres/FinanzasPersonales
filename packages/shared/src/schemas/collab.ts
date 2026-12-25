@@ -6,11 +6,11 @@ export const createSpaceSchema = z.object({
   name: z.string().min(1, 'Ingresa un nombre').max(100),
   kind: z.enum(collabKinds),
   /** Tipo del catálogo del usuario; `kind` (valor interno) sale de su comportamiento. */
-  kind_id: z.string().uuid().optional(),
+  kind_id: z.guid().optional(),
 });
 
 export const inviteMemberSchema = z.object({
-  spaceId: z.string().uuid(),
+  spaceId: z.guid(),
   email: z.string().email('Correo inválido'),
 });
 

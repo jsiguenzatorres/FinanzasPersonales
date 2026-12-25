@@ -41,6 +41,8 @@ export default async function FinnPage({
     messages = data ?? [];
   }
 
+  const canSpeak = Boolean(process.env.GOOGLE_CLOUD_TTS_CREDENTIALS);
+
   return (
     <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-2xl flex-col">
       <div className="mb-4 flex items-center gap-3">
@@ -95,7 +97,7 @@ export default async function FinnPage({
                 >
                   {m.content}
                 </div>
-                {m.role === 'assistant' && m.content && <SpeakButton text={m.content} />}
+                {m.role === 'assistant' && m.content && canSpeak && <SpeakButton text={m.content} />}
               </div>
             </div>
           ))

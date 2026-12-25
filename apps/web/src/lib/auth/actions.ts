@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { loginSchema, signupSchema, forgotPasswordSchema, updatePasswordSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { needsSecondStep } from './second-step';
 
 function translateAuthError(message: string): string {
   const known: Record<string, string> = {
@@ -26,10 +27,16 @@ export async function signInAction(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
 
   if (error) {
     redirect('/login?error=' + encodeURIComponent(translateAuthError(error.message)));
+  }
+
+  // Directo, sin pasar por /app: el middleware lo desviaría, pero la dirección del navegador se quedaría en /app y el
+  // formulario del código se enviaría a la página equivocada.
+  if (data.user && needsSecondStep(data.user, data.session?.access_token)) {
+    redirect('/verificar?next=/app');
   }
 
   redirect('/app');

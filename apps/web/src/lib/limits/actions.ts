@@ -10,7 +10,7 @@ const PAGE = '/app/presupuesto/limites';
 const limitSchema = z.object({
   source: z.string().regex(/^(card|account):[0-9a-f-]{36}$/i, 'Elige una tarjeta o cuenta.'),
   amount: z.coerce
-    .number({ invalid_type_error: 'Escribe el monto del límite.' })
+    .number({ error: 'Escribe el monto del límite.' })
     .positive('El límite debe ser mayor que cero.')
     .max(9_999_999_999, 'El monto es demasiado grande.'),
   alert_pct: z.coerce.number().int().min(1).max(100).catch(80),

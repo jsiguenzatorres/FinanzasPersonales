@@ -12,6 +12,7 @@ import {
   Plane,
   Receipt,
   Send,
+  ShieldCheck,
   Tags,
   Target,
   Users,
@@ -24,6 +25,12 @@ import {
  * categorías de gasto). Para sumar uno, agrega una entrada a SECCIONES y crea su pantalla en /app/configuracion/<ruta>.
  */
 const SECCIONES: { href: string; title: string; description: string; icon: LucideIcon }[] = [
+  {
+    href: '/app/configuracion/seguridad',
+    title: 'Verificación en dos pasos',
+    description: 'Pide un código de tu teléfono además de la contraseña.',
+    icon: ShieldCheck,
+  },
   {
     href: '/app/configuracion/correos',
     title: 'Correos automáticos',

@@ -16,7 +16,7 @@ export const CARD_TYPE_LABELS: Record<CardType, string> = {
 };
 
 // El banco se elige del catálogo del usuario; el nombre en texto lo completa la acción desde el elemento elegido.
-const bankId = z.string().uuid('Selecciona un banco');
+const bankId = z.guid('Selecciona un banco');
 const cardName = z.string().min(1, 'Ingresa un nombre').max(100);
 const cardBrand = z.string().max(50).optional();
 const cardMask = z

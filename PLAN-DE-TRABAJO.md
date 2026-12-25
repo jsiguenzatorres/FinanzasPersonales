@@ -632,6 +632,9 @@ Corregido:
 - [x] Simulador de deudas: contaba un mes de más y no pasaba el sobrante a la siguiente deuda (`mod-16` §3)
 - [x] Importar movimientos desde el CSV del banco (`mod-04-gastos.md` CU-14)
 - [x] Guía de primeros pasos en el inicio (`mod-01-dashboard.md` CU-01b)
+- [x] Los enlaces de los correos (confirmar cuenta, contraseña, portal del deudor) abrían una dirección interna del servidor
+- [x] Verificación en dos pasos, avisos de error por correo y pantallas de error (`docs/seguridad.md` §1)
+- [x] `zod` 4, con sus mensajes en español
 
 Pendiente, en orden sugerido:
 
@@ -639,9 +642,9 @@ Pendiente, en orden sugerido:
 |---|---|
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
 | Términos y privacidad, con revisión legal | Sonnet |
-| Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas), CAPTCHA y verificación en dos pasos | Opus |
-| Aviso automático de errores (Sentry u otro) | Sonnet |
-| Pasar `zod` a la versión 4 (validación de todos los formularios) | Sonnet |
+| Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
+| Exigir el segundo paso también en la base de datos (`docs/seguridad.md` §1) | Opus |
+| Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Decidir los mensajes diarios a Neto del plan Starter: el chat permite 30 al día y `plans.ts` dice 5 al día y 30 al mes | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
 | Intereses según los estados de cuenta reales (`cc_statements`) | Opus |
