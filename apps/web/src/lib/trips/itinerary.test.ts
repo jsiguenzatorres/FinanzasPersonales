@@ -21,6 +21,13 @@ vi.mock('@flowfinance/finn/client', () => ({
 const aiPermissionError = vi.fn();
 vi.mock('@/lib/finn/permission', () => ({ aiPermissionError: () => aiPermissionError() }));
 
+const takeQuota = vi.fn();
+const returnUse = vi.fn();
+vi.mock('@/lib/plans/usage', () => ({
+  takeQuota: (...args: unknown[]) => takeQuota(...args),
+  returnUse: (...args: unknown[]) => returnUse(...args),
+}));
+
 const resolveItems = vi.fn();
 vi.mock('@/lib/catalogs/queries', () => ({
   resolveCatalogItems: (...args: unknown[]) => resolveItems(...args),
@@ -73,6 +80,7 @@ async function redirectOf(fn: () => Promise<void>): Promise<string> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  takeQuota.mockResolvedValue({ ok: true, useId: 'uso1' });
   process.env.GEMINI_API_KEY = 'clave-de-prueba';
   aiPermissionError.mockResolvedValue(null);
   tripSingle.mockResolvedValue({ data: TRIP });
@@ -146,5 +154,13 @@ describe('generateTripItineraryAction', () => {
     const url = await redirectOf(() => generateTripItineraryAction(form([PREF_A])));
     expect(decodeURIComponent(url)).toContain('No se pudo generar el itinerario');
     expect(updateMock).not.toHaveBeenCalled();
+    expect(returnUse).toHaveBeenCalledWith('uso1');
+  });
+
+  it('sin cupo del mes no llama al modelo', async () => {
+    takeQuota.mockResolvedValue({ ok: false, error: 'Ya usaste tu cupo de este mes: 1 itinerario.' });
+    const url = await redirectOf(() => generateTripItineraryAction(form([PREF_A])));
+    expect(decodeURIComponent(url)).toContain('cupo de este mes');
+    expect(generateGroundedItinerary).not.toHaveBeenCalled();
   });
 });

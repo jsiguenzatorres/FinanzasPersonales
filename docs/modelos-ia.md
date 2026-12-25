@@ -78,7 +78,7 @@ El itinerario usa hoy Gemini con Google Maps, que tiene su propia tarifa. Con Ge
 El gasto lo mueve el **asistente**, no las tareas sencillas. Para limitarlo sin perder calidad:
 
 - La categoría sale primero del historial del usuario para ese comercio (`usual-category.ts`); la IA solo entra si no hay.
-- Cada función tiene un tope diario por persona (`daily-limit.ts`) y el asistente y los recibos, además, el del plan
+- Cada función tiene un tope diario por persona (`daily-limit.ts`) y el asistente, los recibos y los itinerarios, además, el cupo mensual del plan
   (`plans.ts`).
 - La clave de OpenRouter debe ser exclusiva de esta app y tener su propio tope mensual: al llegar, deja de gastar. Ojo:
   entonces la app pasa a Gemini directo si `GEMINI_API_KEY` está puesta. En su nivel gratuito Google usa los datos para

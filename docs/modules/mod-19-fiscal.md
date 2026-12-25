@@ -79,8 +79,8 @@ diferencia es de $34.47 a $21.14 mensuales. Antes de cambiarla hay que ver una b
 - La constancia de retención y otros papeles que no son de un gasto van en «Documentos del año»: `attachments` con
   `entity_type = 'tax_year'` y el año en `entity_id` (`lib/tax/receipts.ts`).
 - **La falta de comprobante no cambia la estimación**, solo se avisa.
-- Los archivos cuentan para el límite del plan. El gratuito permite 20 en total (`packages/shared/src/config/plans.ts`), pocos para las
-  facturas de un año: tenerlo en cuenta al definir los planes.
+- Los archivos cuentan para el límite del plan: el gratuito permite 10 en total y Plus 1,000 (`packages/shared/src/config/plans.ts`).
+  Las fotos leídas como recibo se guardan con su gasto y no cuentan.
 
 ## 7. Recordatorio de la declaración
 

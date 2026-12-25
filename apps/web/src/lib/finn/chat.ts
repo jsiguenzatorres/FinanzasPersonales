@@ -4,11 +4,10 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { buildFinnSystemPrompt } from '@flowfinance/finn/prompts/system';
 import { FINN_TOOLS } from '@flowfinance/finn/tools/definitions';
-import { startOfToday } from '@flowfinance/shared/utils';
+import { returnUse, takeQuota } from '@/lib/plans/usage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from './ai-client';
 import { buildFinnContext } from './context';
-import { messageLimitError, startOfMonth } from './message-limit';
 import { aiPermissionError } from './permission';
 import { executeFinnTool } from './tools';
 
@@ -37,31 +36,21 @@ export async function sendFinnMessageAction(formData: FormData) {
 
   const { data: profile } = await supabase
     .from('users')
-    .select('display_name, country, currency_default, plan')
+    .select('display_name, country, currency_default, plan, is_superadmin')
     .eq('id', user.id)
     .single();
 
   const plan = profile?.plan ?? 'free';
+  const back = (error: string) =>
+    '/app/finn?' +
+    (existingConversationId ? `conversation_id=${existingConversationId}&` : '') +
+    'error=' +
+    encodeURIComponent(error);
 
-  const sentSince = async (start: Date) => {
-    const { count } = await supabase
-      .from('finn_messages')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .eq('role', 'user')
-      .gte('created_at', start.toISOString());
-    return count ?? 0;
-  };
-  const [today, month] = await Promise.all([sentSince(startOfToday()), sentSince(startOfMonth())]);
-  const limitError = messageLimitError(plan, { today, month });
-  if (limitError) {
-    redirect(
-      '/app/finn?' +
-        (existingConversationId ? `conversation_id=${existingConversationId}&` : '') +
-        'error=' +
-        encodeURIComponent(limitError),
-    );
-  }
+  if (!isAiConfigured()) redirect(back(AI_NOT_CONFIGURED_MESSAGE));
+
+  const quota = await takeQuota(supabase, profile, 'message');
+  if (!quota.ok) redirect(back(quota.error));
 
   let conversationId = existingConversationId;
   if (!conversationId) {
@@ -74,6 +63,7 @@ export async function sendFinnMessageAction(formData: FormData) {
   }
 
   if (!conversationId) {
+    await returnUse(quota.useId);
     redirect('/app/finn?error=' + encodeURIComponent('No se pudo iniciar la conversación.'));
   }
 
@@ -93,12 +83,6 @@ export async function sendFinnMessageAction(formData: FormData) {
     }));
   // Al cortar por los más recientes puede quedar primero una respuesta sin su pregunta, y Gemini exige empezar por el usuario.
   while (geminiHistory[0]?.role === 'model') geminiHistory.shift();
-
-  if (!isAiConfigured()) {
-    redirect(
-      `/app/finn?conversation_id=${conversationId}&error=` + encodeURIComponent(AI_NOT_CONFIGURED_MESSAGE),
-    );
-  }
 
   await supabase.from('finn_messages').insert({
     conversation_id: conversationId,
@@ -139,6 +123,7 @@ export async function sendFinnMessageAction(formData: FormData) {
     });
   } catch (err) {
     console.error('[FINN chat] error en chatWithTools:', err);
+    await returnUse(quota.useId);
     redirect(
       `/app/finn?conversation_id=${conversationId}&error=` +
         encodeURIComponent('MiCartera está tomando una siesta. Reintenta en un momento.'),

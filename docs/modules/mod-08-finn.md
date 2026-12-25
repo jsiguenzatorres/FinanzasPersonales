@@ -68,7 +68,7 @@ MiCartera **no es el mismo asistente en cada plan** — cambia de nombre, tono, 
 
 | Plan | Nombre de MiCartera | Mensajes | Daily Brief | Ejecuta acciones | Memoria de contexto | Protocolo especial |
 |---|---|---|---|---|---|---|
-| **Free** | "Tu Asistente" | 5/día · 15/mes | No | No | No | — |
+| **Free** | "Tu Asistente" | 5/día · 7/mes | No | No | No | — |
 | **Starter** | "Tu Compañero" | 30/mes · máx 5/día | Sí, bajo demanda | No | No | — |
 | **Pro** | "Tu Asesor Personal" | Ilimitado (50/día anti-abuso) | Sí, automático + resumen semanal | Sí | Sí (recuerda conversaciones previas) | Re-engagement sin culpa |
 | **Elite** | "Tu Socio Estratégico" | Ilimitado (100/día anti-abuso) | Sí + sesión de planificación mensual | Sí | Sí | + Protocolo de bienestar financiero |
@@ -193,7 +193,7 @@ Ver MOD-17 CU-07. MiCartera identifica top 2 fuentes de cambio y explica.
 **Actor:** Usuario Free pasa de 5 mensajes en el día o de 15 en el mes.
 **Flujo:**
 1. `sendFinnMessageAction` cuenta en `finn_messages` lo enviado hoy y este mes (día y mes de El Salvador) y lo compara con los
-   límites de `plans.ts`, que es la única fuente (`lib/finn/message-limit.ts`).
+   límites de `plans.ts`, que es la única fuente (`lib/plans`).
 2. Si pasa, no llama al modelo y dice cuál límite se alcanzó y cuándo se renueva.
 
 ### CU-11 — Modo crisis
@@ -451,14 +451,13 @@ interface FinnFinancialContext {
 
 ### 8.1 Rate limits por plan
 
-| Plan | Mensajes MiCartera | Daily Brief | OCR/día | Clasificaciones/día | Simulaciones/día (Fase 2) |
-|---|---|---|---|---|---|
-| Free | 5/día · 15/mes | No | 3 | 20 | 0 |
-| Starter | 30/mes · máx 5/día | Bajo demanda | 30 | 300 | 0 |
-| Pro | Ilimitado (50/día anti-abuso) | Automático + resumen semanal | 300 | Ilimitado | 20 |
-| Elite | Ilimitado (100/día anti-abuso) | Automático + sesión mensual | Ilimitado | Ilimitado | Ilimitado |
+| Plan | Mensajes a MiCartera | Recibos con foto | Itinerarios | Archivos |
+|---|---|---|---|---|
+| Gratis | 7 al mes · 5 al día | 5 al mes | 1 al mes | 10 (50 MB) |
+| Plus | 300 al mes · 50 al día | 200 al mes | 10 al mes | 1,000 (2 GB) |
 
-Consistente con los límites de OCR/clasificación ya aprobados en MOD-04 §17.1. Implementación: tabla `rate_limits(user_id, kind, count, reset_at)` con reset diario/mensual según corresponda. Edge Function verifica antes de ejecutar.
+La fuente es `packages/shared/src/config/plans.ts`; el detalle y la etapa de acceso anticipado están en
+[`FLOWFINANCE-SPEC.md` §6](../../MD/FLOWFINANCE-SPEC.md). Los cupos del mes se cuentan en la tabla `ai_usage`.
 
 ### 8.2 Retención de conversaciones
 - Todas las conversaciones se conservan indefinidamente por default.

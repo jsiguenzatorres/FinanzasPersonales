@@ -45,7 +45,7 @@ algo ilegal. Podemos suspender una cuenta que lo haga; salvo urgencia, avisaremo
 ## 7. Planes y precios
 
 `[Completar cuando exista el cobro: precio con IVA, moneda, renovación, cómo cancelar, reembolsos y factura.]`
-Hoy no se hace ningún cobro dentro de la app. Las funciones con inteligencia artificial tienen un límite diario.
+Hoy no se hace ningún cobro dentro de la app. Las funciones con inteligencia artificial tienen un cupo mensual y un límite diario.
 
 ## 8. Disponibilidad
 
