@@ -1,3 +1,4 @@
+import type { Deduction } from '@flowfinance/shared/schemas';
 import {
   SV_AGUINALDO_EXEMPT,
   estimateSvAnnualTax,
@@ -17,6 +18,8 @@ export interface TaxIncomeRow {
   type: string;
   income_type_id: string | null;
   source_name: string;
+  /** ISSS, AFP y renta tal como se registraron; sin detalle se estiman. */
+  deductions?: readonly Deduction[];
 }
 
 export interface TaxExpenseRow {
@@ -94,22 +97,36 @@ function salaryParts(rows: readonly TaxIncomeRow[]) {
     Math.min(SV_AGUINALDO_EXEMPT, total(rows.filter((r) => isAguinaldo(r) && !isQuincena25(r)))) +
     total(rows.filter(isQuincena25));
 
-  // El ISSS y la AFP se calculan por mes, porque sus topes son mensuales. Lo demás que se descontó se toma como renta.
+  const detailed = (r: TaxIncomeRow) => (r.deductions?.length ?? 0) > 0;
+  const known = (own: readonly TaxIncomeRow[], type: Deduction['type']) =>
+    sumMoney(own.flatMap((r) => (r.deductions ?? []).filter((d) => d.type === type).map((d) => d.amount)));
+
+  // Lo que trae su detalle se usa tal cual. En lo demás, el ISSS y la AFP se calculan por mes, porque sus topes son
+  // mensuales, y el resto de lo descontado se toma como renta.
   const months = new Map<string, TaxIncomeRow[]>();
   for (const row of rows) {
     if (extra.includes(row)) continue;
     const month = row.income_date.slice(0, 7);
     months.set(month, [...(months.get(month) ?? []), row]);
   }
-  const parts = { isss: 0, afp: 0, withheld: sumMoney(extra.map((r) => r.gross_amount - r.net_amount)) };
+  const parts = {
+    isss: known(rows, 'isss'),
+    afp: known(rows, 'afp'),
+    withheld:
+      known(rows, 'isr') + sumMoney(extra.filter((r) => !detailed(r)).map((r) => r.gross_amount - r.net_amount)),
+  };
   let missingDeductions = false;
   for (const own of months.values()) {
-    const deducted = sumMoney(own.map((r) => r.gross_amount - r.net_amount));
+    const loose = own.filter((r) => !detailed(r));
+    if (loose.length === 0) continue;
+    const deducted = sumMoney(loose.map((r) => r.gross_amount - r.net_amount));
     if (deducted < CENTS) {
       missingDeductions = true;
       continue;
     }
-    const { isss, afp } = svSocialContributions(total(own));
+    const month = svSocialContributions(total(own));
+    const isss = Math.max(0, month.isss - known(own, 'isss'));
+    const afp = Math.max(0, month.afp - known(own, 'afp'));
     parts.isss += isss;
     parts.afp += afp;
     const rest = roundMoney(deducted - isss - afp);

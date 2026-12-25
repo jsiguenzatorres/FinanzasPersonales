@@ -71,3 +71,20 @@ describe('IncomeForm: sugerencia de tipo de MiCartera', () => {
     expect(salida).toContain('Calcular deducciones SV');
   });
 });
+
+describe('IncomeForm: ISSS, AFP y renta por separado', () => {
+  it('al editar un salario muestra lo guardado', () => {
+    const salida = html({
+      ...base,
+      initialValues: { ...initialValues, income_type_id: A, net_amount: '400', deductions: { isss: '15', afp: '36.25', isr: '0' } },
+    });
+    expect(salida).toMatch(/name="deduction_afp"[^>]*value="36.25"/);
+    expect(salida).toContain('Otros descuentos: $48.75');
+  });
+
+  it('avisa si los descuentos suman de más, y no los pide en otros tipos de ingreso', () => {
+    const deductions = { isss: '200', afp: '', isr: '' };
+    expect(html({ ...base, initialValues: { ...initialValues, income_type_id: A, deductions } })).toContain('Suman $200.00 más');
+    expect(html({ ...base, initialValues })).not.toContain('deduction_isss');
+  });
+});

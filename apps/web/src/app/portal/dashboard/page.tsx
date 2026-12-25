@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, Button } from '@flowfinance/ui';
 import { HandCoins, BadgePercent, CheckCircle2 } from 'lucide-react';
+import { SubmitButton } from '@/components/submit-button';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { portalSignOutAction } from '@/lib/portal/actions';
+import { deletePortalAccessAction, portalSignOutAction } from '@/lib/portal/actions';
 import { parsePortalStatement } from '@/lib/portal/statement';
 
 const FAMILY_STATUS_LABELS: Record<string, string> = {
@@ -40,7 +41,11 @@ export default async function PortalDashboardPage() {
   // Todo el estado de cuenta sale de una función de la base que devuelve solo los
   // campos que se muestran aquí (ver migración 20261223120100). El deudor ya no
   // puede leer las tablas de préstamos ni el perfil de quien le prestó.
-  const { data: rawStatement } = await supabase.rpc('portal_get_statement');
+  const [{ data: rawStatement }, { data: profile }] = await Promise.all([
+    supabase.rpc('portal_get_statement'),
+    // Quien también tiene cuenta en la app la elimina desde Configuración.
+    supabase.from('users').select('id').eq('id', user.id).maybeSingle(),
+  ]);
   const statement = parsePortalStatement(rawStatement);
 
   const allFamily = statement.family_loans;
@@ -183,6 +188,24 @@ export default async function PortalDashboardPage() {
             )}
           </div>
         </section>
+      )}
+
+      {!profile && (
+        <details className="rounded-xl border border-border bg-card px-4">
+          <summary className="flex min-h-12 cursor-pointer items-center text-sm text-muted-foreground">
+            Eliminar mi acceso
+          </summary>
+          <div className="space-y-3 pb-4 text-sm text-muted-foreground">
+            <p>
+              Borramos tu correo de nuestros accesos y cerramos tu sesión. Los préstamos siguen en la cuenta de quien los registró: si
+              quieres que corrija o borre tus datos, pídeselo a esa persona.
+            </p>
+            <p>Si después quieres consultar tu saldo, puedes pedir un enlace nuevo.</p>
+            <form action={deletePortalAccessAction}>
+              <SubmitButton variant="destructive">Eliminar mi acceso</SubmitButton>
+            </form>
+          </div>
+        </details>
       )}
     </div>
   );

@@ -17,6 +17,13 @@ import { CatalogSelect } from '@/components/catalog-select';
 import { SubmitButton } from '@/components/submit-button';
 import { calculateSvPayrollDeductions, todayIn } from '@flowfinance/shared/utils';
 import { createIncomeAction, editIncomeAction } from '@/lib/income/actions';
+import {
+  NO_DEDUCTIONS,
+  SALARY_DEDUCTIONS,
+  otherDeductions,
+  type SalaryDeduction,
+  type SalaryDeductionFields,
+} from '@/lib/income/deductions';
 import { classifyIncomeType, type IncomeTypeSuggestion } from '@/lib/income/classify';
 
 interface Currency {
@@ -49,6 +56,8 @@ export interface IncomeInitialValues {
   is_collected: boolean;
   expected_date?: string;
   notes?: string;
+  /** ISSS, AFP y renta guardados; vacíos si no se conocen. */
+  deductions?: SalaryDeductionFields;
 }
 
 export function IncomeForm({
@@ -82,12 +91,9 @@ export function IncomeForm({
   const [isClassifying, startClassifying] = useTransition();
   const [grossAmount, setGrossAmount] = useState(initialValues?.gross_amount ?? '');
   const [netAmount, setNetAmount] = useState(initialValues?.net_amount ?? '');
-  const [deductionsTotal, setDeductionsTotal] = useState(0);
-  const [deductionsPreview, setDeductionsPreview] = useState<{
-    isss: number;
-    afp: number;
-    isr: number;
-  } | null>(null);
+  const [deductions, setDeductions] = useState(initialValues?.deductions ?? NO_DEDUCTIONS);
+  const hasDeductions = Object.values(deductions).some((value) => value !== '');
+  const other = otherDeductions(Number(grossAmount) || 0, Number(netAmount) || 0, deductions);
   const [isCollected, setIsCollected] = useState(initialValues?.is_collected ?? true);
   const [goalAllocation, setGoalAllocation] = useState<Record<string, string>>(() =>
     Object.fromEntries(goals.map((g) => [g.id, ''])),
@@ -139,8 +145,17 @@ export function IncomeForm({
     if (!gross || gross <= 0) return;
     const result = calculateSvPayrollDeductions(gross);
     setNetAmount(result.netAmount.toFixed(2));
-    setDeductionsTotal(result.totalDeductions);
-    setDeductionsPreview({ isss: result.isss, afp: result.afp, isr: result.isr });
+    setDeductions({ isss: result.isss.toFixed(2), afp: result.afp.toFixed(2), isr: result.isr.toFixed(2) });
+  }
+
+  /** Al corregir un descuento el neto lo sigue, salvo que haya otros descuentos: entonces manda el neto escrito. */
+  function changeDeduction(type: SalaryDeduction, value: string) {
+    const next = { ...deductions, [type]: value };
+    setDeductions(next);
+    const gross = Number(grossAmount) || 0;
+    if (gross > 0 && (!netAmount || Math.abs(other) < 0.01)) {
+      setNetAmount(Math.max(0, otherDeductions(gross, 0, next)).toFixed(2));
+    }
   }
 
   return (
@@ -158,7 +173,6 @@ export function IncomeForm({
 
         <form action={isEditing ? editIncomeAction : createIncomeAction} className="space-y-4">
           {isEditing && <input type="hidden" name="income_id" value={initialValues.id} />}
-          <input type="hidden" name="deductions_total" value={deductionsTotal} />
           {!isEditing && <input type="hidden" name="goal_allocation" value={allocationJson} />}
 
           <CatalogSelect
@@ -245,10 +259,31 @@ export function IncomeForm({
               <Button type="button" variant="outline" size="sm" onClick={handleCalculateSv}>
                 Calcular deducciones SV (ISSS + AFP + ISR)
               </Button>
-              {deductionsPreview && (
+              <div className="grid grid-cols-3 gap-3">
+                {SALARY_DEDUCTIONS.map(({ type, label }) => (
+                  <div key={type} className="space-y-1.5">
+                    <Label htmlFor={`deduction_${type}`}>{label}</Label>
+                    <Input
+                      id={`deduction_${type}`}
+                      name={`deduction_${type}`}
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      value={deductions[type]}
+                      onChange={(e) => changeDeduction(type, e.target.value)}
+                    />
+                  </div>
+                ))}
+              </div>
+              {hasDeductions && other <= -0.01 ? (
+                <p role="alert" className="text-xs text-ff-red">
+                  Suman ${Math.abs(other).toFixed(2)} más que la diferencia entre el bruto y el neto.
+                </p>
+              ) : (
                 <p className="text-xs text-muted-foreground">
-                  ISSS: ${deductionsPreview.isss.toFixed(2)} · AFP: ${deductionsPreview.afp.toFixed(2)} ·
-                  ISR: ${deductionsPreview.isr.toFixed(2)} · Total: ${deductionsTotal.toFixed(2)}
+                  {hasDeductions && other >= 0.01 && `Otros descuentos: $${other.toFixed(2)}. `}
+                  El cálculo es para el salario de un mes completo. Si tu boleta de pago dice otra cosa, corrige los montos.
                 </p>
               )}
             </div>

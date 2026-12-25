@@ -5,12 +5,23 @@ import { revalidatePath } from 'next/cache';
 import { incomeCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
+import { buildDeductions } from './deductions';
 
 const INCOME_TYPE_ERROR = 'El tipo de ingreso elegido no existe o está oculto. Elige otro de la lista.';
 
+/** ISSS, AFP y renta de un salario, tal como se escribieron. Los demás tipos de ingreso no llevan detalle. */
+function salaryDetail(formData: FormData, behavior: string | null): ReturnType<typeof buildDeductions> {
+  if (behavior !== 'salary') return { ok: true };
+  const field = (name: string) => String(formData.get(name) ?? '');
+  return buildDeductions(Number(formData.get('gross_amount')), Number(formData.get('net_amount')), {
+    isss: field('deduction_isss'),
+    afp: field('deduction_afp'),
+    isr: field('deduction_isr'),
+  });
+}
+
 export async function createIncomeAction(formData: FormData) {
   const isCollected = formData.get('is_collected') === 'on';
-  const deductionsTotal = Number(formData.get('deductions_total') || 0);
 
   // Distribución a metas — solo tiene efecto si is_collected=true (§3 de
   // docs/modules/mod-05-metas.md). Viene como JSON de un campo oculto porque
@@ -35,6 +46,9 @@ export async function createIncomeAction(formData: FormData) {
     typeof typeId === 'string' && typeId ? await resolveCatalogItem(supabase, 'income_type', typeId) : null;
   if (!incomeType) redirect('/app/ingresos/nueva?error=' + encodeURIComponent(INCOME_TYPE_ERROR));
 
+  const detail = salaryDetail(formData, incomeType.behavior);
+  if (!detail.ok) redirect('/app/ingresos/nueva?error=' + encodeURIComponent(detail.error));
+
   const raw = {
     type: incomeType.behavior,
     income_type_id: incomeType.id,
@@ -47,10 +61,7 @@ export async function createIncomeAction(formData: FormData) {
     is_collected: isCollected,
     expected_date: formData.get('expected_date') || undefined,
     notes: formData.get('notes') || undefined,
-    deductions:
-      deductionsTotal > 0
-        ? [{ name: 'Deducciones SV (ISSS + AFP + ISR)', amount: deductionsTotal, type: 'other' as const }]
-        : undefined,
+    deductions: detail.deductions,
     goal_allocation: goalAllocation,
   };
 
@@ -141,7 +152,6 @@ export async function editIncomeAction(formData: FormData) {
   if (typeof incomeId !== 'string') return;
 
   const isCollected = formData.get('is_collected') === 'on';
-  const deductionsTotal = Number(formData.get('deductions_total') || 0);
 
   const supabase = await createSupabaseServerClient();
 
@@ -161,6 +171,9 @@ export async function editIncomeAction(formData: FormData) {
     redirect(`/app/ingresos/${incomeId}/editar?error=` + encodeURIComponent(INCOME_TYPE_ERROR));
   }
 
+  const detail = salaryDetail(formData, incomeType.behavior);
+  if (!detail.ok) redirect(`/app/ingresos/${incomeId}/editar?error=` + encodeURIComponent(detail.error));
+
   const raw = {
     type: incomeType.behavior,
     income_type_id: incomeType.id,
@@ -173,10 +186,7 @@ export async function editIncomeAction(formData: FormData) {
     is_collected: isCollected,
     expected_date: formData.get('expected_date') || undefined,
     notes: formData.get('notes') || undefined,
-    deductions:
-      deductionsTotal > 0
-        ? [{ name: 'Deducciones SV (ISSS + AFP + ISR)', amount: deductionsTotal, type: 'other' as const }]
-        : undefined,
+    deductions: detail.deductions,
   };
 
   const parsed = incomeCreateSchema.safeParse(raw);

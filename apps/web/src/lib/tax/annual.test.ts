@@ -23,6 +23,28 @@ describe('groupIncome', () => {
     expect(salary).toMatchObject({ gross: 1_500, isss: 30, afp: 108.75, withheld: 124.25, taxable: true });
   });
 
+  it('usa el ISSS, la AFP y la renta registrados, y otros descuentos no cuentan como renta', () => {
+    const deductions = [
+      { name: 'ISSS', type: 'isss' as const, amount: 30 },
+      { name: 'AFP', type: 'afp' as const, amount: 100 },
+      { name: 'Renta', type: 'isr' as const, amount: 90 },
+      { name: 'Otros descuentos', type: 'other' as const, amount: 50 },
+    ];
+    const [salary] = groupIncome([row({ net_amount: 1_230, deductions })], label);
+    expect(salary).toMatchObject({ isss: 30, afp: 100, withheld: 90, missingDeductions: false });
+  });
+
+  it('si solo una quincena trae detalle, estima lo que falta sin pasar los topes del mes', () => {
+    const half = { gross_amount: 750, net_amount: 618.5 };
+    const deductions = [
+      { name: 'ISSS', type: 'isss' as const, amount: 15 },
+      { name: 'AFP', type: 'afp' as const, amount: 54.38 },
+      { name: 'Renta', type: 'isr' as const, amount: 62.12 },
+    ];
+    const [salary] = groupIncome([row({ ...half, deductions }), row({ ...half, income_date: '2026-01-15' })], label);
+    expect(salary).toMatchObject({ isss: 30, afp: 108.75, withheld: 124.25 });
+  });
+
   it('reconoce el aguinaldo hasta $1,500 y la quincena 25 completa, sin cotizaciones', () => {
     const [salary] = groupIncome(
       [

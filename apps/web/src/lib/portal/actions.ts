@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { portalAccessRequestSchema } from '@flowfinance/shared/schemas';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { isRegisteredDebtorEmail } from '@/lib/portal/debtor';
 import { clientIpFromHeaders, portalAccessLimits } from '@/lib/portal/rate-limit';
@@ -64,4 +65,30 @@ export async function portalSignOutAction() {
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   redirect('/portal');
+}
+
+/**
+ * Elimina el acceso de quien solo usa el portal: su correo y su sesión. Los préstamos son de quien los registró y se
+ * quedan. Quien además tiene cuenta en la app la elimina desde Configuración, donde se le pide la contraseña.
+ */
+export async function deletePortalAccessAction() {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/portal');
+
+  const failed = '/portal/dashboard?error=' + encodeURIComponent('No se pudo eliminar tu acceso. Inténtalo de nuevo.');
+  const admin = createSupabaseAdminClient();
+  const { data: profile, error: profileError } = await admin.from('users').select('id').eq('id', user.id).maybeSingle();
+  if (profileError) redirect(failed);
+  if (profile) redirect('/app/configuracion/eliminar-cuenta');
+
+  const { error } = await admin.rpc('delete_account', { p_user_id: user.id });
+  if (error) {
+    console.error('[portal] no se pudo eliminar el acceso:', error.message);
+    redirect(failed);
+  }
+  await supabase.auth.signOut({ scope: 'local' });
+  redirect('/portal?message=' + encodeURIComponent('Eliminamos tu acceso.'));
 }

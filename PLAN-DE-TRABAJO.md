@@ -656,6 +656,9 @@ Corregido:
 - [x] Metas ligadas a una deuda, que avanzan solas con cada pago (`mod-05-metas.md` §6)
 - [x] Gastos, ingresos, presupuestos, suscripciones y MiCartera ya no se quedan en los primeros 1,000 movimientos
 - [x] MiCartera contaba como gastos del mes solo los pagados desde una cuenta, sin las compras con tarjeta
+- [x] ISSS, AFP, renta y otros descuentos por separado en cada salario. Antes, editar un salario borraba su detalle
+- [x] Las correcciones de la estimación de renta se guardan por año
+- [x] Quien solo usa el portal puede eliminar su acceso
 
 Pendiente, en orden sugerido:
 
@@ -666,7 +669,7 @@ Pendiente, en orden sugerido:
 | Contraseñas más fuertes (los formularios piden 8 caracteres; en Supabase aún bastan 6 y no se revisan las filtradas) y CAPTCHA | Opus |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
-| Módulo fiscal, lo que falta: guardar comprobantes y correcciones por año (`mod-19-fiscal.md` §6) | Opus (diseño), Sonnet (resto) |
+| Módulo fiscal, lo que falta: guardar comprobantes por año (`mod-19-fiscal.md` §6) | Opus (diseño), Sonnet (resto) |
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
 | Definir qué incluye el plan gratuito. Los mensajes a MiCartera ya están limitados; falta decidir qué módulos son de pago, porque hoy todos están abiertos | Fable/Opus |
 

@@ -73,7 +73,14 @@ export default async function IncomeTaxPage({ searchParams }: { searchParams: Pr
           </CardContent>
         </Card>
       ) : (
-        <TaxEstimator key={year} year={year} groups={data.groups} medical={data.medical} education={data.education} />
+        <TaxEstimator
+          key={year}
+          year={year}
+          groups={data.groups}
+          medical={data.medical}
+          education={data.education}
+          saved={data.adjustments}
+        />
       )}
 
       {data && data.otherCurrencies > 0 && (
