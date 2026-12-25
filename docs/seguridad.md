@@ -1,6 +1,6 @@
 # Seguridad y aislamiento de datos
 
-> Última revisión: 2026-12-23. Complementa `docs/modules/feature-recordatorios-cobro.md` (correos de cobro)
+> Última revisión: 2026-12-25. Complementa `docs/modules/feature-recordatorios-cobro.md` (correos de cobro)
 > y `docs/schema/SCHEMA-COMPLETO.md` (esquema).
 
 ## 1. Cómo se aísla a cada usuario
@@ -54,6 +54,27 @@ Usa dos usuarios, una deudora invitada y una con correo sin confirmar, y falla s
    ciclo se usa una función `SECURITY DEFINER` con `search_path` fijo, como `is_collab_member()` y
    `has_pending_collab_invite()`. La prueba de aislamiento lee esas tablas como usuario normal y avisaría.
 
+### Verificación en dos pasos (2026-12-25)
+
+Opcional, en Configuración → Verificación en dos pasos, con una aplicación de códigos (TOTP). Hasta dos dispositivos.
+
+- Con la contraseña correcta y sin el código, el middleware no deja abrir ninguna página de la app ni ejecutar sus
+  acciones; tampoco cambiar la contraseña desde un enlace del correo. Reglas en `apps/web/src/lib/auth/second-step.ts`:
+  todo se cierra salvo una lista de páginas públicas, así que una página nueva nace protegida.
+- Quitar un dispositivo pide un código vigente.
+- **Límite:** la barrera está en la app, no en la base. Quien tenga la contraseña y sepa llamar directo a la API de
+  Supabase puede leer los datos de esa cuenta durante la sesión a medias. Cerrarlo pide una migración que exija `aal2`
+  en las políticas de las cuentas que lo activaron.
+- **Si alguien pierde sus dispositivos:** no hay códigos de respaldo. Tras comprobar que es la persona, quitarle el factor
+  en Supabase, en Authentication → Users.
+
+### Avisos de error (2026-12-25)
+
+Los errores del servidor que nadie atrapó se envían por correo a `ERROR_ALERT_TO` (`apps/web/src/lib/alerts/`). Llevan
+la ruta sin identificadores, el tipo de error y las líneas del código; se quitan correos, textos entre comillas y números.
+Uno por error cada 6 horas y 20 al día como máximo. Sin esa variable, solo quedan en el registro. No cubre errores del
+navegador ni una caída completa del servidor.
+
 ## 2. Ajustes de Supabase Auth que NO viven en el repositorio
 
 Se configuran en el panel de Supabase (proyecto remoto) y la seguridad del portal depende de ellos. El
@@ -89,8 +110,8 @@ $cfg | Select-Object mailer_autoconfirm, disable_signup, smtp_host, mailer_otp_e
   proyecto propio, nunca `*.supabase.co`: cualquiera puede publicar un archivo en su propio proyecto.
 - **Dependencias:** revisar `pnpm audit --prod` cada mes y actualizar Next.js en cuanto salga un arreglo crítico. Las que
   llegan por medio de otros paquetes se fijan en `pnpm.overrides` del `package.json` raíz, siempre dentro de la misma
-  versión mayor. Quedan 4 avisos (2026-12-24) que piden cambiar de versión mayor: `zod` 4, y `glob` y `minimatch`, que
-  solo usa el cliente de voz de Google.
+  versión mayor. Quedan 3 avisos que piden cambiar de versión mayor: `glob` y `minimatch`, que solo usa el cliente de voz
+  de Google.
 - **Uso de la IA:** todas las funciones tienen un tope diario por usuario (`apps/web/src/lib/finn/daily-limit.ts`), que
   empieza a la medianoche de El Salvador. Los mensajes a Neto y los recibos se cuentan en la base; lo demás vive en
   memoria y se reinicia con el contenedor. Una función nueva que llame al modelo debe pasar por `takeAiUse()`.

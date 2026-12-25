@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { needsSecondStep } from '@/lib/auth/second-step';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AppNav } from '@/components/app-nav';
 import { InstallBanner } from '@/components/pwa/install-banner';
@@ -11,6 +12,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!user) {
     redirect('/login');
+  }
+
+  // Lo cierra el middleware; esto es la segunda barrera.
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (needsSecondStep(user, session?.access_token)) {
+    redirect('/verificar');
   }
 
   const { data: profile, error: profileError } = await supabase

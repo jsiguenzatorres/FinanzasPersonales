@@ -71,8 +71,22 @@ describe('signInAction', () => {
     expect(decodeURIComponent(url)).toContain('Correo o contraseña incorrectos');
   });
 
+  it('pide el código a quien activó la verificación en dos pasos', async () => {
+    const access_token = `x.${Buffer.from(JSON.stringify({ aal: 'aal1' })).toString('base64url')}.x`;
+    mockSupabase.auth.signInWithPassword.mockResolvedValue({
+      data: { user: { factors: [{ status: 'verified' }] }, session: { access_token } },
+      error: null,
+    });
+
+    const url = await captureRedirect(() =>
+      signInAction(formData({ email: 'user@test.com', password: 'password123' })),
+    );
+
+    expect(url).toBe('/verificar?next=/app');
+  });
+
   it('redirige a /app cuando el login es exitoso', async () => {
-    mockSupabase.auth.signInWithPassword.mockResolvedValue({ error: null });
+    mockSupabase.auth.signInWithPassword.mockResolvedValue({ data: { user: {}, session: {} }, error: null });
 
     const url = await captureRedirect(() =>
       signInAction(formData({ email: 'user@test.com', password: 'password123' })),

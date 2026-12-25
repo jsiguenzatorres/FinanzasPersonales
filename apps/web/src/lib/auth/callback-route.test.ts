@@ -19,7 +19,9 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('enlaces de los correos de acceso', () => {
   it('llevan al dominio público, no a la dirección interna del contenedor', async () => {
-    expect(await visit('?code=x&next=/reset-password')).toBe('https://app.ejemplo.com/reset-password');
+    expect(await visit('?code=x&next=/reset-password')).toBe(
+      'https://app.ejemplo.com/reset-password',
+    );
     expect(await visit('?code=x')).toBe('https://app.ejemplo.com/app');
   });
 
@@ -30,8 +32,17 @@ describe('enlaces de los correos de acceso', () => {
   });
 
   it('no acepta como destino un sitio ajeno', async () => {
-    for (const next of ['https://malo.com', '//malo.com', '/\\malo.com', '@malo.com', '.malo.com', '/\t/malo.com']) {
-      expect(await visit(`?code=x&next=${encodeURIComponent(next)}`)).toBe('https://app.ejemplo.com/app');
+    for (const next of [
+      'https://malo.com',
+      '//malo.com',
+      '/\\malo.com',
+      '@malo.com',
+      '.malo.com',
+      '/\t/malo.com',
+    ]) {
+      expect(await visit(`?code=x&next=${encodeURIComponent(next)}`)).toBe(
+        'https://app.ejemplo.com/app',
+      );
     }
   });
 
