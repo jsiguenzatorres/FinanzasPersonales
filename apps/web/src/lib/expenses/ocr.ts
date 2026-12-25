@@ -6,6 +6,7 @@ import { getPlanLimits } from '@flowfinance/shared/config';
 import { startOfToday } from '@flowfinance/shared/utils';
 import { getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { takeAiUse } from '@/lib/finn/daily-limit';
+import { aiPermissionError } from '@/lib/finn/permission';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export type ScanReceiptResult =
@@ -38,6 +39,9 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
   if (!isAiConfigured()) {
     return { ok: false, error: 'OCR no está configurado (falta OPENROUTER_API_KEY o GEMINI_API_KEY).' };
   }
+
+  const aiOff = await aiPermissionError(supabase, user.id);
+  if (aiOff) return { ok: false, error: aiOff };
 
   const { data: profile } = await supabase
     .from('users')

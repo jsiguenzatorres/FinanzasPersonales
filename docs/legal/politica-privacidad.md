@@ -40,13 +40,13 @@ Algunas funciones envían datos a proveedores de inteligencia artificial para da
 | Función | Qué se envía |
 |---|---|
 | MiCartera, el asistente | Tu pregunta y los datos financieros necesarios para responderla: saldos, tarjetas, presupuesto y movimientos |
-| Nota de voz a MiCartera | El audio |
+| Nota de voz a MiCartera y respuestas en audio | El audio que grabas y el texto que pides escuchar |
 | Leer un recibo | La foto |
-| Sugerir categoría de un gasto o tipo de ingreso | La descripción que escribiste |
+| Sugerir categoría de un gasto o tipo de ingreso | El comercio, la descripción y el monto |
 | Detectar suscripciones | Comercios, montos y fechas de tus gastos |
 | Itinerario de viaje | Destino, fechas, presupuesto y preferencias |
 
-No enviamos tu contraseña. Las respuestas pueden equivocarse; no son asesoría financiera, legal ni tributaria.
+No enviamos tu contraseña. Puedes apagar todas estas funciones en Configuración → Inteligencia artificial. Las respuestas pueden equivocarse; no son asesoría financiera, legal ni tributaria.
 
 ## 5. Quién más recibe datos
 
@@ -75,9 +75,9 @@ eliminar tus datos (sección 8). A veces no podremos borrar todo, porque el regi
 ## 7. Cuánto tiempo los guardamos
 
 - Mientras tengas tu cuenta.
-- Al eliminarla, borramos tus datos y archivos en `[plazo]`.
+- Puedes eliminarla en Configuración → Mis datos. Borramos tus datos y archivos en ese momento.
 - Las copias de respaldo duran un mes y luego se borran.
-- Guardamos un registro de lo que eliminas, por seguridad, durante `[plazo]`.
+- Guardamos un registro de lo que eliminas, por seguridad, durante doce meses.
 
 ## 8. Tus derechos
 

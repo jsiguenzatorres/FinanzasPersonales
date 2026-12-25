@@ -18,6 +18,9 @@ vi.mock('@flowfinance/finn/client', () => ({
   createFinnClient: vi.fn(() => ({ generateGroundedItinerary })),
 }));
 
+const aiPermissionError = vi.fn();
+vi.mock('@/lib/finn/permission', () => ({ aiPermissionError: () => aiPermissionError() }));
+
 const resolveItems = vi.fn();
 vi.mock('@/lib/catalogs/queries', () => ({
   resolveCatalogItems: (...args: unknown[]) => resolveItems(...args),
@@ -71,6 +74,7 @@ async function redirectOf(fn: () => Promise<void>): Promise<string> {
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.GEMINI_API_KEY = 'clave-de-prueba';
+  aiPermissionError.mockResolvedValue(null);
   tripSingle.mockResolvedValue({ data: TRIP });
   resolveItems.mockResolvedValue([
     { id: PREF_A, label: 'Playas', behavior: null },
@@ -81,6 +85,13 @@ beforeEach(() => {
 });
 
 describe('generateTripItineraryAction', () => {
+  it('con la IA apagada no le envía nada al modelo', async () => {
+    aiPermissionError.mockResolvedValue('apagada');
+    const url = await redirectOf(() => generateTripItineraryAction(form([PREF_A])));
+    expect(url).toContain('?error=apagada');
+    expect(generateGroundedItinerary).not.toHaveBeenCalled();
+  });
+
   it('sin preferencias marcadas avisa y no llama al modelo', async () => {
     const url = await redirectOf(() => generateTripItineraryAction(form([])));
     expect(url).toContain(`/app/viajes/${TRIP_ID}?error=`);

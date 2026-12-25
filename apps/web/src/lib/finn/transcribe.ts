@@ -2,6 +2,7 @@
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { takeAiUse } from './daily-limit';
+import { aiPermissionError } from './permission';
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from './ai-client';
 
 export type TranscribeResult = { ok: true; text: string } | { ok: false; error: string };
@@ -25,6 +26,9 @@ export async function transcribeAudioAction(audioBase64: string, mimeType: strin
   if (!isAiConfigured()) {
     return { ok: false, error: AI_NOT_CONFIGURED_MESSAGE };
   }
+
+  const aiOff = await aiPermissionError(supabase, user.id);
+  if (aiOff) return { ok: false, error: aiOff };
 
   const limited = takeAiUse(user.id, 'voiceNote');
   if (limited) return { ok: false, error: limited };

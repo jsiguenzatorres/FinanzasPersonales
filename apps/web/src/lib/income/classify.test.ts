@@ -8,6 +8,9 @@ vi.mock('@/lib/finn/ai-client', () => ({
   getFinnClient: () => ({ classifyJson }),
 }));
 
+const aiPermissionError = vi.fn();
+vi.mock('@/lib/finn/permission', () => ({ aiPermissionError: () => aiPermissionError() }));
+
 const fetchOptions = vi.fn();
 vi.mock('@/lib/catalogs/queries', () => ({
   fetchCatalogOptions: (...args: unknown[]) => fetchOptions(...args),
@@ -28,6 +31,7 @@ const input = { source_name: 'Pago de Empresa Ejemplo', amount: 850, currency: '
 beforeEach(() => {
   vi.clearAllMocks();
   isAiConfigured.mockReturnValue(true);
+  aiPermissionError.mockResolvedValue(null);
   getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
   fetchOptions.mockResolvedValue([
     { id: LABORAL, label: 'Ingreso laboral', behavior: 'salary', archived: false },
@@ -41,6 +45,12 @@ beforeEach(() => {
 });
 
 describe('classifyIncomeType', () => {
+  it('con la IA apagada no le envía nada al modelo', async () => {
+    aiPermissionError.mockResolvedValue('apagada');
+    expect(await classifyIncomeType(input)).toEqual({ ok: false, error: 'apagada' });
+    expect(classifyJson).not.toHaveBeenCalled();
+  });
+
   it('sugiere el tipo del catálogo del usuario con su valor interno, confianza y razón', async () => {
     const result = await classifyIncomeType(input);
     expect(result).toEqual({

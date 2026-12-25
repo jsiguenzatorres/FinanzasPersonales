@@ -32,6 +32,13 @@ export default function MyDataPage() {
           </p>
         </CardContent>
       </Card>
+
+      <p className="text-sm text-muted-foreground">
+        ¿Ya no quieres usar la app?{' '}
+        <Link href="/app/configuracion/eliminar-cuenta" className="text-ff-red underline underline-offset-4">
+          Eliminar mi cuenta
+        </Link>
+      </p>
     </div>
   );
 }

@@ -4404,6 +4404,7 @@ export type Database = {
       }
       user_settings: {
         Row: {
+          ai_enabled: boolean
           budget_mode_default: Database["public"]["Enums"]["budget_mode"]
           created_at: string
           dashboard_widgets: NonNullable<Json>
@@ -4424,6 +4425,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_enabled?: boolean
           budget_mode_default?: Database["public"]["Enums"]["budget_mode"]
           created_at?: string
           dashboard_widgets?: NonNullable<Json>
@@ -4443,6 +4445,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          ai_enabled?: boolean
           budget_mode_default?: Database["public"]["Enums"]["budget_mode"]
           created_at?: string
           dashboard_widgets?: NonNullable<Json>
@@ -4705,6 +4708,7 @@ export type Database = {
         Args: { p_items: Json; p_plan_id: string }
         Returns: number
       }
+      delete_account: { Args: { p_user_id: string }; Returns: undefined }
       delete_card_statement: {
         Args: { p_statement_id: string }
         Returns: undefined
