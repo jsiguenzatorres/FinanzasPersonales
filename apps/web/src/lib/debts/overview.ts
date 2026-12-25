@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
-import { splitBalance, sumSplits, type DebtSplit } from '@flowfinance/shared/utils';
+import { splitBalance, sumSplits, type DebtSplit, todayIn } from '@flowfinance/shared/utils';
 import { loadDebtOwnership, splitManualLiability } from './ownership';
 
 type Client = SupabaseClient<Database>;
@@ -124,7 +124,7 @@ async function ratesTo(
   base: string,
   currencies: string[],
 ): Promise<Map<string, number | null>> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
   // Se convierte una cantidad grande porque la función redondea a centavos: así la tasa conserva sus decimales.
   const SAMPLE = 1_000_000;
   const entries = await Promise.all(

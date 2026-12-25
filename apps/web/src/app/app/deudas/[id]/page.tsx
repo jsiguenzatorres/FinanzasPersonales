@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
 import { TrendingDown } from 'lucide-react';
 import { LIABILITY_BEHAVIOR_LABELS } from '@flowfinance/shared/schemas';
-import { ownershipOf, splitLike } from '@flowfinance/shared/utils';
+import { ownershipOf, splitLike, todayIn } from '@flowfinance/shared/utils';
 import { OwnershipBadge, SplitBar, SplitLine } from '@/components/debts/ownership';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -72,7 +72,7 @@ export default async function DebtDetailPage({
     new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(n);
 
   const fmt = (n: number) => new Intl.NumberFormat('es-SV', { style: 'currency', currency: debt.currency }).format(n);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
   const paidOff = debt.original_amount - debt.current_balance;
   const paidPct = debt.original_amount > 0 ? (paidOff / debt.original_amount) * 100 : 0;
 

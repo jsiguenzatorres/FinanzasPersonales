@@ -8,6 +8,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deleteBudgetAction } from '@/lib/budgets/actions';
 import { SpendingByCategoryChart } from '@/components/spending-by-category-chart';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
+import { periodEnd, todayIn } from '@flowfinance/shared/utils';
 
 const STATUS_COLOR: Record<string, string> = {
   on_track: 'bg-ff-green',
@@ -29,7 +30,7 @@ const MODE_LABELS: Record<string, string> = {
 
 export default async function BudgetPage() {
   const supabase = await createSupabaseServerClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
 
   const { data: budget } = await supabase
     .from('budgets')
@@ -87,8 +88,8 @@ export default async function BudgetPage() {
   const totalSpent = categories.reduce((sum, c) => sum + c.spent_amount, 0);
   const executionPct = budget.total_allocated > 0 ? (totalSpent / budget.total_allocated) * 100 : 0;
 
-  const dayOfMonth = new Date().getDate();
-  const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+  const dayOfMonth = Number(today.slice(8));
+  const daysInMonth = Number(periodEnd(today, 'month').slice(8));
 
   const greenCount = categories.filter((c) => c.status === 'on_track').length;
   const yellowCount = categories.filter((c) => c.status === 'warning').length;

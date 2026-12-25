@@ -4,6 +4,7 @@ import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
+import { periodStart, todayIn } from '@flowfinance/shared/utils';
 
 export default async function NewBudgetPage() {
   const supabase = await createSupabaseServerClient();
@@ -57,14 +58,12 @@ export default async function NewBudgetPage() {
     avgSpent: (spentByParent.get(c.id) ?? 0) / 3,
   }));
 
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
   const { data: monthIncomes } = await supabase
     .from('income_entries')
     .select('net_amount')
     .is('deleted_at', null)
     .eq('is_collected', true)
-    .gte('income_date', startOfMonth.toISOString().slice(0, 10));
+    .gte('income_date', periodStart(todayIn(null), 'month'));
 
   const suggestedIncome = (monthIncomes ?? []).reduce((sum, i) => sum + i.net_amount, 0);
 

@@ -1,12 +1,18 @@
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { CalendarClock, Receipt, Trash2 } from 'lucide-react';
-import { ownershipOf, scopedAmount, splitBalance, type DebtScope } from '@flowfinance/shared/utils';
+import {
+  ownershipOf,
+  scopedAmount,
+  splitBalance,
+  type DebtScope,
+  todayIn,
+} from '@flowfinance/shared/utils';
 import { OwnershipBadge, OwnershipUnavailable, ScopeTabs } from '@/components/debts/ownership';
 import { ExportButton } from '@/components/export-button';
 import { ExpensesReport } from '@/components/panel/expenses-report';
 import { ViewTabs } from '@/components/view-tabs';
-import { loadPanelData, todayIn } from '@/lib/dashboard/panel/load';
+import { loadPanelData } from '@/lib/dashboard/panel/load';
 import { SCOPE_LABELS, parseScope, scopeHref } from '@/lib/debts/scope';
 import { planLabel } from '@/lib/installments/terms';
 import { tableWithTotals, totalKpis } from '@/lib/reports/rows';

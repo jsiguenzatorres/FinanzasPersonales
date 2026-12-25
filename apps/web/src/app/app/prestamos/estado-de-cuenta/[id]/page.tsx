@@ -3,13 +3,13 @@ import { notFound } from 'next/navigation';
 import { ExportButton } from '@/components/export-button';
 import { MailLine } from '@/components/statements/mail-line';
 import { StatementView } from '@/components/statements/statement-view';
-import { todayIn } from '@/lib/dashboard/panel/load';
 import { loadMonthlySettings } from '@/lib/monthly/recipients';
 import { loadStatementLoans } from '@/lib/statements/load';
 import { groupByPerson } from '@/lib/statements/people';
 import { longDate, statementReport } from '@/lib/statements/report';
 import { buildStatement } from '@/lib/statements/statement';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { todayIn } from '@flowfinance/shared/utils';
 
 /**
  * Estado de cuenta de una persona. La dirección lleva el id de uno de sus préstamos y no su nombre, para que no quede en

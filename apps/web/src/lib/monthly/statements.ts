@@ -1,4 +1,3 @@
-import { todayIn } from '@/lib/dashboard/panel/load';
 import { readAllPages } from '@/lib/read-all-pages';
 import { MAX_REMINDERS_PER_LENDER_PER_RUN } from '@/lib/reminders/limits';
 import { buildUnsubscribeUrl } from '@/lib/reminders/unsubscribe';
@@ -15,6 +14,7 @@ import { pdfAttachment } from './mail';
 import { monthToSend, type MonthlyPeriod } from './period';
 import { logMail, type Admin, type MonthlyResult, type MonthlyRun } from './run';
 import { statementMail } from './statement-mail';
+import { todayIn } from '@flowfinance/shared/utils';
 
 export interface StatementToSend {
   email: string;

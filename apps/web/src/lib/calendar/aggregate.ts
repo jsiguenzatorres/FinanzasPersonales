@@ -6,6 +6,8 @@ import {
   splitLike,
   type DebtScope,
   type DebtSplit,
+  addDays,
+  todayIn,
 } from '@flowfinance/shared/utils';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
@@ -60,13 +62,10 @@ export async function getUpcomingCalendarEvents(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<CalendarEvent[]> {
-  const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
+  const todayStr = todayIn(null);
   // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos de las tarjetas.
   await postDueInterest(supabase, todayStr);
-  const windowEnd = new Date(today);
-  windowEnd.setDate(windowEnd.getDate() + WINDOW_DAYS);
-  const windowEndStr = windowEnd.toISOString().slice(0, 10);
+  const windowEndStr = addDays(todayStr, WINDOW_DAYS);
 
   const [
     { data: pendingIncome },
@@ -171,7 +170,7 @@ export async function getUpcomingCalendarEvents(
 
   for (const card of cards ?? []) {
     if (card.payment_due_day === null) continue;
-    const dueDate = nextOccurrenceOfDayOfMonth(card.payment_due_day, today);
+    const dueDate = nextOccurrenceOfDayOfMonth(card.payment_due_day, new Date(`${todayStr}T00:00:00Z`));
     if (dueDate > windowEndStr || card.current_balance <= 0) continue;
     // Lo que se paga ese día: el saldo menos las cuotas que para entonces el banco aún no habrá facturado.
     const amountDue = dueNow(

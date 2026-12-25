@@ -12,6 +12,7 @@ import { fetchTripWeatherAction } from '@/lib/trips/weather-action';
 import { generateTripItineraryAction } from '@/lib/trips/itinerary';
 import { selectedPreferenceIds } from '@/lib/trips/preferences';
 import type { WeatherEstimate } from '@/lib/trips/weather';
+import { todayIn } from '@flowfinance/shared/utils';
 
 const STATUS_LABELS: Record<string, string> = {
   planning: 'Planeando',
@@ -76,7 +77,7 @@ export default async function TripDetailPage({
   const fmt = (n: number) =>
     new Intl.NumberFormat('es-SV', { style: 'currency', currency: trip.budget_currency }).format(n);
   const spentPct = trip.budget > 0 ? (trip.actual_spent / trip.budget) * 100 : 0;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
 
   const destinationInfo = trip.destination_info as { weather?: WeatherEstimate } | null;
   const weather = destinationInfo?.weather;

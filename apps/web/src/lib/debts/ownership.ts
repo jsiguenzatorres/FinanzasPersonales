@@ -10,6 +10,7 @@ import {
   type CardLoanClaim,
   type DebtSplit,
   type FundedLoanClaim,
+  todayIn,
 } from '@flowfinance/shared/utils';
 import { readAllPages } from '@/lib/read-all-pages';
 import { textKey } from '@/lib/text-key';
@@ -205,7 +206,7 @@ const CHARGE_COLUMNS = 'id, card_id, amount, transaction_date, created_at';
  */
 export async function loadDebtOwnership(
   supabase: Client,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = todayIn(null),
 ): Promise<DebtOwnership> {
   try {
     const loans = await readAllPages<OwnershipLoan>((from, to) =>

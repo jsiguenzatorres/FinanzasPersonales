@@ -7,6 +7,7 @@ import { deleteLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
 import { createLoanPortfolioPaymentAction } from '@/lib/loan-portfolio/payments';
 import type { AmortizationInstallment } from '@flowfinance/shared/utils';
 import { ConfettiBurst } from '@/components/confetti-burst';
+import { todayIn } from '@flowfinance/shared/utils';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activo',
@@ -40,7 +41,7 @@ export default async function LoanPortfolioDetailPage({
   const schedule = (loan.amortization as unknown as AmortizationInstallment[]) ?? [];
   const paidCount = payments?.length ?? 0;
   const nextInstallment = schedule[paidCount];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">

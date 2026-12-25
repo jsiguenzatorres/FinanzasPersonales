@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { ChevronDown, Gauge } from 'lucide-react';
 import { Card, CardContent, Input, Label } from '@flowfinance/ui';
-import { periodLongLabel, periodStart } from '@flowfinance/shared/utils';
+import { periodLongLabel, periodStart, todayIn } from '@flowfinance/shared/utils';
 import { SubmitButton } from '@/components/submit-button';
-import { todayIn } from '@/lib/dashboard/panel/load';
 import { deleteLimitAction, saveLimitAction } from '@/lib/limits/actions';
 import type { LimitUsage } from '@/lib/limits/limits';
 import { loadLimits, loadLimitSources } from '@/lib/limits/load';

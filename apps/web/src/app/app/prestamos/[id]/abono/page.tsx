@@ -13,6 +13,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { createFamilyLoanPaymentAction } from '@/lib/loans/actions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { withAccountLabels } from '@/lib/accounts/account-code';
+import { todayIn } from '@flowfinance/shared/utils';
 
 export default async function NewLoanPaymentPage({
   params,
@@ -93,7 +94,7 @@ export default async function NewLoanPaymentPage({
                 name="paid_at"
                 type="date"
                 required
-                defaultValue={new Date().toISOString().slice(0, 10)}
+                defaultValue={todayIn(null)}
               />
             </div>
             <div className="space-y-1.5">

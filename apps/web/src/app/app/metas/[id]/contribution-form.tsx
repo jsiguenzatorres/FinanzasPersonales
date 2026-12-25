@@ -5,10 +5,11 @@ import { Input, Label } from '@flowfinance/ui';
 import { createGoalContributionAction } from '@/lib/goals/actions';
 import { SubmitButton } from '@/components/submit-button';
 import { SegmentedToggle } from '@/components/segmented-toggle';
+import { todayIn } from '@flowfinance/shared/utils';
 
 export function ContributionForm({ goalId, currency }: { goalId: string; currency: string }) {
   const [direction, setDirection] = useState<'deposit' | 'withdraw'>('deposit');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
 
   return (
     <form action={createGoalContributionAction} className="space-y-3">

@@ -14,7 +14,7 @@ import { registerPaymentAction } from '@/lib/credit-cards/actions';
 import { minimumPayment } from '@/lib/credit-cards/payment';
 import { fetchActivePlans, todayIso } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
-import { dueNow, pendingToBill } from '@flowfinance/shared/utils';
+import { dueNow, pendingToBill, todayIn } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { withAccountLabels } from '@/lib/accounts/account-code';
 
@@ -150,7 +150,7 @@ export default async function CardPaymentPage({
                 name="payment_date"
                 type="date"
                 required
-                defaultValue={new Date().toISOString().slice(0, 10)}
+                defaultValue={todayIn(null)}
               />
             </div>
 

@@ -25,6 +25,7 @@ import { mergeGroup } from '@/lib/categories/options';
 import { mergeById } from '@/lib/merge-by-id';
 import type { CategoryRef, GroupRef } from '@/lib/categories/quick-types';
 import type { MySpace } from '@/lib/collab/get-my-spaces';
+import { todayIn } from '@flowfinance/shared/utils';
 
 interface CategoryOption {
   id: string;
@@ -104,7 +105,7 @@ export function ExpenseForm({
   const [amount, setAmount] = useState(initialValues?.amount ?? '');
   const [currency, setCurrency] = useState(initialValues?.currency ?? 'USD');
   const [transactionDate, setTransactionDate] = useState(
-    initialValues?.transaction_date ?? new Date().toISOString().slice(0, 10),
+    initialValues?.transaction_date ?? todayIn(null),
   );
   const [categoryId, setCategoryId] = useState(initialValues?.category_id ?? '');
   // Categorías y grupos agregados desde este mismo formulario (se suman a los que llegaron del servidor).

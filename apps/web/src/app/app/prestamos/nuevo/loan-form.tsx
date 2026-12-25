@@ -18,6 +18,7 @@ import { ContactSelect } from '@/components/contact-select';
 import { DebtSelect } from '@/components/debt-select';
 import { InstallmentFields } from '@/components/installment-fields';
 import { SubmitButton } from '@/components/submit-button';
+import { todayIn } from '@flowfinance/shared/utils';
 
 interface AccountOption {
   id: string;
@@ -81,7 +82,7 @@ export function LoanForm({
   // Monto, moneda, fecha y tarjeta se siguen aquí para ofrecer y calcular las cuotas sin intereses.
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('USD');
-  const [deliveryDate, setDeliveryDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [deliveryDate, setDeliveryDate] = useState(() => todayIn(null));
   const [cardId, setCardId] = useState(cards[0]?.id ?? '');
   const selectedCard = cards.find((c) => c.id === cardId);
   const isRetroactive = !!existingTransaction;

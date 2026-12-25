@@ -2,8 +2,8 @@ import { roundMoney } from './money';
 
 /**
  * Cálculo de deducciones de planilla en El Salvador (empleado).
- * Tasas vigentes 2025-2026 según DGII / ISSS / Superintendencia de Pensiones.
- * IMPORTANTE: validar al desplegar — pueden cambiar por reforma fiscal.
+ * Renta: tabla mensual del Decreto Ejecutivo 10 de 2025, vigente desde el 8 de mayo de 2025 (exento hasta $550).
+ * IMPORTANTE: revisar cada enero — las tasas y los topes pueden cambiar por reforma. El tope de AFP está sin confirmar.
  *
  * Salida en USD.
  *
@@ -24,11 +24,11 @@ interface IsrBracket {
 
 /**
  * Tabla ISR mensual para personas naturales asalariadas (USD).
- * Fuente: art. 37 Ley de Impuesto sobre la Renta, vigente.
+ * Fuente: art. 37 de la Ley de Impuesto sobre la Renta, reformado por el Decreto Legislativo 293 de 2025.
  */
 const ISR_BRACKETS_MONTHLY: IsrBracket[] = [
-  { min: 0, max: 472, rate: 0, fixed: 0 },
-  { min: 472.01, max: 895.24, rate: 0.1, fixed: 17.67 },
+  { min: 0, max: 550, rate: 0, fixed: 0 },
+  { min: 550.01, max: 895.24, rate: 0.1, fixed: 17.67 },
   { min: 895.25, max: 2_038.1, rate: 0.2, fixed: 60.0 },
   { min: 2_038.11, max: Infinity, rate: 0.3, fixed: 288.57 },
 ];

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
-import { planStatusAt } from '@flowfinance/shared/utils';
+import { planStatusAt, todayIn } from '@flowfinance/shared/utils';
 import { postInterestForPlans } from './interest';
 
 type Client = SupabaseClient<Database>;
@@ -11,9 +11,9 @@ export type InstallmentPlan = Database['public']['Tables']['cc_installment_plans
 const COLUMNS =
   'id, user_id, card_id, transaction_id, description, total_amount, installments_count, installment_amount, interest_rate_annual, first_billing_date, status, created_at, updated_at';
 
-/** Fecha de hoy en ISO (UTC), con la misma convención que el calendario y las alertas. */
+/** Fecha de hoy en ISO donde vive el usuario, con la misma convención que el calendario y las alertas. */
 export function todayIso(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return todayIn(null, now);
 }
 
 /**

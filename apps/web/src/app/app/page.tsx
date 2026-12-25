@@ -22,7 +22,7 @@ import { ModuleCard } from '@/components/module-card';
 import { DebtReport } from '@/components/debts/debt-report';
 import { loadDebtOverview } from '@/lib/debts/overview';
 import { PanelSection, PanelSkeleton } from '@/components/panel/panel-section';
-import { todayIn } from '@/lib/dashboard/panel/load';
+import { todayIn } from '@flowfinance/shared/utils';
 
 const ALERT_STYLES: Record<DashboardAlert['severity'], { bg: string; border: string; icon: string }> = {
   critical: { bg: 'bg-ff-red/10', border: 'border-ff-red/25', icon: 'text-ff-red' },
@@ -58,7 +58,7 @@ export default async function AppHomePage({
   ).toString();
 
   // El interés que el banco facturó en el último corte se registra ANTES de leer deudas y patrimonio.
-  await postDueInterest(supabase, new Date().toISOString().slice(0, 10));
+  await postDueInterest(supabase, today);
 
   const [
     alerts,
@@ -94,8 +94,8 @@ export default async function AppHomePage({
       .from('budgets')
       .select('id, total_allocated')
       .eq('user_id', userId)
-      .lte('period_start', new Date().toISOString().slice(0, 10))
-      .gte('period_end', new Date().toISOString().slice(0, 10))
+      .lte('period_start', today)
+      .gte('period_end', today)
       .maybeSingle(),
     supabase.from('family_loans').select('balance').eq('user_id', userId).eq('status', 'active'),
     supabase

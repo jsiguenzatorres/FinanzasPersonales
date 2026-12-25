@@ -7,6 +7,7 @@ import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
 import { ContactSelect } from '@/components/contact-select';
 import { SubmitButton } from '@/components/submit-button';
 import { createLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
+import { todayIn } from '@flowfinance/shared/utils';
 
 interface AccountOption {
   id: string;
@@ -24,7 +25,7 @@ export function LoanPortfolioForm({
   /** Parentescos del usuario, para agregar un contacto sin salir del formulario. */
   relationships: CatalogOption[];
 }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(null);
   // Deudor elegido del directorio: sus datos se muestran y el servidor los lee del contacto; sin él se escriben a mano.
   const [contact, setContact] = useState<ContactOption | null>(null);
 

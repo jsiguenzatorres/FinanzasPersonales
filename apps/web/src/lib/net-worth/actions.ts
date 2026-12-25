@@ -7,6 +7,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
 import { contactErrorMessage, formText } from '@/lib/contacts/form';
 import { resolveContact } from '@/lib/contacts/queries';
+import { todayIn } from '@flowfinance/shared/utils';
 
 const ASSET_TYPE_ERROR = 'Elige el tipo de activo.';
 const LIABILITY_TYPE_ERROR = 'Elige el tipo de pasivo.';
@@ -212,7 +213,7 @@ export async function takeSnapshotAction() {
   const { error } = await supabase.from('net_worth_snapshots').upsert(
     {
       user_id: user.id,
-      snapshot_date: new Date().toISOString().slice(0, 10),
+      snapshot_date: todayIn(null),
       total_assets: netWorth.total_assets ?? 0,
       total_liabilities: netWorth.total_liabilities ?? 0,
       currency: netWorth.currency ?? 'USD',

@@ -5,6 +5,7 @@ import { getEligibleTrigger, type ReminderTrigger } from '@/lib/reminders/eligib
 import { sendLoanReminderEmail } from '@/lib/reminders/email';
 import { createSendBudget } from '@/lib/reminders/limits';
 import { buildUnsubscribeUrl } from '@/lib/reminders/unsubscribe';
+import { todayIn } from '@flowfinance/shared/utils';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -22,7 +23,7 @@ interface ReminderCandidate {
 }
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayIn(null);
 }
 
 async function collectFamilyLoanCandidates(

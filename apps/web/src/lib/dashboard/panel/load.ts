@@ -116,19 +116,3 @@ export async function loadPanelData(
   };
   return buildPanelData(transactions, incomes, lookups, repayments);
 }
-
-/** La fecha de hoy donde vive el usuario: en El Salvador, a las 6 p. m. en UTC ya es mañana. */
-export function todayIn(timezone: string | null | undefined, now = new Date()): string {
-  const format = (timeZone: string) =>
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(now);
-  try {
-    return format(timezone || 'America/El_Salvador');
-  } catch {
-    return format('America/El_Salvador');
-  }
-}
