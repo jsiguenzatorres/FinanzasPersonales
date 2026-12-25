@@ -56,7 +56,7 @@ export async function sendFinnMessageAction(formData: FormData) {
       '/app/finn?' +
         (existingConversationId ? `conversation_id=${existingConversationId}&` : '') +
         'error=' +
-        encodeURIComponent(`Alcanzaste tu límite diario de Neto (${limit} mensajes). Vuelve mañana.`),
+        encodeURIComponent(`Alcanzaste tu límite diario de MiCartera (${limit} mensajes). Vuelve mañana.`),
     );
   }
 
@@ -135,7 +135,7 @@ export async function sendFinnMessageAction(formData: FormData) {
     console.error('[FINN chat] error en chatWithTools:', err);
     redirect(
       `/app/finn?conversation_id=${conversationId}&error=` +
-        encodeURIComponent('Neto está tomando una siesta. Reintenta en un momento.'),
+        encodeURIComponent('MiCartera está tomando una siesta. Reintenta en un momento.'),
     );
   }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import { AssistantMark } from '@/components/finn/assistant-mark';
 import { Reveal } from './reveal';
 
 const MESSAGES = [
@@ -25,12 +26,12 @@ export function FinnSpotlight() {
 
       <div className="relative mx-auto grid max-w-6xl gap-16 px-6 lg:grid-cols-2 lg:items-center">
         <Reveal>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-landing-terracotta">// Neto</p>
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-landing-terracotta">// MiCartera</p>
           <h2 className="mt-4 font-display text-4xl tracking-tight text-landing-ink sm:text-5xl">
             Un asistente que <span className="text-landing-terracotta">consulta antes de hablar</span>
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-landing-ink-soft">
-            La mayoría de los asistentes financieros inventan respuestas genéricas. Neto
+            La mayoría de los asistentes financieros inventan respuestas genéricas. MiCartera
             ejecuta herramientas reales sobre tus datos — saldos, presupuesto, préstamos —
             antes de contestar. Si no sabe algo, te lo dice.
           </p>
@@ -50,10 +51,8 @@ export function FinnSpotlight() {
         <Reveal delay={0.15}>
           <div className="rounded-2xl border border-landing-ink/10 bg-landing-cream p-5 shadow-2xl shadow-landing-ink/10">
             <div className="mb-4 flex items-center gap-2 border-b border-landing-ink/10 pb-4">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-landing-terracotta/15 font-mono text-[11px] text-landing-terracotta">
-                AI
-              </span>
-              <p className="text-sm font-medium text-landing-ink">Neto</p>
+              <AssistantMark size={44} />
+              <p className="text-sm font-medium text-landing-ink">MiCartera</p>
               <span className="ml-auto flex items-center gap-1.5 font-mono text-[11px] text-ff-green">
                 <span className="h-1.5 w-1.5 rounded-full bg-ff-green" />
                 en línea

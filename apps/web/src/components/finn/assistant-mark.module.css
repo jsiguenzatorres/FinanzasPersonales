@@ -1,0 +1,134 @@
+/* Solo transform, opacity y stroke-dashoffset: fluidos también en teléfonos sencillos. */
+.mark {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  --ritmo: 1;
+}
+
+.thinking {
+  --ritmo: 0.38;
+}
+
+.mark :is(.aurora, .auroraB, .card, .halo, .star, .sweep, .spark, .wallet) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.aurora {
+  animation: deriva calc(11s * var(--ritmo)) ease-in-out infinite alternate;
+}
+.auroraB {
+  animation: deriva calc(14s * var(--ritmo)) ease-in-out infinite alternate-reverse;
+}
+.comet {
+  animation: orbita calc(5.5s * var(--ritmo)) linear infinite;
+}
+.wallet {
+  animation: flota calc(5s * var(--ritmo)) ease-in-out infinite;
+}
+.card {
+  animation: asoma calc(6s * var(--ritmo)) cubic-bezier(0.34, 1.3, 0.64, 1) infinite;
+}
+.halo {
+  animation: late calc(2.8s * var(--ritmo)) ease-in-out infinite;
+}
+.star {
+  animation: gira calc(9s * var(--ritmo)) ease-in-out infinite;
+}
+.sweep {
+  animation: barrido calc(6s * var(--ritmo)) ease-in-out infinite;
+}
+.spark {
+  opacity: 0;
+  animation: sube calc(4.4s * var(--ritmo)) ease-out infinite;
+}
+
+@keyframes deriva {
+  from {
+    transform: translate(-10%, -6%) scale(1);
+  }
+  to {
+    transform: translate(12%, 10%) scale(1.25);
+  }
+}
+@keyframes orbita {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes flota {
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+@keyframes asoma {
+  0%,
+  18%,
+  100% {
+    transform: translateY(5px);
+  }
+  34%,
+  78% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes late {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+@keyframes gira {
+  0%,
+  60% {
+    transform: rotate(0deg) scale(1);
+  }
+  72% {
+    transform: rotate(90deg) scale(1.3);
+  }
+  84%,
+  100% {
+    transform: rotate(90deg) scale(1);
+  }
+}
+@keyframes barrido {
+  0%,
+  42% {
+    transform: translateX(-46px);
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.75;
+  }
+  66%,
+  100% {
+    transform: translateX(58px);
+    opacity: 0;
+  }
+}
+@keyframes sube {
+  0% {
+    transform: translateY(6px) scale(0.4);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(-20px) scale(1);
+    opacity: 0;
+  }
+}
+
+/* Quien pidió menos movimiento ve el icono quieto, ya compuesto. */
+@media (prefers-reduced-motion: reduce) {
+  .mark * {
+    animation: none !important;
+  }
+}

@@ -82,7 +82,7 @@ export default async function TripsPage() {
               <Plane className="h-6 w-6 text-ff-blue" aria-hidden="true" />
             </div>
             <p className="text-muted-foreground">
-              Aún no tienes viajes planeados. Agrega uno — Neto puede estimar el clima y sugerirte un
+              Aún no tienes viajes planeados. Agrega uno — MiCartera puede estimar el clima y sugerirte un
               itinerario con lugares reales según tus preferencias.
             </p>
             <Button asChild size="sm" className="mt-1">

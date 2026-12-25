@@ -183,7 +183,7 @@ NovaCashtera se instala como app desde el navegador, sin tienda de apps (requier
 La invitación se muestra una vez cada 14 días (si la cierran con «Ahora no») y nunca si la app ya está instalada.
 
 **Piezas** (todo en `apps/web`):
-- `src/app/manifest.ts` — nombre, colores, íconos y atajos (Gasto, Neto, Préstamos). Sin `orientation`: la tablet puede girar.
+- `src/app/manifest.ts` — nombre, colores, íconos y atajos (Gasto, MiCartera, Préstamos). Sin `orientation`: la tablet puede girar.
 - `public/sw.js` — service worker mínimo. **No guarda datos financieros ni respuestas de API**; solo cachea `public/offline.html`,
   la pantalla «Sin conexión» autocontenida (sin CSS/JS externos, porque justo no hay red para bajarlos).
   Si cambias `offline.html`, sube la versión de `CACHE_NAME` en `sw.js`.

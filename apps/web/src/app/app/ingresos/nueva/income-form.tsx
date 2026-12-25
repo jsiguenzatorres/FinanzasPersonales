@@ -67,7 +67,7 @@ export function IncomeForm({
 }) {
   const isEditing = !!initialValues;
 
-  // El tipo elegido lo lleva este formulario (no solo el selector) para que Neto pueda sugerir uno.
+  // El tipo elegido lo lleva este formulario (no solo el selector) para que MiCartera pueda sugerir uno.
   const [typeId, setTypeId] = useState(initialValues?.income_type_id ?? incomeTypes[0]?.id ?? '');
   // Solo «Ingreso laboral» (nómina) ofrece el cálculo de ISSS, AFP e ISR; los demás tipos no.
   const [behavior, setBehavior] = useState<string | null>(() => {
@@ -112,7 +112,7 @@ export function IncomeForm({
     ),
   );
 
-  /** Neto sugiere el tipo a partir de la fuente y las notas; deja elegido el que propone y el usuario puede cambiarlo. */
+  /** MiCartera sugiere el tipo a partir de la fuente y las notas; deja elegido el que propone y el usuario puede cambiarlo. */
   function handleSuggestType() {
     if (!sourceName.trim() || isClassifying) return;
     setSuggestionError('');
@@ -195,11 +195,11 @@ export function IncomeForm({
               onClick={handleSuggestType}
               disabled={isClassifying || !sourceName.trim()}
             >
-              {isClassifying ? 'Consultando a Neto...' : '✨ Sugerir tipo con IA'}
+              {isClassifying ? 'Consultando a MiCartera...' : '✨ Sugerir tipo con IA'}
             </Button>
             {suggestion && (
               <p className="text-xs text-muted-foreground">
-                Neto sugiere: <span className="text-ff-green">{suggestion.label}</span> (
+                MiCartera sugiere: <span className="text-ff-green">{suggestion.label}</span> (
                 {Math.round(suggestion.confidence * 100)}% de confianza)
                 {suggestion.reasoning ? ` — ${suggestion.reasoning}` : ''}. Cámbialo si no te cuadra.
               </p>

@@ -28,7 +28,7 @@ const TYPE_LABELS: Record<CalendarEventType, string> = {
   card_payment: 'Pago de tarjeta',
   subscription: 'Suscripción',
   debt: 'Pago de deuda',
-  loan_portfolio: 'Cuota de Mi Cartera',
+  loan_portfolio: 'Cuota de préstamo con interés',
   family_loan: 'Préstamo familiar',
   goal_deadline: 'Fecha límite de meta',
 };

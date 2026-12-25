@@ -10,8 +10,8 @@ import {
   ChevronRight,
   ArrowUp,
   ArrowDown,
-  Bot,
 } from 'lucide-react';
+import { AssistantMark } from '@/components/finn/assistant-mark';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { computeDashboardAlerts, type DashboardAlert } from '@/lib/dashboard/alerts';
 import { postDueInterest } from '@/lib/installments/interest';
@@ -140,10 +140,10 @@ export default async function AppHomePage({
         </div>
         <Link
           href="/app/finn"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-landing-forest text-landing-cream transition-transform duration-150 hover:scale-105 active:scale-95"
-          aria-label="Hablar con Neto"
+          className="shrink-0 rounded-full transition-transform duration-150 hover:scale-105 active:scale-95"
+          aria-label="Hablar con MiCartera"
         >
-          <Bot className="h-5 w-5" aria-hidden="true" />
+          <AssistantMark size={44} />
         </Link>
       </div>
 
@@ -281,23 +281,23 @@ export default async function AppHomePage({
         )}
       </div>
 
-      {/* ── CTA a Neto ───────────────────────────────────────────────── */}
+      {/* ── CTA a MiCartera ───────────────────────────────────────────────── */}
       <Link
         href="/app/finn"
         className="animate-fade-in-up flex items-center justify-between rounded-xl bg-landing-forest px-5 py-4 transition-all duration-150 hover:opacity-90 active:scale-[0.99]"
         style={{ animationDelay: '320ms' }}
       >
         <div className="flex items-center gap-3">
-          <Bot className="h-5 w-5 shrink-0 text-landing-cream" aria-hidden="true" />
+          <AssistantMark size={44} />
           <div>
             <p className="text-sm font-medium text-landing-cream">¿Dudas sobre tus finanzas?</p>
             <p className="text-xs text-landing-cream/70">
-              Pregúntale a Neto — conoce tus datos reales, no respuestas genéricas.
+              Pregúntale a MiCartera — conoce tus datos reales, no respuestas genéricas.
             </p>
           </div>
         </div>
         <span className="shrink-0 rounded-full bg-landing-terracotta px-4 py-2 text-xs font-medium text-landing-cream">
-          Hablar con Neto
+          Hablar con MiCartera
         </span>
       </Link>
     </div>

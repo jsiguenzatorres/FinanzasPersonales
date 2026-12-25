@@ -76,7 +76,7 @@ export async function generateTripItineraryAction(formData: FormData) {
       .update({
         ai_itinerary: {
           generated_at: new Date().toISOString(),
-          // Lo que se le pidió a Neto en ese momento: los nombres, aunque la preferencia se renombre después.
+          // Lo que se le pidió a MiCartera en ese momento: los nombres, aunque la preferencia se renombre después.
           preferences: preferenceNames,
           preference_ids: chosen!.map((item) => item.id),
           markdown: result.markdown,

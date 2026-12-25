@@ -12,7 +12,7 @@ import { takeAiUse } from '@/lib/finn/daily-limit';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-/** El tipo del catálogo del usuario que Neto sugiere para un ingreso. */
+/** El tipo del catálogo del usuario que MiCartera sugiere para un ingreso. */
 export interface IncomeTypeSuggestion {
   income_type_id: string;
   label: string;
@@ -26,7 +26,7 @@ export type ClassifyIncomeResult =
   { ok: true; suggestion: IncomeTypeSuggestion } | { ok: false; error: string };
 
 /**
- * Neto sugiere el tipo de un ingreso a partir de la fuente y las notas. Elige SOLO entre los tipos que el usuario
+ * MiCartera sugiere el tipo de un ingreso a partir de la fuente y las notas. Elige SOLO entre los tipos que el usuario
  * tiene disponibles (los suyos y los predefinidos, sin los ocultos) y responde con uno de ellos; si el modelo
  * nombra algo que no está en la lista, no se sugiere nada en vez de inventar un tipo. No guarda nada: el usuario
  * ve la sugerencia, la acepta o elige otro, y el tipo se valida otra vez al guardar el ingreso.
@@ -48,7 +48,7 @@ export async function classifyIncomeType(input: {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: 'Inicia sesión para pedirle una sugerencia a Neto.' };
+  if (!user) return { ok: false, error: 'Inicia sesión para pedirle una sugerencia a MiCartera.' };
 
   const types: UserIncomeType[] = [];
   for (const option of await fetchCatalogOptions(supabase, 'income_type')) {
@@ -69,7 +69,7 @@ export async function classifyIncomeType(input: {
     );
     const match = answer.success ? resolveUserIncomeType(answer.data.type_name, types) : null;
     if (!answer.success || !match) {
-      return { ok: false, error: 'Neto no pudo decidir un tipo de tu lista. Elígelo tú.' };
+      return { ok: false, error: 'MiCartera no pudo decidir un tipo de tu lista. Elígelo tú.' };
     }
     return {
       ok: true,
@@ -82,6 +82,6 @@ export async function classifyIncomeType(input: {
       },
     };
   } catch {
-    return { ok: false, error: 'Neto no respondió. Intenta de nuevo o elige el tipo tú.' };
+    return { ok: false, error: 'MiCartera no respondió. Intenta de nuevo o elige el tipo tú.' };
   }
 }

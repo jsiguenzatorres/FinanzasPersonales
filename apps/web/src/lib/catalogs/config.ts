@@ -216,12 +216,12 @@ export const CATALOG_UI: Record<ManagedKind, CatalogUi> = {
     path: '/app/configuracion/preferencias-de-viaje',
     title: 'Preferencias de viaje',
     description:
-      'Lo que te gusta hacer al viajar. Neto las lee al armar tu itinerario: playas, museos y cultura, y las que agregues.',
+      'Lo que te gusta hacer al viajar. MiCartera las lee al armar tu itinerario: playas, museos y cultura, y las que agregues.',
     singular: 'preferencia',
     nameLabel: 'Nombre de la preferencia',
     placeholder: 'Senderismo en volcanes',
     addHint:
-      'Aparece de inmediato al generar un itinerario. Neto lee el nombre tal cual: «Senderismo en volcanes» le da mejores ideas que «Volcanes».',
+      'Aparece de inmediato al generar un itinerario. MiCartera lee el nombre tal cual: «Senderismo en volcanes» le da mejores ideas que «Volcanes».',
     revalidate: ['/app/viajes'],
   },
 };

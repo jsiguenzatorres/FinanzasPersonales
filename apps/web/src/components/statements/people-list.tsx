@@ -9,7 +9,7 @@ import { todayIn } from '@flowfinance/shared/utils';
 const money = (amount: number, currency: string) =>
   new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(amount);
 
-/** Quién debe y cuánto, sumando sus préstamos familiares y los de Mi Cartera. Cada persona abre su estado de cuenta. */
+/** Quién debe y cuánto, sumando sus préstamos familiares y sus préstamos con interés. Cada persona abre su estado de cuenta. */
 export async function PeopleList() {
   const supabase = await createSupabaseServerClient();
   const {

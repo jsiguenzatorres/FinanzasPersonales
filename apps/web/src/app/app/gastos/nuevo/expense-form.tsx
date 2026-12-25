@@ -116,7 +116,7 @@ export function ExpenseForm({
   );
   const [cardId, setCardId] = useState(initialValues?.card_id ?? cards[0]?.id ?? '');
   const selectedCard = cards.find((c) => c.id === cardId);
-  const [suggestion, setSuggestion] = useState<{ name: string; confidence: number } | null>(null);
+  const [suggestion, setSuggestion] = useState<{ name: string; confidence: number; source: 'history' | 'ai' } | null>(null);
   const [suggestionError, setSuggestionError] = useState('');
   const [isClassifying, startClassifying] = useTransition();
 
@@ -140,7 +140,11 @@ export function ExpenseForm({
       setSuggestionError(result.ok ? '' : result.error);
       if (result.ok) {
         setCategoryId(result.category_id);
-        setSuggestion({ name: result.category_name, confidence: result.confidence });
+        setSuggestion({
+          name: result.category_name,
+          confidence: result.confidence,
+          source: result.source,
+        });
       }
     });
   }
@@ -195,7 +199,7 @@ export function ExpenseForm({
         <CardDescription>
           {isEditing
             ? 'Corrige los datos de este gasto'
-            : 'Registra un gasto — Neto puede leer tu recibo y sugerir la categoría'}
+            : 'Registra un gasto — MiCartera puede leer tu recibo y sugerir la categoría'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -298,7 +302,7 @@ export function ExpenseForm({
               onClick={handleSuggestCategory}
               disabled={isClassifying || (!merchantName && !description) || !amount}
             >
-              {isClassifying ? 'Consultando a Neto...' : '✨ Sugerir categoría con IA'}
+              {isClassifying ? 'Consultando a MiCartera...' : '✨ Sugerir categoría'}
             </Button>
             {suggestionError && (
               <p role="alert" className="text-xs text-ff-red">
@@ -307,8 +311,9 @@ export function ExpenseForm({
             )}
             {suggestion && (
               <p className="text-xs text-muted-foreground">
-                Neto sugiere: <span className="text-ff-green">{suggestion.name}</span> (
-                {Math.round(suggestion.confidence * 100)}% confianza)
+                {suggestion.source === 'history' ? 'La que usas con este comercio' : 'MiCartera sugiere'}:{' '}
+                <span className="text-ff-green">{suggestion.name}</span>
+                {suggestion.source === 'ai' && ` (${Math.round(suggestion.confidence * 100)}% confianza)`}
               </p>
             )}
           </div>
