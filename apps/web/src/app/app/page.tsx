@@ -27,6 +27,7 @@ import { DebtReport } from '@/components/debts/debt-report';
 import { loadDebtOverview } from '@/lib/debts/overview';
 import { PanelSection, PanelSkeleton } from '@/components/panel/panel-section';
 import { todayIn } from '@flowfinance/shared/utils';
+import { rolloverTotal } from '@/lib/budgets/rollover';
 
 const ALERT_STYLES: Record<DashboardAlert['severity'], { bg: string; border: string; icon: string }> = {
   critical: { bg: 'bg-ff-red/10', border: 'border-ff-red/25', icon: 'text-ff-red' },
@@ -128,10 +129,11 @@ export default async function AppHomePage({
   if (activeBudget) {
     const { data: budgetCats } = await supabase
       .from('budget_categories')
-      .select('spent_amount')
+      .select('spent_amount, rollover_amount')
       .eq('budget_id', activeBudget.id);
     const spent = (budgetCats ?? []).reduce((sum, c) => sum + c.spent_amount, 0);
-    budgetExecutionPct = activeBudget.total_allocated > 0 ? (spent / activeBudget.total_allocated) * 100 : 0;
+    const limit = activeBudget.total_allocated + rolloverTotal(budgetCats ?? []);
+    budgetExecutionPct = limit > 0 ? (spent / limit) * 100 : 0;
   }
 
   return (

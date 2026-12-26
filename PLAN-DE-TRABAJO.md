@@ -723,7 +723,7 @@ Diseño en `docs/modules/mod-08-finn.md` §5.1.
 - 8 categorías con subcategorías
 - 10 KPIs en tiempo real
 - Alertas configurables por umbral (50%, 80%, 100%, sobregirado)
-- Rollover automático mes a mes
+- Rollover automático mes a mes — **hecho (2026-12-26)** para sobrantes: casilla al crear, repetir o editar el presupuesto
 
 ### MOD-17 — Patrimonio neto
 - Cálculo automático: activos (cuentas + inversiones + cartera) − pasivos (tarjetas + deudas + préstamos recibidos)

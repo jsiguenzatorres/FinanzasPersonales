@@ -6,6 +6,7 @@ import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
+import { loadCarryOption } from '@/lib/budgets/carry';
 import { addDays, todayIn } from '@flowfinance/shared/utils';
 
 export default async function EditBudgetPage({
@@ -66,12 +67,17 @@ export default async function EditBudgetPage({
     (budgetCategories ?? []).map((bc) => [bc.category_id, String(bc.allocated_amount)]),
   );
 
+  const carry = budget.collab_space_id
+    ? null
+    : await loadCarryOption(supabase, budget.user_id, budget.period_start, budget.currency, budget.rollover_unspent);
+
   return (
     <div className="mx-auto max-w-lg">
       <BudgetForm
         categories={categories}
         suggestedIncome={budget.total_income_expected}
         spaces={spaces}
+        carry={carry}
         initialValues={{
           id: budget.id,
           mode: budget.mode,

@@ -7,6 +7,8 @@ import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { copyPreviousBudgetAction, deleteBudgetAction } from '@/lib/budgets/actions';
 import { previousBudget } from '@/lib/budgets/create';
+import { loadCarryOption, monthName } from '@/lib/budgets/carry';
+import { rolloverTotal, syncRollover } from '@/lib/budgets/rollover';
 import { SubmitButton } from '@/components/submit-button';
 import { SpendingByCategoryChart } from '@/components/spending-by-category-chart';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
@@ -49,9 +51,18 @@ export default async function BudgetPage() {
       data: { user },
     } = await supabase.auth.getUser();
     const previous = user ? await previousBudget(supabase, user.id, periodOf(today, 'month').from) : null;
-    const previousMonth = previous
-      ? new Intl.DateTimeFormat('es-SV', { month: 'long', timeZone: 'UTC' }).format(new Date(previous.period_start))
-      : '';
+    const previousMonth = previous ? monthName(previous.period_start) : '';
+    const carry =
+      user && previous
+        ? await loadCarryOption(
+            supabase,
+            user.id,
+            periodOf(today, 'month').from,
+            previous.currency,
+            previous.rollover_unspent,
+          )
+        : null;
+    const carryTotal = Object.values(carry?.byCategory ?? {}).reduce((sum, amount) => sum + amount, 0);
     const previousTotal = previous?.lines.reduce((sum, line) => sum + line.allocated_amount, 0) ?? 0;
 
     return (
@@ -75,7 +86,20 @@ export default async function BudgetPage() {
                   {new Intl.NumberFormat('es-SV', { style: 'currency', currency: previous.currency }).format(previousTotal)}{' '}
                   en {previous.lines.length} {previous.lines.length === 1 ? 'categoría' : 'categorías'}.
                 </p>
-                <form action={copyPreviousBudgetAction}>
+                <form action={copyPreviousBudgetAction} className="flex flex-col items-center gap-3">
+                  {carry && (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="rollover_unspent" className="h-4 w-4" defaultChecked={carry.checked} />
+                      <span>
+                        Sumar lo que sobró:{' '}
+                        <span>
+                          {new Intl.NumberFormat('es-SV', { style: 'currency', currency: previous.currency }).format(
+                            carryTotal,
+                          )}
+                        </span>
+                      </span>
+                    </label>
+                  )}
                   <SubmitButton size="sm">Usar el de {previousMonth}</SubmitButton>
                 </form>
                 <Button asChild size="sm" variant="outline">
@@ -99,6 +123,9 @@ export default async function BudgetPage() {
     );
   }
 
+  // Un gasto atrasado del mes pasado cambia lo que sobró. Con la opción apagada, deja todo en cero.
+  await syncRollover(supabase, budget);
+
   const [{ data: budgetCategories }, { data: allCategories }, names] = await Promise.all([
     supabase
       .from('budget_categories')
@@ -113,7 +140,10 @@ export default async function BudgetPage() {
   const categories = budgetCategories ?? [];
 
   const totalSpent = categories.reduce((sum, c) => sum + c.spent_amount, 0);
-  const executionPct = budget.total_allocated > 0 ? (totalSpent / budget.total_allocated) * 100 : 0;
+  // El límite es lo asignado este mes más lo que sobró del anterior.
+  const carried = rolloverTotal(categories);
+  const totalLimit = budget.total_allocated + carried;
+  const executionPct = totalLimit > 0 ? (totalSpent / totalLimit) * 100 : 0;
 
   const dayOfMonth = Number(today.slice(8));
   const daysInMonth = Number(periodEnd(today, 'month').slice(8));
@@ -131,6 +161,9 @@ export default async function BudgetPage() {
     subtitle: `Modo ${MODE_LABELS[budget.mode] ?? budget.mode} · ${budget.period_start} a ${budget.period_end}`,
     kpis: [
       { label: 'Presupuestado', value: budget.total_allocated, type: 'money', currency: budget.currency },
+      ...(carried > 0
+        ? [{ label: 'Del mes pasado', value: carried, type: 'money' as const, currency: budget.currency }]
+        : []),
       { label: 'Gastado', value: totalSpent, type: 'money', currency: budget.currency },
       { label: 'Ejecutado', value: executionPct, type: 'percent' },
     ],
@@ -142,6 +175,7 @@ export default async function BudgetPage() {
           columns: [
             { label: 'Categoría', type: 'text' },
             { label: 'Asignado', type: 'money' },
+            { label: 'Del mes pasado', type: 'money' },
             { label: 'Gastado', type: 'money' },
             { label: 'Disponible', type: 'money' },
             { label: '% usado', type: 'percent' },
@@ -150,13 +184,16 @@ export default async function BudgetPage() {
             cells: [
               categoryMap.get(bc.category_id)?.name ?? 'Categoría',
               bc.allocated_amount,
+              bc.rollover_amount,
               bc.spent_amount,
-              bc.allocated_amount - bc.spent_amount,
-              bc.allocated_amount > 0 ? (bc.spent_amount / bc.allocated_amount) * 100 : null,
+              bc.allocated_amount + bc.rollover_amount - bc.spent_amount,
+              bc.allocated_amount + bc.rollover_amount > 0
+                ? (bc.spent_amount / (bc.allocated_amount + bc.rollover_amount)) * 100
+                : null,
             ],
           })),
         },
-        [1, 2, 3],
+        [1, 2, 3, 4],
       ),
     ],
   };
@@ -221,8 +258,13 @@ export default async function BudgetPage() {
                 <p className="text-sm text-muted-foreground">Ejecutado</p>
                 <p className="font-mono text-2xl">
                   {fmt(totalSpent)}{' '}
-                  <span className="text-sm text-muted-foreground">/ {fmt(budget.total_allocated)}</span>
+                  <span className="text-sm text-muted-foreground">/ {fmt(totalLimit)}</span>
                 </p>
+                {carried > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Incluye <span>{fmt(carried)}</span> que sobró del mes pasado
+                  </p>
+                )}
               </div>
             </div>
             <p
@@ -271,7 +313,8 @@ export default async function BudgetPage() {
         <div className="animate-fade-in-up overflow-hidden rounded-xl border border-border bg-card">
           {categories.map((bc, i) => {
             const cat = categoryMap.get(bc.category_id);
-            const pct = bc.allocated_amount > 0 ? (bc.spent_amount / bc.allocated_amount) * 100 : 0;
+            const limit = bc.allocated_amount + bc.rollover_amount;
+            const pct = limit > 0 ? (bc.spent_amount / limit) * 100 : 0;
             const status = bc.status ?? 'on_track';
             return (
               <div key={bc.id} className={`px-4 py-3 ${i > 0 ? 'border-t border-border' : ''}`}>
@@ -281,6 +324,11 @@ export default async function BudgetPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{cat?.name ?? 'Categoría'}</p>
+                    {bc.rollover_amount > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Incluye <span>{fmt(bc.rollover_amount)}</span> del mes pasado
+                      </p>
+                    )}
                     <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                       <div
                         className={`h-full transition-all duration-700 ${STATUS_COLOR[status]}`}
@@ -289,7 +337,7 @@ export default async function BudgetPage() {
                     </div>
                   </div>
                   <p className="shrink-0 font-mono text-sm">
-                    {fmt(bc.spent_amount)} / {fmt(bc.allocated_amount)}
+                    {fmt(bc.spent_amount)} / {fmt(limit)}
                   </p>
                 </div>
               </div>

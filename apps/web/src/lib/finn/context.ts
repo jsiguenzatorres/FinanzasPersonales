@@ -5,6 +5,7 @@ import { dueNow, pendingToBill, periodStart, todayIn } from '@flowfinance/shared
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
+import { rolloverTotal } from '@/lib/budgets/rollover';
 
 export interface FinnContextSnapshot {
   liquidity: { total_balance: number };
@@ -101,12 +102,13 @@ export async function buildFinnContext(
   if (budget) {
     const { data: cats } = await supabase
       .from('budget_categories')
-      .select('spent_amount, status')
+      .select('spent_amount, rollover_amount, status')
       .eq('budget_id', budget.id);
     const spent = (cats ?? []).reduce((sum, c) => sum + c.spent_amount, 0);
+    const limit = budget.total_allocated + rolloverTotal(cats ?? []);
     budgetInfo = {
       has_active_budget: true,
-      execution_pct: budget.total_allocated > 0 ? (spent / budget.total_allocated) * 100 : 0,
+      execution_pct: limit > 0 ? (spent / limit) * 100 : 0,
       categories_over: (cats ?? []).filter((c) => c.status === 'over').length,
       categories_warning: (cats ?? []).filter((c) => c.status === 'warning').length,
     };
