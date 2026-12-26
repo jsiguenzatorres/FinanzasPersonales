@@ -36,12 +36,12 @@ digan que pagarían (`MD/FLOWFINANCE-SPEC.md` §6).
 
 ### IVA
 
-✔ La Ley del IVA (art. 28) excluye de ser contribuyente a la persona natural que cumpla **las dos** condiciones:
+⚠ La Ley del IVA (art. 28) excluye de ser contribuyente a la persona natural que cumpla **las dos** condiciones:
 
 - ventas menores de ₡50,000 (**$5,714.29**) en los doce meses anteriores, y
 - activo total menor de ₡20,000 (**$2,285.71**).
 
-Las cifras vienen del resumen de la ley y de la DGII que dio la búsqueda, no del texto leído completo: confírmalas.
+Las cifras salen de un resumen de búsqueda sobre la ley y la DGII; no pude abrir el texto oficial. Confírmalas.
 
 | Si te toca | Consecuencia |
 |---|---|
@@ -76,7 +76,7 @@ La factura electrónica se revisa en [factura.gob.sv](https://factura.gob.sv/con
 | Devolver el cobro si no se prestó el servicio o se cobró mal | LPC 13-D | Falta escribir la regla |
 | Darse de baja con la misma facilidad; se hace efectiva en 10 días | LPC 13-B | Sin renovación automática no hay nada que cancelar |
 | **No renovar solo** sin consentimiento por escrito | LPC 4 o · 18 k | Se vende por periodos prepagados |
-| Avisar 30 días antes de que termine el contrato | LPC 13-B | Falta el correo de aviso |
+| Avisar 30 días antes de que termine el contrato (⚠ en un plan de un mes coincide con la compra: preguntar al abogado) | LPC 13-B | Falta el correo de aviso |
 | Informar qué certifica la seguridad del sitio | LPC 21-A b | Falta en los términos |
 | Advertir que solo pague el titular de la tarjeta | LPC 21-A e | Falta en la pantalla de pago |
 
@@ -158,7 +158,7 @@ cuentas nuevas? ¿Cuánto tarda el retiro?
 ### 4.4 Bitcoin
 
 **Cómo funciona:** el cliente paga por Lightning; llega a tu monedero y puedes pasarlo a dólares. No hay cobro recurrente: solo
-periodos prepagados, mejor el anual. ✔ Aceptarlo es voluntario desde 2025.
+periodos prepagados, mejor el anual. ⚠ Aceptarlo es voluntario desde 2025.
 
 Antes de integrarlo, **revisa si la opción de bitcoin de Wompi te basta**: es la misma integración.
 
@@ -273,8 +273,8 @@ select public.add_plus_months(id, 'transfer', 'COMPROBANTE-123', 1, 4.99)
   from public.users where email = 'persona@ejemplo.com';
 ```
 
-**Devolver un pago:** devuelve el dinero y quita el tiempo a mano. El pago queda anotado; guarda aparte el comprobante de la
-devolución.
+**Devolver un pago:** devuelve el dinero y quita el tiempo a mano. Esto le quita **todo** el Plus que le quede. El pago queda
+anotado; guarda aparte el comprobante de la devolución.
 
 ```sql
 update public.users set plus_until = now() where email = 'persona@ejemplo.com';
@@ -289,7 +289,9 @@ update public.users set plus_until = now() where email = 'persona@ejemplo.com';
 - Ley de Comercio Electrónico, Decreto 463:
   [Asamblea Legislativa](https://www.asamblea.gob.sv/sites/default/files/documents/decretos/BAA0E931-E117-487D-8900-A1D9876D5FBE.pdf)
 - Ley del IVA, art. 28:
-  [texto en Aduanas](https://sitio.aduana.gob.sv/wp-content/uploads/download-manager-files/DC5100_LEY_DE_IMPUESTO_A_LA_TRANSFERENCIA_DE_BIENES_MUEBLES_Y_A_LA_PRESTACION_DE_SERVICIOS_-IVA.pdf)
+  [texto en Aduanas](https://sitio.aduana.gob.sv/wp-content/uploads/download-manager-files/DC5100_LEY_DE_IMPUESTO_A_LA_TRANSFERENCIA_DE_BIENES_MUEBLES_Y_A_LA_PRESTACION_DE_SERVICIOS_-IVA.pdf) (sin abrir),
+  [resumen de Consortium Legal](https://consortiumlegal.com/2026/05/11/sujetos-excluidos-iva-obligaciones-contribuyente/)
+  (sin abrir)
 - Factura electrónica: [factura.gob.sv](https://factura.gob.sv/)
 - Wompi: [preguntas frecuentes](https://wompi.sv/soporte/faq), [términos](https://wompi.sv/TerminosCondiciones/Comercio),
   [avisos](https://docs.wompi.sv/webhook/validar-webhook)
