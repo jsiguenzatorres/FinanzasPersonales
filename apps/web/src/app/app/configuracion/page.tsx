@@ -29,8 +29,8 @@ import {
 const SECCIONES: { href: string; title: string; description: string; icon: LucideIcon }[] = [
   {
     href: '/app/configuracion/seguridad',
-    title: 'Verificación en dos pasos',
-    description: 'Pide un código de tu teléfono además de la contraseña.',
+    title: 'Seguridad',
+    description: 'Cómo entras a tu cuenta y cómo la proteges.',
     icon: ShieldCheck,
   },
   {
