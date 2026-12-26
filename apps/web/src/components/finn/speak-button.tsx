@@ -43,7 +43,6 @@ export function SpeakButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={handleClick}
-      title={error ?? undefined}
       className={cn(
         'mt-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-all duration-150 active:scale-90',
         status === 'error' ? 'text-ff-red' : 'text-muted-foreground hover:text-foreground',
@@ -56,7 +55,7 @@ export function SpeakButton({ text }: { text: string }) {
       ) : (
         <Volume2 className="h-3 w-3" />
       )}
-      {status === 'error' ? 'Error' : status === 'playing' ? 'Detener' : 'Escuchar'}
+      {status === 'error' ? error : status === 'playing' ? 'Detener' : 'Escuchar · gasta 1 ayuda'}
     </button>
   );
 }

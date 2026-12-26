@@ -19,6 +19,7 @@ import { InstallmentFields } from '@/components/installment-fields';
 import { createExpenseAction, editExpenseAction } from '@/lib/expenses/actions';
 import { classifyExpenseCategory } from '@/lib/expenses/classify';
 import { scanReceiptAction } from '@/lib/expenses/ocr';
+import { AiAssistNote } from '@/components/finn/ai-assist-note';
 import { compressImageFile } from '@/lib/attachments/compress-image';
 import { CategoryQuickAdd } from '@/components/category-quick-add';
 import { mergeGroup } from '@/lib/categories/options';
@@ -304,6 +305,7 @@ export function ExpenseForm({
             >
               {isClassifying ? 'Consultando a MiCartera...' : '✨ Sugerir categoría'}
             </Button>
+            <AiAssistNote>Si necesita IA, gasta 1 ayuda de tu plan. Con un comercio que ya usas es gratis.</AiAssistNote>
             {suggestionError && (
               <p role="alert" className="text-xs text-ff-red">
                 {suggestionError}

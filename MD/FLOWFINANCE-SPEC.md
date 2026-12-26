@@ -326,6 +326,7 @@ Recalculado semanalmente. 30 badges desbloqueables. Desafíos adaptativos genera
 | Mensajes a MiCartera | 7 al mes, 5 al día | 300 al mes, 50 al día |
 | Lectura de recibos con foto | 5 al mes | 200 al mes |
 | Itinerarios de viaje con IA | 1 al mes | 10 al mes |
+| Ayudas con IA (sugerencias, notas de voz, respuestas en audio y análisis de suscripciones) | 10 al mes | 500 al mes |
 | Archivos adjuntos | 10 (50 MB) | 1,000 (2 GB) |
 | Préstamos con interés | No | Sí |
 | Inversiones | No | Sí |
@@ -355,7 +356,7 @@ Costos medidos en [`docs/modelos-ia.md`](../docs/modelos-ia.md), si la persona g
 | Archivos ($0.0213 por GB) | menos de $0.01 | $0.04 |
 | **Total** | **$0.04** | **$0.92** |
 
-No incluye las notas de voz ni las respuestas en audio, que no se han medido, ni el 5.5 % que cobra OpenRouter al comprar saldo.
+No incluye las ayudas con IA (entre ellas las notas de voz y las respuestas en audio), que no se han medido, ni el 5.5 % que cobra OpenRouter al comprar saldo.
 El precio del itinerario con Google Maps depende del modelo y está por confirmar.
 
 **Lo que queda por cada Plus:** de $4.99, tras el IVA (13 %) y Wompi (3.5 %), quedan unos **$4.24 al mes**; en el pago anual,
@@ -393,10 +394,11 @@ la demanda. Comisiones, requisitos, trámites, obligaciones legales y pasos para
 
 `free` es Gratis y `pro` es Plus; `starter` y `elite` quedan sin usar, así que no hace falta cambiar el tipo `plan_tier`.
 
-- **Cupos mensuales** (mensajes, recibos, itinerarios): tabla `ai_usage`, que el usuario lee pero no puede escribir ni borrar, y
+- **Cupos mensuales** (mensajes, recibos, itinerarios, ayudas): tabla `ai_usage`, que el usuario lee pero no puede escribir ni borrar, y
   la función `take_ai_use`, que comprueba y anota en un paso. Si el modelo falla, la app devuelve el uso. El mes es el de
   El Salvador. Código en `apps/web/src/lib/plans/`.
-- **Tope diario contra el abuso:** `daily-limit.ts`, en memoria. Las notas de voz y el audio solo tienen este.
+- **Tope diario contra el abuso:** `daily-limit.ts`, en memoria, además del cupo mensual.
+- **Regla:** nada que gaste saldo de IA corre solo: la persona lo pide y la pantalla le avisa.
 - **Encuesta:** tabla `plan_feedback`, una respuesta por persona; el administrador ve los totales en la pantalla de usuarios.
 - **Plus:** `users.plan` distinto de `free` lo da sin vencimiento; `users.plus_until` lo da hasta una fecha. Cada pago o regalo
   queda en `plan_payments` y se anota con `add_plus_months`, que solo puede llamar el servidor y no suma dos veces la misma

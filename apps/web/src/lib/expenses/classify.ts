@@ -10,6 +10,7 @@ import { aiPermissionError } from '@/lib/finn/permission';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
+import { returnUse, takeAssist } from '@/lib/plans/usage';
 import { findUsualCategory } from './usual-category';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
@@ -61,6 +62,9 @@ export async function classifyExpenseCategory(input: {
   const limited = takeAiUse(user.id, 'category');
   if (limited) return { ok: false, error: limited };
 
+  const quota = await takeAssist(supabase, user.id);
+  if (!quota.ok) return { ok: false, error: quota.error };
+
   const names = categories.map((c) => c.name);
 
   const client = getFinnClient();
@@ -88,6 +92,8 @@ export async function classifyExpenseCategory(input: {
       source: 'ai',
     };
   } catch {
+    // Sin respuesta no se cobra la ayuda.
+    await returnUse(quota.useId);
     return UNDECIDED;
   }
 }

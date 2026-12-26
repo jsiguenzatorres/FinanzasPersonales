@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { returnUse, takeQuota } from './usage';
 
 const eq = vi.fn().mockResolvedValue({ error: null });
@@ -11,6 +13,17 @@ const supabase = { rpc } as never;
 beforeEach(() => {
   rpc.mockReset();
   eq.mockClear();
+});
+
+it('todo archivo que le pide algo a un proveedor de IA gasta un cupo', () => {
+  const root = join(__dirname, '..', '..');
+  const calls = /(getFinnClient|createFinnClient|createFinnTtsClient)\(/;
+  const users = readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && !f.endsWith('ai-client.ts'))
+    .map((f) => ({ f, code: readFileSync(join(root, f), 'utf8') }))
+    .filter(({ code }) => calls.test(code));
+  expect(users.length).toBeGreaterThanOrEqual(8);
+  for (const { f, code } of users) expect(code, f).toMatch(/await (takeQuota|takeAssist)\(/);
 });
 
 describe('takeQuota', () => {

@@ -4,6 +4,7 @@ import { buildDetectSubscriptionPrompt, subscriptionDetectionSchema } from '@flo
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { readAllPages } from '@/lib/read-all-pages';
 import { takeAiUse } from '@/lib/finn/daily-limit';
+import { returnUse, takeAssist } from '@/lib/plans/usage';
 import { aiPermissionError } from '@/lib/finn/permission';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { advanceByFrequency } from '@flowfinance/shared/utils';
@@ -149,7 +150,12 @@ export async function analyzeSubscriptionsAction(): Promise<AnalyzeSubscriptions
   const limited = takeAiUse(user.id, 'subscriptions');
   if (limited) return { ok: false, error: limited };
 
+  // Un análisis es una ayuda, aunque revise varios comercios.
+  const quota = await takeAssist(supabase, user.id);
+  if (!quota.ok) return { ok: false, error: quota.error };
+
   const client = getFinnClient();
+  let failed = 0;
 
   const results = await Promise.all(
     // Una consulta al modelo por comercio: se revisan los que más se repiten.
@@ -185,10 +191,16 @@ export async function analyzeSubscriptionsAction(): Promise<AnalyzeSubscriptions
         };
         return suggestion;
       } catch {
+        failed += 1;
         return null;
       }
     }),
   );
+
+  if (failed === results.length) {
+    await returnUse(quota.useId);
+    return { ok: false, error: 'MiCartera no respondió. Intenta de nuevo.' };
+  }
 
   return {
     ok: true,

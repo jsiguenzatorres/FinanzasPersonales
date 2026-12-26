@@ -44,6 +44,7 @@ export default async function PlanPage() {
     { label: 'Mensajes a MiCartera', used: used.message, max: limits.finnMessagesPerMonth },
     { label: 'Recibos leídos con foto', used: used.receipt, max: limits.receiptsPerMonth },
     { label: 'Itinerarios de viaje', used: used.itinerary, max: limits.itinerariesPerMonth },
+    { label: 'Ayudas con IA (sugerencias, voz, audio y análisis)', used: used.assist, max: limits.assistsPerMonth },
     { label: 'Archivos adjuntos', used: files ?? 0, max: limits.attachments.maxCount },
   ];
 
@@ -57,7 +58,7 @@ export default async function PlanPage() {
           <CardDescription>
             {profile?.is_superadmin
               ? 'Cuenta de administrador: sin cupos.'
-              : 'Los cupos de mensajes, recibos e itinerarios se renuevan el día 1.'}
+              : 'Los cupos de mensajes, recibos, itinerarios y ayudas se renuevan el día 1.'}
             {until && ` Tienes Plus hasta el ${until}.`}
           </CardDescription>
         </CardHeader>

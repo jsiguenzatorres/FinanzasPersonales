@@ -7,6 +7,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { TypingIndicator } from '@/components/finn/typing-indicator';
 import { MicButton } from '@/components/finn/mic-button';
 import { useVoiceNote } from '@/components/finn/use-voice-note';
+import { AiAssistNote } from '@/components/finn/ai-assist-note';
 
 export function VoiceMessageForm({ conversationId }: { conversationId: string | null }) {
   const [message, setMessage] = useState('');
@@ -33,6 +34,7 @@ export function VoiceMessageForm({ conversationId }: { conversationId: string | 
           <SubmitButton disabled={isRecording || isProcessing}>Enviar</SubmitButton>
         </div>
       </form>
+      <AiAssistNote>Usa IA: enviar gasta 1 mensaje; cada nota de voz, 1 ayuda de tu plan.</AiAssistNote>
       {isProcessing && <p className="text-xs text-muted-foreground">Transcribiendo tu nota de voz...</p>}
       {voiceError && <p className="text-xs text-ff-red">{voiceError}</p>}
     </div>

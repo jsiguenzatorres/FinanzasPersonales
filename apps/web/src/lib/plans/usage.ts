@@ -35,6 +35,16 @@ export async function takeQuota(
   return { ok: true, useId: result.id! };
 }
 
+/** `takeQuota` de las ayudas con IA, para las acciones que aún no han leído el perfil. */
+export async function takeAssist(supabase: SupabaseClient<Database>, userId: string): Promise<QuotaTake> {
+  const { data: profile } = await supabase
+    .from('users')
+    .select('plan, plus_until, is_superadmin')
+    .eq('id', userId)
+    .maybeSingle();
+  return takeQuota(supabase, profile, 'assist');
+}
+
 /** Devuelve un uso que no dio resultado. Con `service_role`: el usuario no puede borrar sus usos. */
 export async function returnUse(useId: string | null): Promise<void> {
   if (!useId) return;
@@ -57,6 +67,11 @@ export async function readMonthUsage(
       .gte('created_at', since);
     return used ?? 0;
   };
-  const [message, receipt, itinerary] = await Promise.all([count('message'), count('receipt'), count('itinerary')]);
-  return { message, receipt, itinerary };
+  const [message, receipt, itinerary, assist] = await Promise.all([
+    count('message'),
+    count('receipt'),
+    count('itinerary'),
+    count('assist'),
+  ]);
+  return { message, receipt, itinerary, assist };
 }

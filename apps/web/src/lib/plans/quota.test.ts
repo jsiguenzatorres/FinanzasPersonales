@@ -11,6 +11,12 @@ describe('cupos por plan', () => {
     expect(quotaFor(of(null), 'itinerary')).toEqual({ month: 1, day: null });
   });
 
+  it('las ayudas con IA tienen su propio cupo', () => {
+    expect(quotaFor(of('free'), 'assist')).toEqual({ month: 10, day: null });
+    expect(quotaFor(of('pro'), 'assist').month).toBe(500);
+    expect(quotaError(of('free'), 'assist', 'month')).toContain('10 ayudas con IA');
+  });
+
   it('Plus: también para los valores starter y elite de la base', () => {
     for (const plan of ['pro', 'starter', 'elite']) {
       expect(quotaFor(of(plan), 'message')).toEqual({ month: 300, day: 50 });
