@@ -671,6 +671,8 @@ Corregido:
 - [x] Plus por periodos prepagados, 3 meses de cortesía y candados también en la base (`MD/FLOWFINANCE-SPEC.md` §6)
 - [x] Cobro de Plus con Wompi y transferencia, apagado hasta poner las llaves: pantalla de pago, aviso firmado, Cobros, comprobante, vencimiento y devoluciones (`docs/pagos.md` §6)
 - [x] Planes Gratis y Plus: cupos mensuales, página de precios, pantalla «Tu plan» y encuesta (`MD/FLOWFINANCE-SPEC.md` §6)
+- [x] Patrimonio: historial semanal automático, gráfica de 12 meses y «Guardar hoy» sin error al repetirlo (`mod-17-patrimonio.md`)
+- [x] Presupuesto: repetir el del mes anterior, y contar lo ya gastado al crearlo a mitad de mes (`mod-03-presupuesto.md`)
 
 Pendiente, en orden sugerido:
 

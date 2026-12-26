@@ -7,6 +7,10 @@ import { DEBT_KIND_META, loadDebtOverview } from '@/lib/debts/overview';
 import type { Report, ReportRow } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { takeSnapshotAction } from '@/lib/net-worth/actions';
+import { historyPoints } from '@/lib/net-worth/history';
+import { ensureWeeklySnapshot } from '@/lib/net-worth/snapshot';
+import { NetWorthHistory } from '@/components/net-worth-history';
+import { todayIn } from '@flowfinance/shared/utils';
 import { AnimatedNumber } from '@/components/animated-number';
 
 interface AssetsBreakdown {
@@ -28,12 +32,15 @@ export default async function NetWorthPage() {
 
   const { data: netWorth } = await supabase.from('v_net_worth_current').select('*').single();
 
-  const { data: lastSnapshot } = await supabase
+  const today = todayIn(null);
+  if (netWorth?.user_id) await ensureWeeklySnapshot(supabase, netWorth.user_id, today);
+
+  // Un año de guardados semanales más los hechos a mano cabe de sobra.
+  const { data: snapshots } = await supabase
     .from('net_worth_snapshots')
-    .select('*')
+    .select('snapshot_date, total_assets, total_liabilities, net_worth, currency')
     .order('snapshot_date', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(400);
 
   const currency = netWorth?.currency ?? 'USD';
   const fmt = (n: number) =>
@@ -60,7 +67,10 @@ export default async function NetWorthPage() {
     personal_debts: 0,
   };
 
-  const delta = lastSnapshot ? netWorthValue - (lastSnapshot.net_worth ?? 0) : null;
+  const history = historyPoints(snapshots ?? [], today, currency);
+  // El cambio se mide contra el último guardado de un día anterior.
+  const previous = history.filter((point) => point.date < today).at(-1);
+  const delta = previous ? netWorthValue - previous.net : null;
 
   const lines = (entries: [string, number][]): ReportRow[] =>
     entries.filter(([, value]) => value !== 0).map(([name, value]) => ({ level: 1, cells: [name, value] }));
@@ -98,6 +108,21 @@ export default async function NetWorthPage() {
           { kind: 'total', cells: ['Patrimonio neto', netWorthValue] },
         ],
       },
+      ...(history.length > 0
+        ? [
+            {
+              title: 'Evolución de los últimos 12 meses',
+              currency,
+              columns: [
+                { label: 'Fecha', type: 'text' as const },
+                { label: 'Activos', type: 'money' as const },
+                { label: 'Pasivos', type: 'money' as const },
+                { label: 'Patrimonio neto', type: 'money' as const },
+              ],
+              rows: history.map((p) => ({ cells: [p.date, p.assets, p.liabilities, p.net] })),
+            },
+          ]
+        : []),
       ...(overview && overview.total.family > 0
         ? [
             {
@@ -132,7 +157,7 @@ export default async function NetWorthPage() {
           <ExportButton report={report} />
           <form action={takeSnapshotAction}>
             <Button type="submit" variant="outline" size="sm" className="h-10">
-              Tomar snapshot
+              Guardar hoy
             </Button>
           </form>
         </div>
@@ -148,7 +173,7 @@ export default async function NetWorthPage() {
           <p className={`font-mono text-4xl ${netWorthValue >= 0 ? 'text-ff-green' : 'text-ff-red'}`}>
             <AnimatedNumber value={netWorthValue} format={{ kind: 'currency', currency }} />
           </p>
-          {delta !== null && lastSnapshot ? (
+          {delta !== null && previous ? (
             <div className="mt-2 flex items-center justify-center gap-2">
               <span
                 className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -163,12 +188,12 @@ export default async function NetWorthPage() {
                 {fmt(Math.abs(delta))}
               </span>
               <span className="text-xs text-muted-foreground">
-                desde el último snapshot ({lastSnapshot.snapshot_date})
+                desde el {previous.date}
               </span>
             </div>
           ) : (
             <p className="mt-2 text-sm text-muted-foreground">
-              Toma tu primer snapshot para empezar a ver la evolución
+              La evolución aparece a partir del segundo día guardado
             </p>
           )}
         </CardContent>
@@ -221,6 +246,19 @@ export default async function NetWorthPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="animate-fade-in-up" style={{ animationDelay: '140ms' }}>
+        <CardContent className="py-5">
+          <h2 className="mb-3 font-display text-lg">Últimos 12 meses</h2>
+          {history.length > 1 ? (
+            <NetWorthHistory points={history} currency={currency} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Se guarda un punto por semana cuando abres la app. La gráfica aparece cuando haya dos.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       {overview && (overview.total.family > 0 || !overview.complete) && (
         <section className="space-y-3">

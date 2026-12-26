@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { manualAssetCreateSchema, manualLiabilityCreateSchema } from '@flowfinance/shared/schemas';
+import { snapshotRow } from '@/lib/net-worth/snapshot';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
 import { contactErrorMessage, formText } from '@/lib/contacts/form';
@@ -210,22 +212,21 @@ export async function takeSnapshotAction() {
     redirect('/app/patrimonio?error=' + encodeURIComponent('No se pudo calcular el patrimonio'));
   }
 
-  const { error } = await supabase.from('net_worth_snapshots').upsert(
-    {
-      user_id: user.id,
-      snapshot_date: todayIn(null),
-      total_assets: netWorth.total_assets ?? 0,
-      total_liabilities: netWorth.total_liabilities ?? 0,
-      currency: netWorth.currency ?? 'USD',
-      assets_breakdown: netWorth.assets_breakdown ?? {},
-      liabilities_breakdown: netWorth.liabilities_breakdown ?? {},
-      source: 'manual',
-    },
-    { onConflict: 'user_id,snapshot_date' },
-  );
+  const row = snapshotRow(user.id, netWorth, todayIn(null), 'manual');
+  let { error } = await supabase.from('net_worth_snapshots').insert(row);
+
+  if (error?.code === '23505') {
+    // La base no deja cambiar un guardado desde la API: el de hoy se reemplaza con la llave del servidor. Solo se llega
+    // aquí si el insert de arriba pasó las reglas de la base y lo único que chocó fue la fecha.
+    ({ error } = await createSupabaseAdminClient()
+      .from('net_worth_snapshots')
+      .update(row)
+      .eq('user_id', user.id)
+      .eq('snapshot_date', row.snapshot_date));
+  }
 
   if (error) {
-    redirect('/app/patrimonio?error=' + encodeURIComponent(error.message));
+    redirect('/app/patrimonio?error=' + encodeURIComponent('No se pudo guardar. Intenta de nuevo.'));
   }
 
   revalidatePath('/app/patrimonio');

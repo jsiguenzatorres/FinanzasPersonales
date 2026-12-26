@@ -4,6 +4,10 @@
 > **Fase:** 1 (MVP — Sub-fase 1.2, semanas 8-11)
 > **Tablas core:** `net_worth_snapshots`, `accounts`, `credit_cards`, `investments`, `manual_assets`, `manual_liabilities`, `family_loans`, `loan_portfolio`, `debts`
 > **Status:** KPI más importante de las finanzas personales. Se actualiza automáticamente y se snapshot semanal.
+>
+> **Cómo está hecho (2026-12-26):** sin `pg_cron`. La app guarda un punto al abrir Inicio o Patrimonio si el último tiene 7 días o más
+> (`lib/net-worth/snapshot.ts`), y «Guardar hoy» guarda o reemplaza el del día. La gráfica muestra el patrimonio de los últimos 12 meses,
+> con activos y pasivos al tocar un punto; la tabla completa sale al exportar. Quien no abre la app no acumula puntos.
 
 ---
 

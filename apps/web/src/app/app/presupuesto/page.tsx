@@ -5,10 +5,12 @@ import { ExportButton } from '@/components/export-button';
 import { tableWithTotals } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { deleteBudgetAction } from '@/lib/budgets/actions';
+import { copyPreviousBudgetAction, deleteBudgetAction } from '@/lib/budgets/actions';
+import { previousBudget } from '@/lib/budgets/create';
+import { SubmitButton } from '@/components/submit-button';
 import { SpendingByCategoryChart } from '@/components/spending-by-category-chart';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
-import { periodEnd, todayIn } from '@flowfinance/shared/utils';
+import { periodEnd, periodOf, todayIn } from '@flowfinance/shared/utils';
 
 const STATUS_COLOR: Record<string, string> = {
   on_track: 'bg-ff-green',
@@ -43,9 +45,18 @@ export default async function BudgetPage() {
     .maybeSingle();
 
   if (!budget) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const previous = user ? await previousBudget(supabase, user.id, periodOf(today, 'month').from) : null;
+    const previousMonth = previous
+      ? new Intl.DateTimeFormat('es-SV', { month: 'long', timeZone: 'UTC' }).format(new Date(previous.period_start))
+      : '';
+    const previousTotal = previous?.lines.reduce((sum, line) => sum + line.allocated_amount, 0) ?? 0;
+
     return (
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-2xl">Presupuesto</h1>
           <Button asChild>
             <Link href="/app/presupuesto/nuevo">+ Crear presupuesto</Link>
@@ -57,9 +68,25 @@ export default async function BudgetPage() {
               <Target className="h-6 w-6 text-ff-blue" aria-hidden="true" />
             </div>
             <p className="text-muted-foreground">No tienes un presupuesto activo para este mes.</p>
-            <Button asChild size="sm" className="mt-1">
-              <Link href="/app/presupuesto/nuevo">+ Crear presupuesto</Link>
-            </Button>
+            {previous ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  El de {previousMonth} tenía{' '}
+                  {new Intl.NumberFormat('es-SV', { style: 'currency', currency: previous.currency }).format(previousTotal)}{' '}
+                  en {previous.lines.length} {previous.lines.length === 1 ? 'categoría' : 'categorías'}.
+                </p>
+                <form action={copyPreviousBudgetAction}>
+                  <SubmitButton size="sm">Usar el de {previousMonth}</SubmitButton>
+                </form>
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/app/presupuesto/nuevo">Crear uno distinto</Link>
+                </Button>
+              </>
+            ) : (
+              <Button asChild size="sm" className="mt-1">
+                <Link href="/app/presupuesto/nuevo">+ Crear presupuesto</Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
         <Link
