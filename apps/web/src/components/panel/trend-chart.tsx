@@ -171,7 +171,7 @@ export function TrendChart({
               className="absolute right-2 translate-y-1/2 leading-none"
               style={{ bottom: `${(tick / top) * 100}%` }}
             >
-              {formatAxis(tick)}
+              <span data-money="">{formatAxis(tick)}</span>
             </span>
           ))}
         </div>

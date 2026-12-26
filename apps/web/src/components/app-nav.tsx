@@ -33,6 +33,7 @@ import {
 import { cn } from '@flowfinance/ui';
 import { signOutAction } from '@/lib/auth/actions';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { HideAmountsButton } from '@/components/privacy/hide-amounts';
 import { BrandLogo } from '@/components/brand-logo';
 import { AssistantMark } from '@/components/finn/assistant-mark';
 
@@ -245,13 +246,16 @@ export function AppNav({ isSuperadmin = false }: { isSuperadmin?: boolean }) {
         <Link href="/app" className="flex items-center">
           <BrandLogo className="h-6" />
         </Link>
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="rounded-lg p-2 text-muted-foreground transition-all duration-150 hover:bg-muted hover:text-foreground active:scale-90"
-          aria-label="Abrir menú"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <HideAmountsButton variant="icon" />
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="rounded-lg p-2 text-muted-foreground transition-all duration-150 hover:bg-muted hover:text-foreground active:scale-90"
+            aria-label="Abrir menú"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       {/* ── Drawer móvil ────────────────────────────────────────────── */}
@@ -326,6 +330,7 @@ export function AppNav({ isSuperadmin = false }: { isSuperadmin?: boolean }) {
         <div className="mt-3 space-y-1 border-t border-border pt-3">
           {isSuperadmin && <AdminLink collapsed={collapsed} />}
           <ProfileLink collapsed={collapsed} />
+          <HideAmountsButton collapsed={collapsed} />
           <ThemeToggle collapsed={collapsed} />
           <LogoutButton collapsed={collapsed} />
         </div>

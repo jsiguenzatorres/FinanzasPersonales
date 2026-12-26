@@ -751,7 +751,7 @@ Stripe no opera en El Salvador. Planes, cobro con Wompi y reglas de cambio: `MD/
 ### Seguridad y UX final MVP
 - WebAuthn (biometría web con Touch ID / Windows Hello)
 - 2FA por TOTP
-- Modo privacidad (oculta montos con blur)
+- Modo privacidad (oculta montos con blur) — **hecho (2026-12-26):** botón «Ocultar montos», recordado en cada aparato; los campos que se están llenando y los precios de los planes se ven siempre
 - Exportación de datos en CSV y PDF
 - PWA instalable
 

@@ -63,7 +63,7 @@ export function NetWorthHistory({ points, currency }: { points: HistoryPoint[]; 
               className="absolute right-2 translate-y-1/2 leading-none"
               style={{ bottom: `${heightOf(tick)}%` }}
             >
-              {axis(tick)}
+              <span data-money="">{axis(tick)}</span>
             </span>
           ))}
         </div>

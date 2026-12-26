@@ -7,6 +7,7 @@ import { InstallProvider } from '@/components/pwa/install-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { ToastProvider } from '@/components/toast-provider';
 import { ToastFromParams } from '@/components/toast-from-params';
+import { HIDE_AMOUNTS_SCRIPT } from '@/lib/privacy/amounts';
 
 const DESCRIPCION = 'Tu dinero en orden, tu progreso en números reales. La cartera inteligente de Nova para tu día a día.';
 
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <body>
+        <script dangerouslySetInnerHTML={{ __html: HIDE_AMOUNTS_SCRIPT }} />
         <ThemeProvider>
           <InstallProvider>
             {children}

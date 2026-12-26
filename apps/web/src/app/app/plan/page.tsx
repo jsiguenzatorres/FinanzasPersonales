@@ -48,7 +48,7 @@ export default async function PlanPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-show-amounts="">
       <h1 className="font-display text-2xl">Tu plan</h1>
 
       <Card className="animate-fade-in-up">

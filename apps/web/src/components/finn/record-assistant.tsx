@@ -46,6 +46,17 @@ function Bubble({ mine, children }: { mine?: boolean; children: React.ReactNode 
   );
 }
 
+/** La cifra va en su propia etiqueta: con los montos ocultos se difumina ella y el nombre se lee. */
+function ChoiceLabel({ text }: { text: string }) {
+  const [name, ...detail] = text.split(' — ');
+  if (detail.length === 0) return <>{name}</>;
+  return (
+    <>
+      {name} — <span>{detail.join(' — ')}</span>
+    </>
+  );
+}
+
 export function RecordAssistant({
   data,
   canUseAi,
@@ -170,7 +181,7 @@ export function RecordAssistant({
             ) : (
               <>
                 {rows.length > 0 && (
-                  <Card>
+                  <Card data-show-amounts="">
                     <CardContent className="py-3">
                       <p className="mb-1 text-xs text-muted-foreground">
                         {KIND_LABELS[kind]} — toca un dato para cambiarlo
@@ -217,7 +228,7 @@ export function RecordAssistant({
                               className={chip}
                               onClick={() => answer(c.value)}
                             >
-                              {c.label}
+                              <ChoiceLabel text={c.label} />
                             </button>
                           ))}
                         </div>
