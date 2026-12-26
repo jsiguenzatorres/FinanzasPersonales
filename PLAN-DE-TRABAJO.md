@@ -733,7 +733,7 @@ Diseño en `docs/modules/mod-08-finn.md` §5.1.
 ## Sub-fase 1.3 — Inteligencia + monetización (Semanas 12-16)
 
 ### MOD-08 — FINN básico (Gemini 2.5 Flash)
-- Daily brief generado cada mañana 7am vía `pg_cron` + Edge Function
+- Daily brief generado cada mañana 7am vía `pg_cron` + Edge Function — **hecho (2026-12-26)** como «Tu resumen de hoy» en Inicio, sin IA ni envío a las 7am
 - Chat libre con context-window de últimos 30 días del usuario
 - Function calling: FINN puede consultar tablas, no inventar
 - Sistema de prompts versionado en `packages/finn/prompts/`

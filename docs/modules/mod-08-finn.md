@@ -341,6 +341,13 @@ final opcional de lo que mueve dinero, Opus.
 
 ---
 
+## 5.2 Resumen de hoy (2026-12-26)
+
+Tarjeta **«Tu resumen de hoy»** en Inicio: lo gastado ayer, cuánto queda del presupuesto (y por día), y los pagos y cobros
+de los próximos 7 días (`lib/finn/daily/`). Sale sola porque **no usa IA ni el servicio de voz**: se arma con frases fijas
+sobre sus datos, no gasta mensajes ni dinero, y es igual en Gratis y Plus. Regla: lo que se muestre sin que la persona lo
+pida no puede tener costo por uso. No hay envío de las 7 a. m. (CU-03).
+
 ## 6. Modelo de datos
 
 ### 6.1 `finn_conversations` (ya definida migración 18)
