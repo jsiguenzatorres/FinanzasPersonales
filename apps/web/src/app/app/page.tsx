@@ -28,6 +28,7 @@ import { loadDebtOverview } from '@/lib/debts/overview';
 import { PanelSection, PanelSkeleton } from '@/components/panel/panel-section';
 import { todayIn } from '@flowfinance/shared/utils';
 import { rolloverTotal } from '@/lib/budgets/rollover';
+import { DailySummary } from '@/components/finn/daily-summary';
 
 const ALERT_STYLES: Record<DashboardAlert['severity'], { bg: string; border: string; icon: string }> = {
   critical: { bg: 'bg-ff-red/10', border: 'border-ff-red/25', icon: 'text-ff-red' },
@@ -161,6 +162,10 @@ export default async function AppHomePage({
           <WelcomeGuide userId={userId} />
         </Suspense>
       )}
+
+      <Suspense fallback={null}>
+        <DailySummary userId={userId} today={today} currency={currency} />
+      </Suspense>
 
       {/* ── Qué necesita tu atención hoy ────────────────────────────── */}
       {alerts.length > 0 && (
