@@ -2,27 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { startOfMonth } from './month';
 import { quotaError, quotaFor } from './quota';
 
+const of = (plan: string | null, plus_until: string | null = null) => ({ plan, plus_until });
+
 describe('cupos por plan', () => {
   it('Gratis: 7 mensajes, 5 recibos y 1 itinerario al mes', () => {
-    expect(quotaFor('free', 'message')).toEqual({ month: 7, day: 5 });
-    expect(quotaFor('free', 'receipt')).toEqual({ month: 5, day: null });
-    expect(quotaFor(null, 'itinerary')).toEqual({ month: 1, day: null });
+    expect(quotaFor(of('free'), 'message')).toEqual({ month: 7, day: 5 });
+    expect(quotaFor(of('free'), 'receipt')).toEqual({ month: 5, day: null });
+    expect(quotaFor(of(null), 'itinerary')).toEqual({ month: 1, day: null });
   });
 
   it('Plus: también para los valores starter y elite de la base', () => {
     for (const plan of ['pro', 'starter', 'elite']) {
-      expect(quotaFor(plan, 'message')).toEqual({ month: 300, day: 50 });
-      expect(quotaFor(plan, 'receipt').month).toBe(200);
+      expect(quotaFor(of(plan), 'message')).toEqual({ month: 300, day: 50 });
+      expect(quotaFor(of(plan), 'receipt').month).toBe(200);
     }
   });
 
+  it('el Plus con fecha vale hasta que vence', () => {
+    expect(quotaFor(of('free', '2999-01-01T00:00:00Z'), 'message').month).toBe(300);
+    expect(quotaFor(of('free', '2000-01-01T00:00:00Z'), 'message').month).toBe(7);
+  });
+
   it('dice qué se acabó y cuándo vuelve', () => {
-    expect(quotaError('free', 'message', 'month')).toBe(
+    expect(quotaError(of('free'), 'message', 'month')).toBe(
       'Ya usaste tu cupo de este mes: 7 mensajes a MiCartera. El día 1 se renueva.',
     );
-    expect(quotaError('free', 'message', 'day')).toContain('5 mensajes');
-    expect(quotaError('free', 'itinerary', 'month')).toContain('1 itinerario.');
-    expect(quotaError('free', 'receipt', 'month')).toContain('anotar el gasto a mano');
+    expect(quotaError(of('free'), 'message', 'day')).toContain('5 mensajes');
+    expect(quotaError(of('free'), 'itinerary', 'month')).toContain('1 itinerario.');
+    expect(quotaError(of('free'), 'receipt', 'month')).toContain('anotar el gasto a mano');
   });
 });
 

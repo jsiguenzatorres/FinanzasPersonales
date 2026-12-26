@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AppNav } from '@/components/app-nav';
 import { InstallBanner } from '@/components/pwa/install-banner';
 import { PlusLockedProvider } from '@/components/plus/plus-context';
-import { plusLocked } from '@/lib/plans/access';
+import { locksOn, plusLocked } from '@/lib/plans/access';
 import { AssistantFab } from '@/components/finn/assistant-fab';
 import { AssistantLookProvider } from '@/components/finn/look-context';
 import { lookFrom } from '@/lib/assistant/look';
@@ -31,7 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const { data: profile, error: profileError } = await supabase
     .from('users')
-    .select('is_superadmin, plan')
+    .select('is_superadmin, plan, plus_until')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -55,7 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AppNav isSuperadmin={profile?.is_superadmin ?? false} />
         {/* El relleno de abajo deja que lo último de cada pantalla quede por encima del botón de MiCartera. */}
         <main className="min-w-0 flex-1 p-6 pb-40 lg:pb-24">
-          <PlusLockedProvider locked={plusLocked(profile)}>{children}</PlusLockedProvider>
+          <PlusLockedProvider locked={plusLocked(profile, await locksOn(supabase))}>{children}</PlusLockedProvider>
         </main>
         <AssistantFab />
         <InstallBanner />

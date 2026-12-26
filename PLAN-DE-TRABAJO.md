@@ -668,6 +668,7 @@ Corregido:
 - [x] AFP sin tope de cotización en la calculadora de salario (`mod-00-ingresos.md` §4.2)
 - [x] CAPTCHA (Turnstile) en los formularios públicos, apagado hasta tener las claves (`docs/seguridad.md` §2)
 - [x] Candados de los módulos Plus, apagados (`MD/FLOWFINANCE-SPEC.md` §6)
+- [x] Plus por periodos prepagados, 3 meses de cortesía y candados también en la base (`MD/FLOWFINANCE-SPEC.md` §6)
 - [x] Planes Gratis y Plus: cupos mensuales, página de precios, pantalla «Tu plan» y encuesta (`MD/FLOWFINANCE-SPEC.md` §6)
 
 Pendiente, en orden sugerido:
@@ -680,8 +681,8 @@ Pendiente, en orden sugerido:
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Revisar los salarios calculados con la tabla de renta anterior: abrir cada uno, «Calcular deducciones SV» y comparar con la boleta (usuario) | Haiku |
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
-| Encender los candados Plus (`PLUS_LOCKS=on`): al cobrar, con los 3 meses de cortesía resueltos | Opus |
-| Cobro con Wompi: cuenta del comercio (usuario), migración de `billing_*`, avisos de pago y cancelación | Fable/Opus |
+| Encender el cobro: aviso de 30 días, 3 meses de cortesía y candados (`MD/FLOWFINANCE-SPEC.md` §6, «Encender el cobro») | Haiku |
+| Conectar Wompi: cuenta del comercio (usuario) y aviso de pago verificado que llame a `add_plus_months`; después PayPal, Pagadito o Bitcoin según la demanda. Con el contador, cuánto conservar los pagos | Fable/Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 
