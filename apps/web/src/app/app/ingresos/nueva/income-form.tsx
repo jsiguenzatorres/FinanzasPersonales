@@ -25,6 +25,7 @@ import {
   type SalaryDeductionFields,
 } from '@/lib/income/deductions';
 import { classifyIncomeType, type IncomeTypeSuggestion } from '@/lib/income/classify';
+import { AiAssistNote } from '@/components/finn/ai-assist-note';
 
 interface Currency {
   code: string;
@@ -211,6 +212,7 @@ export function IncomeForm({
             >
               {isClassifying ? 'Consultando a MiCartera...' : '✨ Sugerir tipo con IA'}
             </Button>
+            <AiAssistNote>Usa IA: gasta 1 ayuda de tu plan.</AiAssistNote>
             {suggestion && (
               <p className="text-xs text-muted-foreground">
                 MiCartera sugiere: <span className="text-ff-green">{suggestion.label}</span> (

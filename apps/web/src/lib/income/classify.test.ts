@@ -11,6 +11,13 @@ vi.mock('@/lib/finn/ai-client', () => ({
 const aiPermissionError = vi.fn();
 vi.mock('@/lib/finn/permission', () => ({ aiPermissionError: () => aiPermissionError() }));
 
+const takeAssist = vi.fn();
+const returnUse = vi.fn();
+vi.mock('@/lib/plans/usage', () => ({
+  takeAssist: () => takeAssist(),
+  returnUse: (id: string) => returnUse(id),
+}));
+
 const fetchOptions = vi.fn();
 vi.mock('@/lib/catalogs/queries', () => ({
   fetchCatalogOptions: (...args: unknown[]) => fetchOptions(...args),
@@ -32,6 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   isAiConfigured.mockReturnValue(true);
   aiPermissionError.mockResolvedValue(null);
+  takeAssist.mockResolvedValue({ ok: true, useId: 'uso-1' });
   getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
   fetchOptions.mockResolvedValue([
     { id: LABORAL, label: 'Ingreso laboral', behavior: 'salary', archived: false },
@@ -49,6 +57,18 @@ describe('classifyIncomeType', () => {
     aiPermissionError.mockResolvedValue('apagada');
     expect(await classifyIncomeType(input)).toEqual({ ok: false, error: 'apagada' });
     expect(classifyJson).not.toHaveBeenCalled();
+  });
+
+  it('sin cupo de ayudas no llama al modelo', async () => {
+    takeAssist.mockResolvedValue({ ok: false, error: 'sin cupo' });
+    expect(await classifyIncomeType(input)).toEqual({ ok: false, error: 'sin cupo' });
+    expect(classifyJson).not.toHaveBeenCalled();
+  });
+
+  it('si el modelo no responde, devuelve la ayuda', async () => {
+    classifyJson.mockRejectedValue(new Error('caído'));
+    await classifyIncomeType(input);
+    expect(returnUse).toHaveBeenCalledWith('uso-1');
   });
 
   it('sugiere el tipo del catálogo del usuario con su valor interno, confianza y razón', async () => {

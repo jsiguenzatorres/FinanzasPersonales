@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { analyzeSubscriptionsAction, type SubscriptionSuggestion } from '@/lib/subscriptions/detect';
+import { AiAssistNote } from '@/components/finn/ai-assist-note';
 import { createSubscriptionAction } from '@/lib/subscriptions/actions';
 
 const FREQ_LABELS: Record<string, string> = {
@@ -37,6 +38,7 @@ export function SubscriptionScanner() {
       <Button type="button" variant="outline" onClick={handleAnalyze} disabled={status === 'loading'}>
         {status === 'loading' ? 'Analizando tus gastos...' : '🔍 Analizar mis gastos'}
       </Button>
+      <AiAssistNote>Usa IA: cada análisis gasta 1 ayuda de tu plan.</AiAssistNote>
 
       {error && (
         <p role="alert" className="text-sm text-ff-red">

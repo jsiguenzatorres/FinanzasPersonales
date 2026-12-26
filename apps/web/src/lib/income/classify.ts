@@ -10,6 +10,7 @@ import {
 import { AI_NOT_CONFIGURED_MESSAGE, getFinnClient, isAiConfigured } from '@/lib/finn/ai-client';
 import { takeAiUse } from '@/lib/finn/daily-limit';
 import { aiPermissionError } from '@/lib/finn/permission';
+import { returnUse, takeAssist } from '@/lib/plans/usage';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -65,6 +66,9 @@ export async function classifyIncomeType(input: {
   const limited = takeAiUse(user.id, 'incomeType');
   if (limited) return { ok: false, error: limited };
 
+  const quota = await takeAssist(supabase, user.id);
+  if (!quota.ok) return { ok: false, error: quota.error };
+
   const prompt = buildClassifyIncomePrompt({ ...parsed.data, user_types: types });
 
   try {
@@ -86,6 +90,7 @@ export async function classifyIncomeType(input: {
       },
     };
   } catch {
+    await returnUse(quota.useId);
     return { ok: false, error: 'MiCartera no respondió. Intenta de nuevo o elige el tipo tú.' };
   }
 }

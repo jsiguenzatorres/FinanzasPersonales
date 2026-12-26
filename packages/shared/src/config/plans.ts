@@ -14,6 +14,8 @@ export interface PlanLimits {
   receiptsPerMonth: number;
   /** Itinerarios de viaje con IA. */
   itinerariesPerMonth: number;
+  /** Ayudas con IA: sugerencias, notas de voz, respuestas en audio y análisis de suscripciones. */
+  assistsPerMonth: number;
   attachments: {
     /** Cantidad total de archivos adjuntos que puede acumular el usuario. */
     maxCount: number;
@@ -40,6 +42,7 @@ export const PLANS: Record<'free' | 'plus', PlanDefinition> = {
       finnMessagesPerMonth: 7,
       receiptsPerMonth: 5,
       itinerariesPerMonth: 1,
+      assistsPerMonth: 10,
       attachments: { maxCount: 10, maxTotalBytes: 50 * 1024 * 1024 },
     },
   },
@@ -52,6 +55,7 @@ export const PLANS: Record<'free' | 'plus', PlanDefinition> = {
       finnMessagesPerMonth: 300,
       receiptsPerMonth: 200,
       itinerariesPerMonth: 10,
+      assistsPerMonth: 500,
       attachments: { maxCount: 1000, maxTotalBytes: 2 * 1024 * 1024 * 1024 },
     },
   },

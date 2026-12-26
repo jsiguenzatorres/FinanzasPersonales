@@ -345,7 +345,7 @@ export function RecordAssistant({
           <p className="text-xs text-muted-foreground">
             {voice.isProcessing
               ? 'Transcribiendo tu nota de voz...'
-              : 'Decírmelo con tus palabras gasta un mensaje del mes; con los botones no gasta.'}
+              : 'Decírmelo con tus palabras gasta un mensaje del mes, y la nota de voz, además, 1 ayuda con IA. Con los botones no gasta.'}
           </p>
           {voice.voiceError && <p className="text-xs text-ff-red">{voice.voiceError}</p>}
         </div>

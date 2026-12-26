@@ -1,6 +1,7 @@
 'use server';
 
 import { createFinnTtsClient } from '@flowfinance/finn/tts';
+import { returnUse, takeAssist } from '@/lib/plans/usage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { takeAiUse } from './daily-limit';
 import { aiPermissionError } from './permission';
@@ -38,12 +39,16 @@ export async function speakTextAction(text: string): Promise<SpeakResult> {
   const limited = takeAiUse(user.id, 'listen');
   if (limited) return { ok: false, error: limited };
 
+  const quota = await takeAssist(supabase, user.id);
+  if (!quota.ok) return { ok: false, error: quota.error };
+
   try {
     const tts = createFinnTtsClient({ serviceAccountJson: credentialsJson });
     const audioBuffer = await tts.synthesizeSpeech({ text: text.slice(0, MAX_CHARS) });
     return { ok: true, audioBase64: audioBuffer.toString('base64') };
   } catch (err) {
     console.error('[MiCartera speak] error:', err);
+    await returnUse(quota.useId);
     return { ok: false, error: 'No se pudo generar el audio. Intenta de nuevo.' };
   }
 }
