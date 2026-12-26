@@ -20,6 +20,7 @@ import { postDueInterest } from '@/lib/installments/interest';
 import { AnimatedNumber } from '@/components/animated-number';
 import { AnimatedRing } from '@/components/animated-ring';
 import { NetWorthSparkline } from '@/components/net-worth-sparkline';
+import { ensureWeeklySnapshot } from '@/lib/net-worth/snapshot';
 import { ModuleCard } from '@/components/module-card';
 import { WelcomeGuide } from '@/components/welcome-guide';
 import { DebtReport } from '@/components/debts/debt-report';
@@ -62,6 +63,9 @@ export default async function AppHomePage({
 
   // El interés que el banco facturó en el último corte se registra ANTES de leer deudas y patrimonio.
   await postDueInterest(supabase, today);
+
+  // Un punto por semana en el historial de patrimonio.
+  await ensureWeeklySnapshot(supabase, userId, today);
 
   const [
     alerts,

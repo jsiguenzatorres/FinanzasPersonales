@@ -4,6 +4,10 @@
 > **Fase:** 1 (MVP — Sub-fase 1.2, semanas 8-11)
 > **Tablas core:** `budgets`, `budget_categories`, `transactions`, `categories`, `income_entries`, `recurrings`
 > **Status:** Corazón operativo del MVP. Módulo con la lógica de negocio más compleja: 3 modos de presupuesto, rollover, semáforos, alertas.
+>
+> **Cómo está hecho (2026-12-26):** cada mes se puede repetir el presupuesto anterior con un toque (mismas categorías y montos). Al crear,
+> copiar o agregar una categoría se cuenta lo ya gastado en el mes (`lib/budgets/spend.ts`). El paso de sobrantes o sobregiros al mes
+> siguiente (rollover) todavía no está hecho.
 
 ---
 
