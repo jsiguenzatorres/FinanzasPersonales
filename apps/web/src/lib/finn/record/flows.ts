@@ -1,0 +1,696 @@
+import type { RecordKind } from '@flowfinance/finn/prompts/parse-record';
+import { proposedFirstBillingDate } from '@flowfinance/shared/utils';
+
+export type { RecordKind };
+
+/**
+ * Las preguntas de cada registro de MiCartera y cómo se convierten en el envío de la pantalla correspondiente.
+ * Todo es cálculo puro: aquí no se llama a la IA ni a la base.
+ */
+export interface Choice {
+  value: string;
+  label: string;
+}
+
+export interface RecordData {
+  today: string;
+  currency: string;
+  accounts: { id: string; name: string; currency: string }[];
+  /** Tarjetas de débito sin cuenta asociada no sirven para pagar y no se incluyen. */
+  cards: {
+    id: string;
+    label: string;
+    currency: string;
+    type: 'credit' | 'debit';
+    cutDay: number | null;
+  }[];
+  categories: { id: string; name: string }[];
+  contacts: { id: string; name: string; email: string | null; phone: string | null }[];
+  relationships: string[];
+  deliveryModes: { id: string; label: string; behavior: string }[];
+  loanCategories: { id: string; label: string }[];
+  familyLoans: { id: string; person: string; balance: number; currency: string }[];
+  interestLoans: {
+    id: string;
+    borrower: string;
+    currency: string;
+    number: number;
+    amount: number;
+    due: string;
+  }[];
+  debts: { id: string; name: string; balance: number; currency: string }[];
+  /** Los préstamos con interés son de Plus cuando los candados están puestos. */
+  interestLoansLocked: boolean;
+}
+
+/** Respuestas por nombre de dato. Un dato opcional saltado queda como cadena vacía. */
+export type Answers = Record<string, string>;
+
+export interface Step {
+  key: string;
+  /** Lo que pregunta MiCartera. */
+  question: string;
+  /** Cómo se llama el dato en el resumen. */
+  label: string;
+  input: 'money' | 'number' | 'date' | 'choice' | 'person' | 'text';
+  choices?: Choice[];
+  optional?: boolean;
+}
+
+export const KIND_LABELS: Record<RecordKind, string> = {
+  expense: 'Un gasto',
+  family_loan: 'Un préstamo que hice',
+  family_payment: 'Me abonaron un préstamo',
+  interest_loan: 'Un préstamo con interés',
+  interest_payment: 'Me pagaron una cuota',
+  debt_payment: 'Pagué una deuda mía',
+};
+
+const INTEREST_TYPES: Choice[] = [
+  { value: 'compound', label: 'Cuota fija sobre saldo' },
+  { value: 'simple', label: 'Interés simple' },
+];
+
+const PAYMENT_METHODS: Choice[] = ['Efectivo', 'Transferencia', 'Otro'].map((m) => ({
+  value: m,
+  label: m,
+}));
+
+export function money(amount: number, currency: string): string {
+  return new Intl.NumberFormat('es-SV', { style: 'currency', currency }).format(amount);
+}
+
+/** «$1,250.50», «12,50» o «100» → número con dos decimales; `null` si no es un monto. */
+export function parseAmount(raw: string): number | null {
+  let clean = raw.replace(/[^\d.,-]/g, '');
+  if (/^\d+,\d{1,2}$/.test(clean)) clean = clean.replace(',', '.');
+  else clean = clean.replaceAll(',', '');
+  if (!/^\d+(\.\d+)?$/.test(clean)) return null;
+  return Math.round(Number(clean) * 100) / 100;
+}
+
+const accountChoices = (data: RecordData, currency?: string): Choice[] => {
+  const same = currency ? data.accounts.filter((a) => a.currency === currency) : [];
+  return (same.length > 0 ? same : data.accounts).map((a) => ({
+    value: a.id,
+    label: `${a.name} (${a.currency})`,
+  }));
+};
+
+const personChoices = (data: RecordData): Choice[] =>
+  data.contacts.map((c) => ({ value: `contact:${c.id}`, label: c.name }));
+
+const creditCards = (data: RecordData) => data.cards.filter((c) => c.type === 'credit');
+
+function modeOf(answers: Answers, data: RecordData) {
+  return data.deliveryModes.find((m) => m.id === answers.delivery_mode_id);
+}
+
+const usesCard = (behavior: string | undefined) =>
+  behavior === 'credit_purchase' || behavior === 'credit_cash_advance';
+
+/** La tarjeta de crédito de una compra, que es lo único que admite cuotas. */
+function installmentCard(kind: RecordKind, answers: Answers, data: RecordData) {
+  if (kind === 'expense') {
+    const id = answers.pay?.startsWith('card:') ? answers.pay.slice(5) : null;
+    return creditCards(data).find((c) => c.id === id) ?? null;
+  }
+  if (kind === 'family_loan' && modeOf(answers, data)?.behavior === 'credit_purchase') {
+    return creditCards(data).find((c) => c.id === answers.origin) ?? null;
+  }
+  return null;
+}
+
+function installmentSteps(kind: RecordKind, answers: Answers, data: RecordData): Step[] {
+  if (!installmentCard(kind, answers, data)) return [];
+  const steps: Step[] = [
+    {
+      key: 'installments_count',
+      question: '¿Lo vas a pagar en cuotas? Dime cuántas.',
+      label: 'Cuotas',
+      input: 'number',
+      optional: true,
+    },
+  ];
+  if (answers.installments_count) {
+    steps.push({
+      key: 'interest_rate_annual',
+      question: '¿Qué interés anual te cobran? Escribe 0 si son sin interés.',
+      label: 'Interés anual (%)',
+      input: 'number',
+    });
+  }
+  return steps;
+}
+
+const note: Step = {
+  key: 'notes',
+  question: '¿Alguna nota?',
+  label: 'Nota',
+  input: 'text',
+  optional: true,
+};
+
+const dateStep = (key: string, label: string): Step => ({
+  key,
+  question: '¿Qué día fue?',
+  label,
+  input: 'date',
+});
+
+/** La fecha de cada registro: se llena con hoy y se cambia desde el resumen. */
+export const DATE_KEY: Record<RecordKind, string> = {
+  expense: 'transaction_date',
+  family_loan: 'delivery_date',
+  family_payment: 'paid_at',
+  interest_loan: 'start_date',
+  interest_payment: 'payment_date',
+  debt_payment: 'payment_date',
+};
+
+/** Todos los datos de un registro, en el orden en que se preguntan. Cambia según lo ya contestado. */
+export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): Step[] {
+  const date = dateStep(DATE_KEY[kind], 'Fecha');
+
+  if (kind === 'expense') {
+    const pay: Choice[] = [
+      ...data.accounts.map((a) => ({
+        value: `account:${a.id}`,
+        label: `${a.name} (${a.currency})`,
+      })),
+      ...data.cards.map((c) => ({ value: `card:${c.id}`, label: `${c.label} (${c.currency})` })),
+    ];
+    return [
+      { key: 'amount', question: '¿Cuánto gastaste?', label: 'Monto', input: 'money' },
+      {
+        key: 'pay',
+        question: '¿Con qué pagaste?',
+        label: 'Pagado con',
+        input: 'choice',
+        choices: pay,
+      },
+      {
+        key: 'category_id',
+        question: '¿En qué categoría va?',
+        label: 'Categoría',
+        input: 'choice',
+        choices: data.categories.map((c) => ({ value: c.id, label: c.name })),
+        optional: true,
+      },
+      {
+        key: 'merchant_name',
+        question: '¿Dónde fue?',
+        label: 'Comercio',
+        input: 'text',
+        optional: true,
+      },
+      ...installmentSteps(kind, answers, data),
+      note,
+      date,
+    ];
+  }
+
+  if (kind === 'family_loan') {
+    const behavior = modeOf(answers, data)?.behavior;
+    const origin: Step[] = !behavior
+      ? []
+      : usesCard(behavior)
+        ? [
+            {
+              key: 'origin',
+              question: '¿Con qué tarjeta de crédito?',
+              label: 'Tarjeta',
+              input: 'choice',
+              choices: creditCards(data).map((c) => ({
+                value: c.id,
+                label: `${c.label} (${c.currency})`,
+              })),
+            },
+          ]
+        : [
+            {
+              key: 'origin',
+              question: '¿De qué cuenta salió?',
+              label: 'Cuenta',
+              input: 'choice',
+              choices: accountChoices(data),
+            },
+          ];
+    const extra: Step[] = [];
+    if (answers.person && !answers.person.startsWith('contact:') && data.relationships.length > 0) {
+      extra.push({
+        key: 'relationship',
+        question: '¿Qué es tuyo?',
+        label: 'Relación',
+        input: 'choice',
+        choices: data.relationships.map((r) => ({ value: r, label: r })),
+        optional: true,
+      });
+    }
+    extra.push({
+      key: 'agreed_payment_date',
+      question: '¿Para cuándo quedó en pagarte?',
+      label: 'Fecha acordada de pago',
+      input: 'date',
+      optional: true,
+    });
+    if (data.loanCategories.length > 0) {
+      extra.push({
+        key: 'category_id',
+        question: '¿Para qué era?',
+        label: 'Destino',
+        input: 'choice',
+        choices: data.loanCategories.map((c) => ({ value: c.id, label: c.label })),
+        optional: true,
+      });
+    }
+    if (data.debts.length > 0) {
+      extra.push({
+        key: 'funded_by_debt_id',
+        question: '¿Lo prestaste con dinero de un crédito tuyo?',
+        label: 'Financiado con',
+        input: 'choice',
+        choices: data.debts.map((d) => ({ value: d.id, label: d.name })),
+        optional: true,
+      });
+    }
+    return [
+      {
+        key: 'person',
+        question: '¿A quién le prestaste?',
+        label: 'Persona',
+        input: 'person',
+        choices: personChoices(data),
+      },
+      { key: 'amount', question: '¿Cuánto le prestaste?', label: 'Monto', input: 'money' },
+      {
+        key: 'delivery_mode_id',
+        question: '¿Cómo se lo entregaste?',
+        label: 'Modalidad',
+        input: 'choice',
+        choices: data.deliveryModes.map((m) => ({ value: m.id, label: m.label })),
+      },
+      ...origin,
+      ...installmentSteps(kind, answers, data),
+      ...extra,
+      note,
+      date,
+    ];
+  }
+
+  if (kind === 'family_payment') {
+    const loan = data.familyLoans.find((l) => l.id === answers.loan_id);
+    return [
+      {
+        key: 'loan_id',
+        question: '¿Quién te abonó?',
+        label: 'Préstamo',
+        input: 'choice',
+        choices: data.familyLoans.map((l) => ({
+          value: l.id,
+          label: `${l.person} — debe ${money(l.balance, l.currency)}`,
+        })),
+      },
+      { key: 'amount', question: '¿Cuánto te abonó?', label: 'Monto', input: 'money' },
+      {
+        key: 'destination_account_id',
+        question: '¿A qué cuenta entró?',
+        label: 'Cuenta',
+        input: 'choice',
+        choices: accountChoices(data, loan?.currency),
+      },
+      {
+        key: 'payment_method',
+        question: '¿Cómo te pagó?',
+        label: 'Forma de pago',
+        input: 'choice',
+        choices: PAYMENT_METHODS,
+        optional: true,
+      },
+      note,
+      date,
+    ];
+  }
+
+  if (kind === 'interest_loan') {
+    return [
+      {
+        key: 'person',
+        question: '¿A quién le prestaste?',
+        label: 'Persona',
+        input: 'person',
+        choices: personChoices(data),
+      },
+      { key: 'principal', question: '¿Cuánto le prestaste?', label: 'Capital', input: 'money' },
+      {
+        key: 'interest_rate_monthly',
+        question: '¿Qué interés mensual le cobras (%)?',
+        label: 'Interés mensual (%)',
+        input: 'number',
+      },
+      {
+        key: 'term_months',
+        question: '¿A cuántos meses?',
+        label: 'Plazo en meses',
+        input: 'number',
+      },
+      {
+        key: 'interest_type',
+        question: '¿Cómo se calcula el interés?',
+        label: 'Tipo de interés',
+        input: 'choice',
+        choices: INTEREST_TYPES,
+      },
+      {
+        key: 'payment_day',
+        question: '¿Qué día del mes te paga (1 a 31)?',
+        label: 'Día de pago',
+        input: 'number',
+      },
+      {
+        key: 'account_id',
+        question: '¿De qué cuenta salió?',
+        label: 'Cuenta',
+        input: 'choice',
+        choices: accountChoices(data),
+        optional: true,
+      },
+      {
+        key: 'late_fee_rate',
+        question: '¿Cobras mora? Dime el porcentaje.',
+        label: 'Mora (%)',
+        input: 'number',
+        optional: true,
+      },
+      note,
+      date,
+    ];
+  }
+
+  if (kind === 'interest_payment') {
+    return [
+      {
+        key: 'loan_id',
+        question: '¿Quién te pagó la cuota?',
+        label: 'Cuota',
+        input: 'choice',
+        choices: data.interestLoans.map((l) => ({
+          value: l.id,
+          label: `${l.borrower} — cuota ${l.number} de ${money(l.amount, l.currency)}`,
+        })),
+      },
+      note,
+      date,
+    ];
+  }
+
+  return [
+    {
+      key: 'debt_id',
+      question: '¿Qué deuda pagaste?',
+      label: 'Deuda',
+      input: 'choice',
+      choices: data.debts.map((d) => ({
+        value: d.id,
+        label: `${d.name} — debes ${money(d.balance, d.currency)}`,
+      })),
+    },
+    { key: 'amount', question: '¿Cuánto pagaste?', label: 'Monto', input: 'money' },
+    note,
+    date,
+  ];
+}
+
+/** Con hoy como fecha, salvo que ya venga otra. */
+export function startAnswers(kind: RecordKind, data: RecordData, answers: Answers = {}): Answers {
+  return { ...answers, [DATE_KEY[kind]]: answers[DATE_KEY[kind]] || data.today };
+}
+
+/** La siguiente pregunta: primero lo indispensable y después lo opcional. `null` cuando ya está todo. */
+export function nextStep(kind: RecordKind, answers: Answers, data: RecordData): Step | null {
+  const pending = stepsFor(kind, answers, data).filter((s) => answers[s.key] === undefined);
+  return pending.find((s) => !s.optional) ?? pending[0] ?? null;
+}
+
+/** Los datos indispensables que aún faltan. */
+export function missingRequired(kind: RecordKind, answers: Answers, data: RecordData): Step[] {
+  return stepsFor(kind, answers, data).filter((s) => !s.optional && !answers[s.key]);
+}
+
+export type Checked = { ok: true; value: string } | { ok: false; error: string };
+
+const isDate = (v: string) => {
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+    !Number.isNaN(t) &&
+    new Date(t).toISOString().slice(0, 10) === v
+  );
+};
+
+const WHOLE: Record<string, [number, number]> = {
+  installments_count: [2, 120],
+  term_months: [1, 360],
+  payment_day: [1, 31],
+};
+
+/** Revisa una respuesta antes de aceptarla, con los mismos límites de las pantallas. */
+export function checkAnswer(
+  kind: RecordKind,
+  step: Step,
+  raw: string,
+  answers: Answers,
+  data: RecordData,
+): Checked {
+  const value = raw.trim();
+  const fail = (error: string): Checked => ({ ok: false, error });
+  if (!value)
+    return step.optional ? { ok: true, value: '' } : fail('Necesito este dato para guardar.');
+
+  if (step.input === 'money') {
+    const amount = parseAmount(value);
+    if (amount === null || amount <= 0)
+      return fail('Escribe un monto mayor a 0, por ejemplo 12.50.');
+    if (kind === 'family_payment') {
+      const loan = data.familyLoans.find((l) => l.id === answers.loan_id);
+      if (loan && amount > loan.balance) {
+        return fail(
+          `El abono no puede pasar de lo que debe: ${money(loan.balance, loan.currency)}.`,
+        );
+      }
+    }
+    return { ok: true, value: String(amount) };
+  }
+  if (step.input === 'number') {
+    const n = Number(value.replace('%', '').replace(',', '.'));
+    if (!Number.isFinite(n) || n < 0) return fail('Escribe solo el número.');
+    const whole = WHOLE[step.key];
+    if (whole && (!Number.isInteger(n) || n < whole[0] || n > whole[1])) {
+      return fail(`Debe ser un número entero entre ${whole[0]} y ${whole[1]}.`);
+    }
+    if (step.key === 'interest_rate_monthly' && !(n > 0 && n <= 100))
+      return fail('La tasa debe ser mayor a 0.');
+    if (!whole && n > 100) return fail('Ese porcentaje es demasiado alto.');
+    return { ok: true, value: String(n) };
+  }
+  if (step.input === 'date') {
+    return isDate(value) ? { ok: true, value } : fail('Elige una fecha válida.');
+  }
+  if (step.input === 'choice') {
+    return step.choices?.some((c) => c.value === value)
+      ? { ok: true, value }
+      : fail('Elige una de las opciones.');
+  }
+  return { ok: true, value: value.slice(0, step.input === 'person' ? 100 : 500) };
+}
+
+/** Guarda una respuesta y borra las que dependían de ella y ya no valen. */
+export function applyAnswer(
+  kind: RecordKind,
+  answers: Answers,
+  key: string,
+  value: string,
+  data: RecordData,
+): Answers {
+  const next = { ...answers, [key]: value };
+  if (key === 'delivery_mode_id' || key === 'loan_id') {
+    delete next.origin;
+    delete next.destination_account_id;
+    if (key === 'loan_id') delete next.amount;
+    else {
+      delete next.installments_count;
+      delete next.interest_rate_annual;
+    }
+  }
+  if (key === 'pay' || key === 'origin' || (key === 'installments_count' && !value)) {
+    if (key !== 'installments_count' && !installmentCard(kind, next, data))
+      delete next.installments_count;
+    if (!next.installments_count) delete next.interest_rate_annual;
+  }
+  return next;
+}
+
+export function summarize(
+  kind: RecordKind,
+  answers: Answers,
+  data: RecordData,
+): { key: string; label: string; value: string }[] {
+  const currency = currencyOf(kind, answers, data);
+  const rows = stepsFor(kind, answers, data)
+    .filter((s) => answers[s.key])
+    .map((s) => {
+      const raw = answers[s.key]!;
+      const value =
+        s.input === 'money'
+          ? money(Number(raw), currency)
+          : (s.choices?.find((c) => c.value === raw)?.label ?? raw);
+      return { key: s.key, label: s.label, value };
+    });
+  if (kind === 'interest_payment') {
+    const loan = data.interestLoans.find((l) => l.id === answers.loan_id);
+    if (loan)
+      rows.splice(1, 0, {
+        key: 'amount',
+        label: 'Monto',
+        value: money(loan.amount, loan.currency),
+      });
+  }
+  return rows;
+}
+
+function currencyOf(kind: RecordKind, answers: Answers, data: RecordData): string {
+  const account = (id: string | undefined) => data.accounts.find((a) => a.id === id)?.currency;
+  const card = (id: string | undefined) => data.cards.find((c) => c.id === id)?.currency;
+  switch (kind) {
+    case 'expense': {
+      const [type, id] = (answers.pay ?? '').split(':');
+      return (type === 'card' ? card(id) : account(id)) ?? data.currency;
+    }
+    case 'family_loan':
+      return card(answers.origin) ?? account(answers.origin) ?? data.currency;
+    case 'family_payment':
+      return data.familyLoans.find((l) => l.id === answers.loan_id)?.currency ?? data.currency;
+    case 'interest_loan':
+      return account(answers.account_id) ?? data.currency;
+    case 'interest_payment':
+      return data.interestLoans.find((l) => l.id === answers.loan_id)?.currency ?? data.currency;
+    case 'debt_payment':
+      return data.debts.find((d) => d.id === answers.debt_id)?.currency ?? data.currency;
+  }
+}
+
+/**
+ * Los mismos campos que manda la pantalla de cada registro, para guardar con su acción y sus validaciones.
+ */
+export function toFields(
+  kind: RecordKind,
+  answers: Answers,
+  data: RecordData,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const put = (name: string, value: string | null | undefined) => {
+    if (value) out[name] = value;
+  };
+  const copy = (...names: string[]) => names.forEach((n) => put(n, answers[n]));
+  const currency = currencyOf(kind, answers, data);
+  const contact = answers.person?.startsWith('contact:')
+    ? data.contacts.find((c) => c.id === answers.person!.slice(8))
+    : undefined;
+
+  const installments = (purchaseDate: string) => {
+    const card = installmentCard(kind, answers, data);
+    if (!card || !answers.installments_count) return;
+    const rate = Number(answers.interest_rate_annual ?? 0);
+    put('installments_enabled', 'on');
+    put('installments_count', answers.installments_count);
+    put(
+      'first_billing_date',
+      card.cutDay ? proposedFirstBillingDate(purchaseDate, card.cutDay) : purchaseDate,
+    );
+    put('installments_kind', rate > 0 ? 'interest' : 'free');
+    if (rate > 0) put('interest_rate_annual', String(rate));
+  };
+
+  switch (kind) {
+    case 'expense': {
+      const [type, id] = (answers.pay ?? '').split(':');
+      put('payment_method', type);
+      put(type === 'card' ? 'card_id' : 'account_id', id);
+      put('currency', currency);
+      copy('amount', 'transaction_date', 'category_id', 'merchant_name', 'notes');
+      installments(answers.transaction_date!);
+      break;
+    }
+    case 'family_loan': {
+      if (contact) put('contact_id', contact.id);
+      else put('person_name', answers.person);
+      put('original_amount', answers.amount);
+      put('currency', currency);
+      const mode = modeOf(answers, data);
+      put('delivery_method', mode?.behavior);
+      put(usesCard(mode?.behavior) ? 'origin_card_id' : 'origin_account_id', answers.origin);
+      copy(
+        'delivery_date',
+        'delivery_mode_id',
+        'category_id',
+        'funded_by_debt_id',
+        'agreed_payment_date',
+        'relationship',
+        'notes',
+      );
+      installments(answers.delivery_date!);
+      break;
+    }
+    case 'family_payment':
+      copy('loan_id', 'amount', 'destination_account_id', 'payment_method', 'paid_at', 'notes');
+      break;
+    case 'interest_loan':
+      if (contact) put('contact_id', contact.id);
+      else put('borrower_name', answers.person);
+      put('currency', currency);
+      copy(
+        'principal',
+        'interest_rate_monthly',
+        'interest_type',
+        'late_fee_rate',
+        'term_months',
+        'start_date',
+        'payment_day',
+        'account_id',
+        'notes',
+      );
+      break;
+    case 'interest_payment': {
+      copy('loan_id', 'payment_date', 'notes');
+      const loan = data.interestLoans.find((l) => l.id === answers.loan_id);
+      put('amount', loan ? String(loan.amount) : undefined);
+      break;
+    }
+    case 'debt_payment':
+      copy('debt_id', 'amount', 'payment_date', 'notes');
+      break;
+  }
+  return out;
+}
+
+/** Por qué no se puede empezar este registro, o `null` si se puede. */
+export function blockedReason(kind: RecordKind, data: RecordData): string | null {
+  const noAccounts = 'Primero agrega una cuenta en la sección Cuentas.';
+  switch (kind) {
+    case 'expense':
+      return data.accounts.length + data.cards.length > 0 ? null : noAccounts;
+    case 'family_loan':
+      return data.accounts.length + creditCards(data).length > 0 && data.deliveryModes.length > 0
+        ? null
+        : noAccounts;
+    case 'family_payment':
+      if (data.familyLoans.length === 0) return 'No tienes préstamos pendientes de cobro.';
+      return data.accounts.length > 0 ? null : noAccounts;
+    case 'interest_loan':
+      return data.interestLoansLocked ? 'Los préstamos con interés son parte del plan Plus.' : null;
+    case 'interest_payment':
+      return data.interestLoans.length > 0 ? null : 'No tienes cuotas pendientes por cobrar.';
+    case 'debt_payment':
+      return data.debts.length > 0 ? null : 'No tienes deudas activas registradas.';
+  }
+}
