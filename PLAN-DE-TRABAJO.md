@@ -681,8 +681,9 @@ Pendiente, en orden sugerido:
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Revisar los salarios calculados con la tabla de renta anterior: abrir cada uno, «Calcular deducciones SV» y comparar con la boleta (usuario) | Haiku |
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
-| Encender el cobro: aviso de 30 días, 3 meses de cortesía y candados (`MD/FLOWFINANCE-SPEC.md` §6, «Encender el cobro») | Haiku |
-| Conectar Wompi: cuenta del comercio (usuario) y aviso de pago verificado que llame a `add_plus_months`; después PayPal, Pagadito o Bitcoin según la demanda. Con el contador, cuánto conservar los pagos | Fable/Opus |
+| Encender el cobro: aviso de 30 días, 3 meses de cortesía y candados (`docs/pagos.md` §7) | Haiku |
+| Trámites para cobrar: contador, cuenta de Banco Agrícola y afiliación a Wompi (usuario, `docs/pagos.md` §1) | Haiku |
+| Conectar Wompi (`docs/pagos.md` §6): pantalla y aviso de pago que llame a `add_plus_months`, comprobante, aviso de vencimiento y NIT en lo legal; después PayPal, Pagadito o Bitcoin según la demanda. Con el contador, cuánto conservar los pagos | Fable/Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 

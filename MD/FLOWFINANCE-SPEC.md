@@ -368,21 +368,10 @@ proyecto se pausa tras una semana sin uso.
 ### Cómo se cobra en El Salvador
 
 Plus se vende **por periodos prepagados**: cada pago confirmado, venga de donde venga, suma un mes o un año. Así ningún medio
-de pago obliga a usar cobro automático, que en casi todos está sin documentar o no existe.
+de pago obliga a usar cobro automático, y no hay renovación que requiera consentimiento.
 
-| Medio | Comisión | Lo verificado | Lo que falta confirmar |
-|---|---|---|---|
-| **Wompi (Banco Agrícola)**, el primero | 3.5 %, sin mensualidad | Enlace de pago con referencia propia y aviso firmado (HMAC-SHA256). Tiene enlaces recurrentes y una opción de pago en bitcoin | Si avisa cada cobro recurrente, cómo se cancela un solo suscriptor y qué pasa si la tarjeta falla |
-| Transferencia (Transfer365 o banco) | Sin costo entre bancos del país | Se puede usar desde hoy, anotando el pago a mano | No tiene aviso automático: alguien confirma cada pago |
-| PayPal | No verificada | Tiene suscripciones; El Salvador está en su lista de países y permite retirar a bancos locales | Comisiones y si las suscripciones funcionan con una cuenta salvadoreña |
-| Bitcoin (Blink o BTCPay) | Blink: 0.5 % al pasar a dólares. BTCPay: 0 %, con servidor propio | Avisos automáticos. Aceptarlo es voluntario desde 2025 | No hay cobro recurrente: solo periodos prepagados, mejor el anual |
-| Pagadito | US$0.25 + 5 % + impuesto | Anuncia pagos recurrentes; admite persona natural | Retiro y requisitos |
-| n1co | Según contrato | API y enlaces de pago | Comisión y cobro recurrente |
-| Paddle | 5 % + US$0.50 | Para vender fuera del país | Si aceptan esta app |
-| Stripe | — | El Salvador no está en su lista de países | — |
-
-La factura electrónica, el derecho de retracto y cuánto tiempo conservar el registro de los pagos van con el contador y el
-abogado. Hoy, al eliminar la cuenta, sus pagos anotados se borran con ella.
+Primero **Wompi** (3.5 %, sin mensualidad) y transferencia anotada a mano; PayPal, Pagadito, n1co o Bitcoin se agregan según
+la demanda. Comisiones, requisitos, trámites, obligaciones legales y pasos para cobrar: [`docs/pagos.md`](../docs/pagos.md).
 
 ### Etapa de sondeo, antes de cobrar
 
@@ -423,31 +412,7 @@ abogado. Hoy, al eliminar la cuenta, sus pagos anotados se borran con ella.
   La base también lo exige para crear préstamos e inversiones, cambiar inversiones, las condiciones de un préstamo y lo del
   módulo de renta. Exportar, enviar correos y el cupo de archivos solo se controlan en la app.
 
-### Encender el cobro
-
-En el SQL Editor de Supabase, en este orden:
-
-1. 30 días antes, avisar a los usuarios.
-2. El día que se empieza a cobrar, dar los 3 meses a quienes ya estaban (solo funciona una vez):
-
-   ```sql
-   select public.grant_launch_gift();
-   ```
-
-3. Después, poner los candados (con `false` se quitan):
-
-   ```sql
-   update public.app_flags set enabled = true where name = 'plus_locks';
-   ```
-
-Para anotar un pago recibido por transferencia (correo, número de comprobante, meses y monto):
-
-```sql
-select public.add_plus_months(id, 'transfer', 'COMPROBANTE-123', 1, 4.99)
-  from public.users where email = 'persona@ejemplo.com';
-```
-
-Antes de conectar un proveedor, añadirlo a la política de privacidad.
+Los pasos para encender el cobro y anotar pagos están en [`docs/pagos.md`](../docs/pagos.md) §7.
 
 Fuentes, consultadas el 2026-12-25 y 2026-12-26: [Wompi](https://wompi.sv/),
 [enlaces recurrentes de Wompi](https://docs.wompi.sv/metodos-api/crear-enlace-pago-recurrentes.md),
