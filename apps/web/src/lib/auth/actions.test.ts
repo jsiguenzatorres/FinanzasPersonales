@@ -153,7 +153,7 @@ describe('signUpAction', () => {
       signUpAction(formData({ email: 'user@test.com', password: 'password123', displayName: 'Juan Pérez' })),
     );
 
-    expect(url).toContain('/login?message=');
+    expect(url).toBe('/login?registro=1');
     expect(mockSupabase.auth.signUp).toHaveBeenCalledWith(
       expect.objectContaining({
         email: 'user@test.com',
@@ -161,6 +161,15 @@ describe('signUpAction', () => {
         options: expect.objectContaining({ data: { display_name: 'Juan Pérez' } }),
       }),
     );
+  });
+
+  it('responde igual si el correo ya tenía cuenta: no revela quién está registrado', async () => {
+    mockSupabase.auth.signUp.mockResolvedValue({
+      data: { user: { id: 'falso', identities: [] }, session: null },
+      error: null,
+    });
+    const url = await captureRedirect(() => signUpAction(formData(signUpFields)));
+    expect(url).toBe('/login?registro=1');
   });
 });
 

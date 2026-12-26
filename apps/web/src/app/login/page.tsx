@@ -11,7 +11,12 @@ import { passkeysEnabled } from '@/lib/auth/passkeys';
 // La casilla del CAPTCHA depende de la configuración del servidor, que se lee al responder.
 export const dynamic = 'force-dynamic';
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ registro?: string }>;
+}) {
+  const { registro } = await searchParams;
   const withPasskeys = await passkeysEnabled();
   return (
     <AuthShell
@@ -26,6 +31,20 @@ export default async function LoginPage() {
         </p>
       }
     >
+
+      {registro && (
+        <div role="status" className="space-y-2 rounded-xl border border-landing-ink/15 bg-landing-ink/5 p-4 text-sm text-landing-ink">
+          <p className="font-medium">Revisa tu correo</p>
+          <p>Te enviamos un enlace para confirmar tu cuenta. Ábrelo antes de iniciar sesión. Mira también en correo no deseado.</p>
+          <p>
+            ¿No llega en unos minutos? Es posible que ya tuvieras una cuenta con ese correo:{' '}
+            <Link href="/forgot-password" className="text-landing-terracotta underline">
+              crea una contraseña nueva
+            </Link>
+            .
+          </p>
+        </div>
+      )}
 
       <form action={signInAction} className="space-y-4">
         <AuthField
