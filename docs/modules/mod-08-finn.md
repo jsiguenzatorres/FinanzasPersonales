@@ -341,6 +341,10 @@ final opcional de lo que mueve dinero, Opus.
 
 ---
 
+**Ampliado (2026-12-26):** también **un ingreso** (queda como cobrado; en un salario pregunta, sin exigirlo, cuánto era antes
+de descuentos) y **una deuda nueva** (sin nombre se guarda como «tipo + acreedor»). Los tipos de ingreso y de deuda se eligen
+con botones y no se envían a la IA.
+
 ## 5.2 Resumen de hoy (2026-12-26)
 
 Tarjeta **«Tu resumen de hoy»** en Inicio: lo gastado ayer, cuánto queda del presupuesto (y por día), y los pagos y cobros

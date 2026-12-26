@@ -169,7 +169,8 @@ describe('sendDebtorStatements', () => {
     });
     await sendDebtorStatements(run);
     expect(mails.map((mail) => mail.to)).toEqual(['persona@ejemplo.com']);
-    expect(mails[0]!.html).not.toContain('999');
+    // El importe con decimales: «999» a secas puede salir al azar en un identificador del enlace de baja.
+    expect(mails[0]!.html).not.toContain('999.00');
   });
 
   it('los nombres no pueden meter código en el correo', async () => {

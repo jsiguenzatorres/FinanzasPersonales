@@ -63,7 +63,7 @@ export default async function FinnPage({
           <h1 className="font-display text-2xl">MiCartera</h1>
           <p className="text-sm text-muted-foreground">
             {role ? `${role} · ` : ''}
-            {recording ? 'Anota gastos, préstamos y abonos' : 'Pregúntale sobre tus finanzas reales'}
+            {recording ? 'Anota gastos, ingresos, préstamos y deudas' : 'Pregúntale sobre tus finanzas reales'}
           </p>
           {left !== null && (
             <Link href="/app/plan" className="text-xs text-ff-blue underline-offset-4 hover:underline">

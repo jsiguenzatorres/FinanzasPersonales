@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  debtCreateSchema,
+  incomeCreateSchema,
   familyLoanCreateSchema,
   familyLoanPaymentCreateSchema,
   loanPortfolioCreateSchema,
@@ -55,6 +57,12 @@ const data: RecordData = {
   ],
   debts: [{ id: uid(11), name: 'Crédito Cooperativa', balance: 900, currency: 'USD' }],
   interestLoansLocked: false,
+  incomeTypes: [
+    { id: uid(12), label: 'Ingreso laboral', behavior: 'salary' },
+    { id: uid(13), label: 'Freelance', behavior: 'freelance' },
+  ],
+  debtTypes: [{ id: uid(14), label: 'Préstamo personal' }],
+  creditors: [{ id: uid(15), name: 'Cooperativa Ejemplo' }],
 };
 
 /** Contesta en orden, como en la pantalla; lo que no está en `replies` se salta. */
@@ -270,5 +278,102 @@ describe('resultado de guardar', () => {
     expect(saveOutcome(null).type).toBe('error');
     expect(saveOutcome('/login')).toEqual({ type: 'login', path: '/login' });
     expect(savedPath('expense', 8)).toBe('/app/finn?modo=registrar&hecho=expense&n=8');
+  });
+});
+
+describe('ingresos y deudas nuevas', () => {
+  const numbers = (fields: Record<string, string>, ...names: string[]) => ({
+    ...fields,
+    ...Object.fromEntries(names.filter((n) => fields[n]).map((n) => [n, Number(fields[n])])),
+  });
+
+  it('un ingreso queda como lo pide la pantalla de Ingresos', () => {
+    const { answers, asked } = fill('income', {
+      amount: '850',
+      income_type_id: uid(12),
+      source_name: 'Empresa Ejemplo',
+      account_id: uid(1),
+      gross_amount: '1000',
+    });
+    expect(asked).toEqual([
+      'amount',
+      'income_type_id',
+      'source_name',
+      'account_id',
+      'gross_amount',
+      'notes',
+    ]);
+    const fields = toFields('income', answers, data);
+    expect(fields).toMatchObject({
+      net_amount: '850',
+      gross_amount: '1000',
+      is_collected: 'on',
+      currency: 'USD',
+    });
+    const parsed = incomeCreateSchema.safeParse({
+      ...numbers(fields, 'net_amount', 'gross_amount'),
+      type: 'salary',
+      is_collected: true,
+    });
+    expect(parsed.error?.issues).toBeUndefined();
+  });
+
+  it('solo el salario pregunta el monto antes de descuentos, y no puede ser menor', () => {
+    const answers = { amount: '850', income_type_id: uid(13), gross_amount: '900' };
+    expect(stepsFor('income', answers, data).map((s) => s.key)).not.toContain('gross_amount');
+    expect(toFields('income', answers, data).gross_amount).toBe('850');
+    const salary = { amount: '850', income_type_id: uid(12) };
+    const step = stepsFor('income', salary, data).find((s) => s.key === 'gross_amount')!;
+    expect(checkAnswer('income', step, '800', salary, data).ok).toBe(false);
+    expect(
+      applyAnswer('income', { ...salary, gross_amount: '900' }, 'amount', '950', data).gross_amount,
+    ).toBeUndefined();
+  });
+
+  it('una deuda nueva queda completa con lo indispensable', () => {
+    const { answers } = fill('new_debt', {
+      person: `contact:${uid(15)}`,
+      original_amount: '1200',
+      liability_type_id: uid(14),
+      interest_rate_annual: '0',
+    });
+    const fields = toFields('new_debt', answers, data);
+    expect(fields).toMatchObject({
+      contact_id: uid(15),
+      creditor: 'Cooperativa Ejemplo',
+      name: 'Préstamo personal Cooperativa Ejemplo',
+      current_balance: '1200',
+      interest_rate_annual: '0',
+      start_date: '2026-12-26',
+    });
+    expect(fields.next_payment_amount).toBeUndefined();
+    const parsed = debtCreateSchema.safeParse({
+      ...numbers(fields, 'original_amount', 'current_balance', 'interest_rate_annual'),
+      type: 'personal_loan',
+    });
+    expect(parsed.error?.issues).toBeUndefined();
+  });
+
+  it('de una frase toma lo que ya se dijo', () => {
+    const { kind, answers } = answersFromParsed(
+      {
+        kind: 'new_debt',
+        person: 'cooperativa ejemplo',
+        amount: 600,
+        monthly_rate: 2,
+        monthly_payment: 55,
+        months: 12,
+      },
+      data,
+    );
+    expect(kind).toBe('new_debt');
+    expect(answers).toMatchObject({
+      person: `contact:${uid(15)}`,
+      original_amount: '600',
+      interest_rate_annual: '24',
+      monthly_payment: '55',
+      term_months: '12',
+    });
+    expect(missingRequired(kind, answers, data).map((s) => s.key)).toEqual(['liability_type_id']);
   });
 });

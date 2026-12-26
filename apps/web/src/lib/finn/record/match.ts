@@ -80,6 +80,25 @@ export function answersFromParsed(
       set('merchant_name', parsed.merchant);
       break;
     }
+    case 'income': {
+      set('amount', parsed.amount);
+      set('source_name', parsed.person ?? parsed.merchant);
+      set('account_id', account?.id);
+      break;
+    }
+    case 'new_debt': {
+      const creditor = matchOne(parsed.person, data.creditors, (c) => c.name);
+      set('person', creditor ? `contact:${creditor.id}` : parsed.person);
+      set('original_amount', parsed.amount);
+      // Si la dijo al mes, se muestra al año para que la persona la revise.
+      set(
+        'interest_rate_annual',
+        parsed.annual_rate ?? (parsed.monthly_rate ? parsed.monthly_rate * 12 : null),
+      );
+      set('monthly_payment', parsed.monthly_payment);
+      set('term_months', parsed.months);
+      break;
+    }
     case 'family_loan':
     case 'interest_loan': {
       const contact = matchOne(parsed.person, data.contacts, (c) => c.name);
