@@ -6,6 +6,8 @@ import { savePlanFeedbackAction } from '@/lib/plans/feedback';
 import { readMonthUsage } from '@/lib/plans/usage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { locksOn } from '@/lib/plans/access';
+import { providersFor } from '@/lib/payments/access';
+import { PaymentsSection } from './payments-section';
 
 const ANSWERS = [
   { value: 'yes', label: 'Sí' },
@@ -28,6 +30,9 @@ export default async function PlanPage() {
     locksOn(supabase),
   ]);
 
+  const canPay = (await providersFor(profile?.is_superadmin === true)).length > 0;
+  // Con el cobro a la vista ya no tiene sentido decir que no se cobra.
+  const charging = locks || canPay;
   const plan = getPlanLimits(profile);
   // Con fecha solo si el Plus es pagado o regalado y sigue vigente; el que viene de `plan` no vence.
   const until =
@@ -83,16 +88,18 @@ export default async function PlanPage() {
         </CardContent>
       </Card>
 
+      <PaymentsSection supabase={supabase} userId={userId} canPay={canPay} />
+
       <Card className="animate-fade-in-up">
         <CardHeader>
-          <CardTitle className="text-base">{locks ? 'Plan Plus' : 'Acceso anticipado'}</CardTitle>
+          <CardTitle className="text-base">{charging ? 'Qué incluye Plus' : 'Acceso anticipado'}</CardTitle>
           <CardDescription>
-            {locks ? 'Cuesta $' : 'Hoy no se cobra nada y todos los módulos están abiertos. Más adelante habrá un plan Plus de $'}
+            {charging ? 'Cuesta $' : 'Hoy no se cobra nada y todos los módulos están abiertos. Más adelante habrá un plan Plus de $'}
             {PLANS.plus.priceMonthlyUsd} al mes o ${PLANS.plus.priceAnnualUsd} al año, con IVA incluido.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <p>Plus {locks ? 'tiene' : 'tendrá'} cupos más grandes y estas funciones:</p>
+          <p>Plus {charging ? 'tiene' : 'tendrá'} cupos más grandes y estas funciones:</p>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
             {PLUS_MODULES.map((m) => (
               <li key={m}>{m}</li>
@@ -101,7 +108,9 @@ export default async function PlanPage() {
           <p className="text-muted-foreground">
             {locks
               ? 'En Gratis, lo que ya registraste de estas funciones se conserva y lo puedes ver y borrar.'
-              : 'Te avisaremos 30 días antes de empezar a cobrar, y por usar la app desde ahora tendrás 3 meses de Plus sin costo. Nada de lo que registres se borra.'}
+              : canPay
+                ? 'Hoy todos los módulos están abiertos. Nada de lo que registres se borra.'
+                : 'Te avisaremos 30 días antes de empezar a cobrar, y por usar la app desde ahora tendrás 3 meses de Plus sin costo. Nada de lo que registres se borra.'}
           </p>
         </CardContent>
       </Card>

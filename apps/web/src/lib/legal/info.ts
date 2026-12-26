@@ -12,9 +12,11 @@ export interface LegalInfo {
   dpoName: string;
   dpoEmail: string;
   publishedOn: string;
+  /** Aparte: las páginas se publican sin él, pero sin NIT no se ofrece pagar. */
+  nit?: string;
 }
 
-const ENV: Record<keyof LegalInfo, string> = {
+const ENV: Record<Exclude<keyof LegalInfo, 'nit'>, string> = {
   name: 'LEGAL_NAME',
   address: 'LEGAL_ADDRESS',
   email: 'LEGAL_EMAIL',
@@ -27,14 +29,16 @@ const ENV: Record<keyof LegalInfo, string> = {
 /**
  * Versión de los textos. Al cambiar algo importante en ellos, cambiarla: la app vuelve a pedir la aceptación.
  */
-export const LEGAL_VERSION = '2026-12-25';
+export const LEGAL_VERSION = '2026-12-26';
 
 export const MINIMUM_AGE = 18;
 
 /** `null` mientras falte algún dato. */
 export function legalInfo(env: Record<string, string | undefined> = process.env): LegalInfo | null {
   const entries = Object.entries(ENV).map(([field, variable]) => [field, env[variable]?.trim() ?? '']);
-  return entries.every(([, value]) => value) ? (Object.fromEntries(entries) as unknown as LegalInfo) : null;
+  if (!entries.every(([, value]) => value)) return null;
+  const nit = env.LEGAL_NIT?.trim();
+  return { ...(Object.fromEntries(entries) as unknown as LegalInfo), ...(nit ? { nit } : {}) };
 }
 
 /** Dirección completa de la política, para los correos. `null` si todavía no está publicada. */

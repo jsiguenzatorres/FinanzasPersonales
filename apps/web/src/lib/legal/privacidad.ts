@@ -3,14 +3,17 @@ import { MINIMUM_AGE, type LegalInfo } from './info';
 const CAPTCHA_PROVIDER =
   '| Cloudflare (Turnstile) | En los formularios de acceso, comprobar que no eres un robot; recibe datos técnicos del navegador y la dirección IP | [cloudflare.com](https://www.cloudflare.com/privacypolicy/) |\n';
 
+const CARD_PROVIDER =
+  '| Wompi (Banco Agrícola, El Salvador) | Cobrar con tarjeta; recibe el monto y un número de pedido, y le das tus datos de pago directamente | [wompi.sv](https://wompi.sv/) |\n';
+
 /**
  * Política de privacidad y aviso de privacidad (arts. 7 y 24 del D.L. 144). Si la app empieza a enviar un dato nuevo, a
  * usar otro proveedor o a dar otro uso a la IA, se actualiza aquí en el mismo PR (pendientes en docs/legal/README.md).
  */
-export const privacyPolicy = (info: LegalInfo, { captcha = false } = {}) => `
+export const privacyPolicy = (info: LegalInfo, { captcha = false, cards = false } = {}) => `
 ## 1. Quién responde por tus datos
 
-${info.name}, con domicilio en ${info.address}, El Salvador. Correo: ${info.email}. Teléfono: ${info.phone}.
+${info.name}, con domicilio en ${info.address}, El Salvador${info.nit ? `, NIT ${info.nit}` : ''}. Correo: ${info.email}. Teléfono: ${info.phone}.
 
 Delegado de protección de datos: ${info.dpoName}, ${info.dpoEmail}.
 
@@ -20,6 +23,7 @@ Delegado de protección de datos: ${info.dpoName}, ${info.dpoEmail}.
 - **Si quieres decirlo**, si eres mujer u hombre: solo cambia el icono de MiCartera y puedes quitarlo en tu perfil.
 - **Tus finanzas, tal como las escribes o importas:** ingresos, gastos, cuentas, tarjetas, deudas, préstamos, inversiones, presupuestos, metas y viajes. No nos conectamos a tu banco y no pedimos claves bancarias ni números completos de tarjeta.
 - **Archivos:** fotos de recibos y comprobantes.
+- **Si pagas Plus:** fecha, monto, medio de pago y número de comprobante o transacción. No vemos ni guardamos el número de tu tarjeta.
 - **Personas a las que prestas o con las que compartes:** nombre, correo y lo que te deben.
 - **Lo que hablas con MiCartera**, nuestro asistente.
 - **Cuántas veces usas las funciones de inteligencia artificial**, para aplicar los cupos, y tu respuesta a la encuesta de planes.
@@ -33,6 +37,7 @@ Tus finanzas pueden revelar aspectos de tu vida privada. Las tratamos con el cui
 |---|---|
 | Llevar tus cuentas, calcular reportes y avisarte de pagos y límites | El servicio que nos pides |
 | Enviarte correos de acceso, avisos y tu reporte mensual | El servicio que nos pides; puedes apagar los reportes |
+| Cobrar Plus, enviarte el comprobante y avisarte antes de que termine | El servicio que nos pides |
 | Funciones con inteligencia artificial (sección 4) | Tu consentimiento |
 | Enviar recordatorios y estados de cuenta a quien te debe, si lo activas | Tu instrucción y el permiso de esa persona |
 | Proteger el servicio y corregir errores | Seguridad del servicio |
@@ -64,7 +69,7 @@ Usamos estos proveedores, que pueden tratar los datos fuera de El Salvador, sobr
 | Hostinger | Servidor de la app y copias de respaldo | [hostinger.com](https://www.hostinger.com/legal/privacy-policy) |
 | Resend | Envío de correos | [resend.com](https://resend.com/legal/privacy-policy) |
 | Have I Been Pwned | Al crear o cambiar tu contraseña, revisar que no esté filtrada; recibe solo 5 caracteres de una huella, nunca la contraseña | [haveibeenpwned.com](https://haveibeenpwned.com/Privacy) |
-${captcha ? CAPTCHA_PROVIDER : ''}| OpenRouter, con modelos de Anthropic y Google, solo con proveedores que no guardan ni entrenan con tus datos | Inteligencia artificial | [openrouter.ai](https://openrouter.ai/privacy) |
+${captcha ? CAPTCHA_PROVIDER : ''}${cards ? CARD_PROVIDER : ''}| OpenRouter, con modelos de Anthropic y Google, solo con proveedores que no guardan ni entrenan con tus datos | Inteligencia artificial | [openrouter.ai](https://openrouter.ai/privacy) |
 | Google, de forma directa, para los itinerarios, la voz y cuando el anterior falla | Inteligencia artificial | [google.com](https://policies.google.com/privacy) |
 | Open-Meteo | Clima de tus viajes; recibe el destino | [open-meteo.com](https://open-meteo.com/en/terms) |
 | CoinGecko | Precio de criptomonedas; recibe qué moneda se consulta | [coingecko.com](https://www.coingecko.com/en/privacy) |

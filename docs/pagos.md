@@ -20,7 +20,7 @@ No es asesoría legal ni tributaria. Los puntos de las secciones 2 y 3 los debe 
 | 2 | Tener cuenta en Banco Agrícola a tu nombre | Tú | ☐ |
 | 3 | Afiliarte a Wompi (sección 4.1) | Tú | ☐ |
 | 4 | Poner tus datos en las páginas de privacidad y términos ([`legal/README.md`](legal/README.md)) | Tú y abogado | ☐ |
-| 5 | Conectar Wompi a la app y probar en modo de desarrollo (sección 6) | Claude | ☐ |
+| 5 | Poner las llaves de Wompi en el servidor y probar en modo de desarrollo (sección 6) | Tú y Claude | ☐ |
 | 6 | Avisar a los usuarios 30 días antes | Tú | ☐ |
 | 7 | Encender el cobro (sección 7) | Tú | ☐ |
 
@@ -68,17 +68,17 @@ La factura electrónica se revisa en [factura.gob.sv](https://factura.gob.sv/con
 
 | Obligación | Artículo | En la app |
 |---|---|---|
-| Publicar nombre, **NIT**, dirección, teléfono y correo | LPC 21-A c · LCE 25 | Las páginas legales tienen los datos **menos el NIT** |
-| Términos con medios de pago, retracto y devolución de pagos | LPC 21-A d | Falta el apartado de cobro |
-| Mostrar el resumen y el total antes de pagar | LPC 21-B a · LCE 16 | Falta: va con la pantalla de pago |
-| Enviar el comprobante por correo | LCE 17 | Falta |
-| **Retracto de 8 días** y devolver el dinero en 15 | LPC 13-A | Falta escribir la regla |
-| Devolver el cobro si no se prestó el servicio o se cobró mal | LPC 13-D | Falta escribir la regla |
+| Publicar nombre, **NIT**, dirección, teléfono y correo | LPC 21-A c · LCE 25 | Listo: falta que escribas `LEGAL_NIT`. Sin él no se ofrece pagar |
+| Términos con medios de pago, retracto y devolución de pagos | LPC 21-A d | Listo (términos, apartado 7); que lo revise el abogado |
+| Mostrar el resumen y el total antes de pagar | LPC 21-B a · LCE 16 | Listo |
+| Enviar el comprobante por correo | LCE 17 | Listo |
+| **Retracto de 8 días** y devolver el dinero en 15 | LPC 13-A | Listo: botón «Pedir devolución» y aviso a ti |
+| Devolver el cobro si no se prestó el servicio o se cobró mal | LPC 13-D | Escrito en los términos |
 | Darse de baja con la misma facilidad; se hace efectiva en 10 días | LPC 13-B | Sin renovación automática no hay nada que cancelar |
 | **No renovar solo** sin consentimiento por escrito | LPC 4 o · 18 k | Se vende por periodos prepagados |
-| Avisar 30 días antes de que termine el contrato (⚠ en un plan de un mes coincide con la compra: preguntar al abogado) | LPC 13-B | Falta el correo de aviso |
-| Informar qué certifica la seguridad del sitio | LPC 21-A b | Falta en los términos |
-| Advertir que solo pague el titular de la tarjeta | LPC 21-A e | Falta en la pantalla de pago |
+| Avisar 30 días antes de que termine el contrato (⚠ en un plan de un mes coincide con la compra: preguntar al abogado) | LPC 13-B | Listo: 30 días antes en periodos largos y 7 en el de un mes |
+| Informar qué certifica la seguridad del sitio | LPC 21-A b | Listo (dice que no hay certificación de un tercero) |
+| Advertir que solo pague el titular de la tarjeta | LPC 21-A e | Listo |
 
 **Propuesta para el retracto** (confirmarla con el abogado): devolver el total a quien lo pida dentro de los 8 días, sin
 preguntas. La ley condiciona el retracto a que el servicio no se haya empezado a usar, pero con estos montos discutirlo cuesta
@@ -231,27 +231,56 @@ inactiva tras 90 días sin transacciones.
 
 ---
 
-## 6. Lo que hay que programar al conectar un proveedor
+## 6. Lo que ya está programado
 
-Ya está hecho: Plus por periodos, el registro de pagos que no suma dos veces el mismo cobro, los 3 meses de cortesía y los
-candados.
+Wompi y transferencia están listos y **apagados**: sin sus variables, la app no muestra nada de cobro.
 
-Falta, y lo hace Claude cuando tengas la cuenta:
+- **Tu plan** → pantalla de pago con resumen y total, historial y «Pedir devolución» durante 8 días.
+- **Aviso de Wompi** (`/api/pagos/wompi`): comprueba la firma, el monto y el pedido antes de activar Plus.
+- **Administración → Cobros** (`/app/admin/pagos`): aprobar o rechazar transferencias, devoluciones y una lista de lo que falta
+  configurar.
+- Comprobante por correo, aviso antes de que termine el periodo, y los términos y la política con lo del cobro.
 
-- Pantalla de pago con resumen, total y aviso del titular de la tarjeta.
-- Aviso de pago del proveedor, comprobando la firma, que llame a `add_plus_months`.
-- Comprobante por correo y aviso 30 días antes de que venza.
-- NIT en las páginas legales y apartado de cobro, retracto y devoluciones en los términos.
-- El proveedor en la política de privacidad.
-- Pruebas en el modo de desarrollo antes de cobrar de verdad.
+PayPal, Bitcoin con Blink, Pagadito y n1co **no** están programados. Cada uno es un módulo más, cuando decidas usarlo.
 
 ---
 
-## 7. Encender el cobro y anotar pagos
+## 7. Encender el cobro
 
-En el SQL Editor de Supabase. Requiere la migración `20261229000000_plus_periods_and_locks` aplicada.
+Requiere las migraciones `20261229000000_plus_periods_and_locks` y `20261230000000_payment_orders` aplicadas.
 
-**Encender**, en este orden:
+### Variables del servidor (`.env.production`)
+
+No las pegues en el chat. Al cambiarlas se recrea el contenedor.
+
+| Medio | Variables |
+|---|---|
+| Wompi | `WOMPI_APP_ID`, `WOMPI_API_SECRET` y, si quieres bitcoin en el mismo enlace, `WOMPI_ALLOW_BITCOIN=true` |
+| Transferencia | `TRANSFER_BANK`, `TRANSFER_ACCOUNT`, `TRANSFER_HOLDER`; opcionales `TRANSFER_ACCOUNT_TYPE`, `TRANSFER_PHONE` |
+| Avisos a ti | `PAYMENTS_ALERT_TO` |
+| Legal | las `LEGAL_*` y `LEGAL_NIT` |
+
+### Una línea en nginx (solo para Wompi)
+
+Wompi firma sus avisos en la cabecera `wompi_hash`. nginx descarta las cabeceras con guion bajo, así que en el bloque
+`http` de `/etc/nginx/nginx.conf` hace falta `underscores_in_headers on;` (vale para todos los sitios del servidor), seguido
+de `nginx -t` y recargar. Para comprobarlo, con Wompi ya configurado:
+
+```bash
+curl -s -X POST -H 'wompi_hash: prueba' https://finanzaspersonales.ianovatechsystems.com/api/pagos/wompi
+```
+
+Debe responder «Firma no válida». Si responde «Falta la cabecera», nginx la está descartando.
+
+### Probar antes de abrir
+
+Con las variables puestas, **solo un administrador** ve la opción de pagar. Deja el aplicativo de Wompi en modo de desarrollo y
+haz un pago de prueba: debe activarse tu Plus y llegarte el comprobante. Las transacciones de prueba de otras personas no
+activan nada.
+
+### Abrir
+
+En el SQL Editor de Supabase, en este orden:
 
 1. 30 días antes, avisar a los usuarios.
 2. El día que se empieza a cobrar, dar los 3 meses a quienes ya estaban (solo funciona una vez):
@@ -260,25 +289,21 @@ En el SQL Editor de Supabase. Requiere la migración `20261229000000_plus_period
    select public.grant_launch_gift();
    ```
 
-3. Después, poner los candados (con `false` se quitan):
+3. Poner los candados y mostrar el pago a todos (con `false` se quitan):
 
    ```sql
-   update public.app_flags set enabled = true where name = 'plus_locks';
+   update public.app_flags set enabled = true where name in ('plus_locks', 'payments_open');
    ```
 
-**Anotar un pago** por transferencia (número de comprobante, meses y monto):
+### Día a día
 
-```sql
-select public.add_plus_months(id, 'transfer', 'COMPROBANTE-123', 1, 4.99)
-  from public.users where email = 'persona@ejemplo.com';
-```
-
-**Devolver un pago:** devuelve el dinero y quita el tiempo a mano. Esto le quita **todo** el Plus que le quede. El pago queda
-anotado; guarda aparte el comprobante de la devolución.
-
-```sql
-update public.users set plus_until = now() where email = 'persona@ejemplo.com';
-```
+- **Transferencia:** te llega un correo; aprueba en Cobros **solo cuando veas el dinero en tu cuenta**.
+- **Devolución:** devuelve el dinero desde tu banco o el panel de Wompi y luego pulsa «Ya devolví el dinero». Se quita lo que
+  no se había usado cuando la pidieron.
+- **Un pago con tarjeta que no activó Plus:** búscalo en el panel de Wompi y apruébalo en Cobros, en «Intentos con tarjeta sin
+  confirmar», con el id de la transacción.
+- **Antes de borrar una cuenta**, revisa que no tenga una devolución o transferencia pendiente: sus registros se borran con
+  ella.
 
 ---
 

@@ -669,6 +669,7 @@ Corregido:
 - [x] CAPTCHA (Turnstile) en los formularios públicos, apagado hasta tener las claves (`docs/seguridad.md` §2)
 - [x] Candados de los módulos Plus, apagados (`MD/FLOWFINANCE-SPEC.md` §6)
 - [x] Plus por periodos prepagados, 3 meses de cortesía y candados también en la base (`MD/FLOWFINANCE-SPEC.md` §6)
+- [x] Cobro de Plus con Wompi y transferencia, apagado hasta poner las llaves: pantalla de pago, aviso firmado, Cobros, comprobante, vencimiento y devoluciones (`docs/pagos.md` §6)
 - [x] Planes Gratis y Plus: cupos mensuales, página de precios, pantalla «Tu plan» y encuesta (`MD/FLOWFINANCE-SPEC.md` §6)
 
 Pendiente, en orden sugerido:
@@ -683,7 +684,8 @@ Pendiente, en orden sugerido:
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
 | Encender el cobro: aviso de 30 días, 3 meses de cortesía y candados (`docs/pagos.md` §7) | Haiku |
 | Trámites para cobrar: contador, cuenta de Banco Agrícola y afiliación a Wompi (usuario, `docs/pagos.md` §1) | Haiku |
-| Conectar Wompi (`docs/pagos.md` §6): pantalla y aviso de pago que llame a `add_plus_months`, comprobante, aviso de vencimiento y NIT en lo legal; después PayPal, Pagadito o Bitcoin según la demanda. Con el contador, cuánto conservar los pagos | Fable/Opus |
+| Activar Wompi: llaves en el servidor, línea de nginx y prueba en modo de desarrollo (`docs/pagos.md` §7). Con el contador, cuánto conservar los pagos | Sonnet |
+| Otro medio de pago (PayPal, Blink, Pagadito o n1co) cuando se decida usarlo | Fable/Opus |
 
 ### Reportes: agrupar por fuente y categoría, tasa cero y exportar (2026-12-24)
 

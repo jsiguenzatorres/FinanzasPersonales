@@ -3313,6 +3313,60 @@ export type Database = {
           },
         ]
       }
+      plan_orders: {
+        Row: {
+          amount: number
+          claimed_reference: string | null
+          created_at: string
+          currency: string
+          id: string
+          months: number
+          note: string | null
+          payment_reference: string | null
+          provider: string
+          resolved_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          claimed_reference?: string | null
+          created_at?: string
+          currency?: string
+          id?: string
+          months: number
+          note?: string | null
+          payment_reference?: string | null
+          provider: string
+          resolved_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          claimed_reference?: string | null
+          created_at?: string
+          currency?: string
+          id?: string
+          months?: number
+          note?: string | null
+          payment_reference?: string | null
+          provider?: string
+          resolved_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_orders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_payments: {
         Row: {
           amount: number | null
@@ -3324,6 +3378,9 @@ export type Database = {
           months: number
           provider: string
           reference: string
+          refund_requested_at: string | null
+          refunded_at: string | null
+          reminded_at: string | null
           user_id: string
         }
         ComputedFields: never
@@ -3337,6 +3394,9 @@ export type Database = {
           months: number
           provider: string
           reference: string
+          refund_requested_at?: string | null
+          refunded_at?: string | null
+          reminded_at?: string | null
           user_id: string
         }
         Update: {
@@ -3349,6 +3409,9 @@ export type Database = {
           months?: number
           provider?: string
           reference?: string
+          refund_requested_at?: string | null
+          refunded_at?: string | null
+          reminded_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -4964,6 +5027,8 @@ export type Database = {
       grant_launch_gift: { Args: Record<PropertyKey, never>; Returns: number }
       plus_locked: { Args: Record<PropertyKey, never>; Returns: boolean }
       plus_locks_on: { Args: Record<PropertyKey, never>; Returns: boolean }
+      refund_plan_payment: { Args: { p_payment_id: string }; Returns: string }
+      settle_plan_order: { Args: { p_order_id: string; p_reference: string }; Returns: string }
       take_ai_use: {
         Args: { p_feature: string; p_max_day?: number; p_max_month: number }
         Returns: Json
