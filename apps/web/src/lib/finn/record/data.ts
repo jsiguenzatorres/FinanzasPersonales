@@ -31,6 +31,9 @@ export async function loadRecordData(
     { data: interestLoans },
     debts,
     locked,
+    incomeTypes,
+    debtTypes,
+    creditors,
   ] = await Promise.all([
     supabase.from('users').select('currency_default').eq('id', userId).single(),
     supabase
@@ -67,6 +70,9 @@ export async function loadRecordData(
       .is('deleted_at', null),
     fetchDebtOptions(supabase),
     isPlusLocked(supabase),
+    fetchCatalogOptions(supabase, 'income_type'),
+    fetchCatalogOptions(supabase, 'liability_type'),
+    fetchContactOptions(supabase, 'creditor'),
   ]);
 
   const paid = await Promise.all(
@@ -129,5 +135,12 @@ export async function loadRecordData(
     }),
     debts: debts.map((d) => ({ id: d.id, name: d.name, balance: d.balance, currency: d.currency })),
     interestLoansLocked: locked,
+    incomeTypes: incomeTypes.map((t) => ({
+      id: t.id,
+      label: t.label,
+      behavior: t.behavior ?? 'other',
+    })),
+    debtTypes: debtTypes.map((t) => ({ id: t.id, label: t.label })),
+    creditors: creditors.map((c) => ({ id: c.id, name: c.name })),
   };
 }

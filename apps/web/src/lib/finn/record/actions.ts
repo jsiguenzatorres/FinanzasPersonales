@@ -9,7 +9,8 @@ import {
   RECORD_KINDS,
 } from '@flowfinance/finn/prompts/parse-record';
 import { createExpenseAction } from '@/lib/expenses/actions';
-import { createDebtPaymentAction } from '@/lib/debts/actions';
+import { createDebtAction, createDebtPaymentAction } from '@/lib/debts/actions';
+import { createIncomeAction } from '@/lib/income/actions';
 import { createLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
 import { createLoanPortfolioPaymentAction } from '@/lib/loan-portfolio/payments';
 import { createFamilyLoanAction, createFamilyLoanPaymentAction } from '@/lib/loans/actions';
@@ -84,11 +85,13 @@ export async function understandRecordAction(text: string): Promise<UnderstandRe
 
 const SAVE: Record<RecordKind, (formData: FormData) => Promise<unknown>> = {
   expense: createExpenseAction,
+  income: createIncomeAction,
   family_loan: createFamilyLoanAction,
   family_payment: createFamilyLoanPaymentAction,
   interest_loan: createLoanPortfolioAction,
   interest_payment: createLoanPortfolioPaymentAction,
   debt_payment: createDebtPaymentAction,
+  new_debt: createDebtAction,
 };
 
 /**

@@ -39,6 +39,9 @@ export interface RecordData {
     due: string;
   }[];
   debts: { id: string; name: string; balance: number; currency: string }[];
+  incomeTypes: { id: string; label: string; behavior: string }[];
+  debtTypes: { id: string; label: string }[];
+  creditors: { id: string; name: string }[];
   /** Los préstamos con interés son de Plus cuando los candados están puestos. */
   interestLoansLocked: boolean;
 }
@@ -59,11 +62,13 @@ export interface Step {
 
 export const KIND_LABELS: Record<RecordKind, string> = {
   expense: 'Un gasto',
+  income: 'Un ingreso',
   family_loan: 'Un préstamo que hice',
   family_payment: 'Me abonaron un préstamo',
   interest_loan: 'Un préstamo con interés',
   interest_payment: 'Me pagaron una cuota',
   debt_payment: 'Pagué una deuda mía',
+  new_debt: 'Una deuda nueva mía',
 };
 
 const INTEREST_TYPES: Choice[] = [
@@ -101,6 +106,9 @@ const personChoices = (data: RecordData): Choice[] =>
   data.contacts.map((c) => ({ value: `contact:${c.id}`, label: c.name }));
 
 const creditCards = (data: RecordData) => data.cards.filter((c) => c.type === 'credit');
+
+const isSalary = (answers: Answers, data: RecordData) =>
+  data.incomeTypes.find((t) => t.id === answers.income_type_id)?.behavior === 'salary';
 
 function modeOf(answers: Answers, data: RecordData) {
   return data.deliveryModes.find((m) => m.id === answers.delivery_mode_id);
@@ -161,11 +169,13 @@ const dateStep = (key: string, label: string): Step => ({
 /** La fecha de cada registro: se llena con hoy y se cambia desde el resumen. */
 export const DATE_KEY: Record<RecordKind, string> = {
   expense: 'transaction_date',
+  income: 'income_date',
   family_loan: 'delivery_date',
   family_payment: 'paid_at',
   interest_loan: 'start_date',
   interest_payment: 'payment_date',
   debt_payment: 'payment_date',
+  new_debt: 'start_date',
 };
 
 /** Todos los datos de un registro, en el orden en que se preguntan. Cambia según lo ya contestado. */
@@ -207,6 +217,114 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
       ...installmentSteps(kind, answers, data),
       note,
       date,
+    ];
+  }
+
+  if (kind === 'income') {
+    const gross: Step[] = isSalary(answers, data)
+      ? [
+          {
+            key: 'gross_amount',
+            question: '¿Cuánto era antes de los descuentos?',
+            label: 'Antes de descuentos',
+            input: 'money',
+            optional: true,
+          },
+        ]
+      : [];
+    return [
+      { key: 'amount', question: '¿Cuánto recibiste?', label: 'Monto recibido', input: 'money' },
+      {
+        key: 'income_type_id',
+        question: '¿Qué tipo de ingreso es?',
+        label: 'Tipo',
+        input: 'choice',
+        choices: data.incomeTypes.map((t) => ({ value: t.id, label: t.label })),
+      },
+      {
+        key: 'source_name',
+        question: '¿De quién o de qué fue? (empresa, cliente, venta…)',
+        label: 'Origen',
+        input: 'text',
+      },
+      {
+        key: 'account_id',
+        question: '¿A qué cuenta entró?',
+        label: 'Cuenta',
+        input: 'choice',
+        choices: accountChoices(data),
+      },
+      ...gross,
+      note,
+      date,
+    ];
+  }
+
+  if (kind === 'new_debt') {
+    return [
+      {
+        key: 'person',
+        question: '¿A quién le debes?',
+        label: 'Acreedor',
+        input: 'person',
+        choices: data.creditors.map((c) => ({ value: `contact:${c.id}`, label: c.name })),
+      },
+      {
+        key: 'original_amount',
+        question: '¿De cuánto fue la deuda?',
+        label: 'Monto inicial',
+        input: 'money',
+      },
+      {
+        key: 'liability_type_id',
+        question: '¿Qué tipo de deuda es?',
+        label: 'Tipo',
+        input: 'choice',
+        choices: data.debtTypes.map((t) => ({ value: t.id, label: t.label })),
+      },
+      {
+        key: 'interest_rate_annual',
+        question: '¿Qué interés anual te cobran? Escribe 0 si no te cobran.',
+        label: 'Interés anual (%)',
+        input: 'number',
+      },
+      {
+        key: 'current_balance',
+        question: '¿Cuánto debes hoy? Si es lo mismo, sáltalo.',
+        label: 'Debes hoy',
+        input: 'money',
+        optional: true,
+      },
+      {
+        key: 'monthly_payment',
+        question: '¿Cuánto pagas al mes?',
+        label: 'Pago mensual',
+        input: 'money',
+        optional: true,
+      },
+      {
+        key: 'next_payment_date',
+        question: '¿Cuándo es el próximo pago?',
+        label: 'Próximo pago',
+        input: 'date',
+        optional: true,
+      },
+      {
+        key: 'term_months',
+        question: '¿A cuántos meses?',
+        label: 'Plazo en meses',
+        input: 'number',
+        optional: true,
+      },
+      {
+        key: 'name',
+        question: '¿Con qué nombre la guardo?',
+        label: 'Nombre',
+        input: 'text',
+        optional: true,
+      },
+      note,
+      dateStep(DATE_KEY[kind], 'Desde'),
     ];
   }
 
@@ -479,6 +597,9 @@ export function checkAnswer(
         );
       }
     }
+    if (step.key === 'gross_amount' && amount < Number(answers.amount ?? 0)) {
+      return fail('Antes de los descuentos no puede ser menos de lo que recibiste.');
+    }
     return { ok: true, value: String(amount) };
   }
   if (step.input === 'number') {
@@ -513,6 +634,13 @@ export function applyAnswer(
   data: RecordData,
 ): Answers {
   const next = { ...answers, [key]: value };
+  if (
+    kind === 'income' &&
+    key === 'amount' &&
+    Number(next.gross_amount || Infinity) < Number(value)
+  ) {
+    delete next.gross_amount;
+  }
   if (key === 'delivery_mode_id' || key === 'loan_id') {
     delete next.origin;
     delete next.destination_account_id;
@@ -566,6 +694,10 @@ function currencyOf(kind: RecordKind, answers: Answers, data: RecordData): strin
       const [type, id] = (answers.pay ?? '').split(':');
       return (type === 'card' ? card(id) : account(id)) ?? data.currency;
     }
+    case 'income':
+      return account(answers.account_id) ?? data.currency;
+    case 'new_debt':
+      return data.currency;
     case 'family_loan':
       return card(answers.origin) ?? account(answers.origin) ?? data.currency;
     case 'family_payment':
@@ -619,6 +751,40 @@ export function toFields(
       put('currency', currency);
       copy('amount', 'transaction_date', 'category_id', 'merchant_name', 'notes');
       installments(answers.transaction_date!);
+      break;
+    }
+    case 'income': {
+      put('net_amount', answers.amount);
+      // Sin descuentos anotados, lo recibido es el monto completo.
+      put('gross_amount', (isSalary(answers, data) && answers.gross_amount) || answers.amount);
+      put('currency', currency);
+      put('is_collected', 'on');
+      copy('income_type_id', 'source_name', 'account_id', 'income_date', 'notes');
+      break;
+    }
+    case 'new_debt': {
+      const creditor = answers.person?.startsWith('contact:')
+        ? data.creditors.find((c) => c.id === answers.person!.slice(8))
+        : undefined;
+      const creditorName = creditor?.name ?? answers.person ?? '';
+      const typeLabel =
+        data.debtTypes.find((t) => t.id === answers.liability_type_id)?.label ?? 'Deuda';
+      put('contact_id', creditor?.id);
+      put('creditor', creditorName);
+      put('name', answers.name || `${typeLabel} ${creditorName}`.slice(0, 150));
+      put('current_balance', answers.current_balance || answers.original_amount);
+      put('currency', currency);
+      if (answers.next_payment_date) put('next_payment_amount', answers.monthly_payment);
+      copy(
+        'original_amount',
+        'liability_type_id',
+        'interest_rate_annual',
+        'monthly_payment',
+        'next_payment_date',
+        'term_months',
+        'start_date',
+        'notes',
+      );
       break;
     }
     case 'family_loan': {
@@ -679,6 +845,11 @@ export function blockedReason(kind: RecordKind, data: RecordData): string | null
   switch (kind) {
     case 'expense':
       return data.accounts.length + data.cards.length > 0 ? null : noAccounts;
+    case 'income':
+      if (data.accounts.length === 0) return noAccounts;
+      return data.incomeTypes.length > 0 ? null : 'No tienes tipos de ingreso disponibles.';
+    case 'new_debt':
+      return data.debtTypes.length > 0 ? null : 'No tienes tipos de deuda disponibles.';
     case 'family_loan':
       return data.accounts.length + creditCards(data).length > 0 && data.deliveryModes.length > 0
         ? null

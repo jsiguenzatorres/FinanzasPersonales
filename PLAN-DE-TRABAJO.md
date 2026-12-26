@@ -715,7 +715,7 @@ Diseño en `docs/modules/mod-08-finn.md` §5.1.
 
 - [x] Registrar por botones, texto o voz: gastos, préstamos y abonos (Sonnet)
 - [ ] Probar la comprensión con frases reales de usuarios y ajustar (Haiku)
-- [ ] Sumar ingresos y deudas nuevas si se piden (Sonnet)
+- [x] Ingresos y deudas nuevas propias (2026-12-26, Sonnet)
 
 ### MOD-03 — Presupuesto híbrido
 - 3 modos: zero-based, flexible, 50/30/20
