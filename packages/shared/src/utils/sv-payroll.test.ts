@@ -27,4 +27,8 @@ describe('calculateSvPayrollDeductions', () => {
     expect(calculateSvPayrollDeductions(1000).isss).toBe(30);
     expect(calculateSvPayrollDeductions(2500).isss).toBe(30);
   });
+
+  it('la AFP no tiene tope', () => {
+    expect(calculateSvPayrollDeductions(10_000).afp).toBe(725);
+  });
 });

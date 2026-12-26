@@ -237,8 +237,11 @@ Cuando el usuario captura `type = 'salary'` y país = SV, app ofrece auto-calcul
 | Concepto | Tasa | Tope mensual (USD) |
 |---|---|---|
 | ISSS (salud) | 3% del salario | $1,000 |
-| AFP (pensión) | 7.25% del salario | $7,471.92 (sin confirmar) |
+| AFP (pensión) | 7.25% del salario | Sin tope |
 | Renta (ISR) | Tabla escalonada DGII | — |
+
+AFP sin tope: Ley Integral del Sistema de Pensiones (D. L. 614), arts. 14 y 16, no fija un máximo cotizable; AFP Crecer
+indica que se eliminó desde el devengue de enero de 2023. Comprobado el 2026-12-25. El tope del ISSS sigue en $1,000.
 
 Tabla ISR mensual SV (Decreto Ejecutivo 10 de 2025, vigente desde el 8 de mayo de 2025; **revisar cada enero**):
 | Tramo (USD) | % | Sobre exceso |

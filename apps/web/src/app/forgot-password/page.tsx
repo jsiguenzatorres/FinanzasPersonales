@@ -3,7 +3,11 @@ import { Mail } from 'lucide-react';
 import { requestPasswordResetAction } from '@/lib/auth/actions';
 import { AuthShell } from '@/components/auth-shell';
 import { AuthField } from '@/components/auth-field';
+import { CaptchaField } from '@/components/captcha/captcha-field';
 import { SubmitButton } from '@/components/submit-button';
+
+// La casilla del CAPTCHA depende de la configuración del servidor, que se lee al responder.
+export const dynamic = 'force-dynamic';
 
 export default function ForgotPasswordPage() {
   return (
@@ -30,6 +34,7 @@ export default function ForgotPasswordPage() {
           autoComplete="email"
           placeholder="tu@correo.com"
         />
+        <CaptchaField />
         <SubmitButton className="w-full rounded-full bg-landing-terracotta text-landing-cream hover:bg-landing-terracotta-deep">
           Enviar enlace
         </SubmitButton>

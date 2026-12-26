@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { portalAccessRequestSchema } from '@flowfinance/shared/schemas';
+import { CAPTCHA_FAILED, captchaSiteKey, captchaToken } from '@/lib/captcha/config';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { isRegisteredDebtorEmail } from '@/lib/portal/debtor';
@@ -21,6 +22,12 @@ export async function requestPortalAccessAction(formData: FormData) {
   }
 
   const email = parsed.data.email;
+
+  // Se pide a todos por igual: si solo fallara el envío a los deudores, el mensaje neutro escondería que no salió.
+  const token = captchaToken(formData);
+  if (captchaSiteKey() && !token) {
+    redirect('/portal?error=' + encodeURIComponent(CAPTCHA_FAILED));
+  }
 
   // Límite de intentos por correo y por IP. Ambos cuentan siempre, haya o no préstamos.
   const ip = clientIpFromHeaders(await headers());
@@ -48,6 +55,7 @@ export async function requestPortalAccessAction(formData: FormData) {
         shouldCreateUser: true,
         data: { portal_guest: true },
         emailRedirectTo: `${appUrl}/auth/callback?next=/portal/dashboard`,
+        ...(token && { captchaToken: token }),
       },
     });
 

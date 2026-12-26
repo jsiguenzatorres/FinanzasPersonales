@@ -102,8 +102,26 @@ Se configuran en el panel de Supabase (proyecto remoto) y la seguridad del porta
 | Authentication → Sign In / Providers → **Allow new users to sign up** | Activado | El portal crea la cuenta de invitado del deudor al enviar el primer enlace. |
 | Authentication → Sign In / Providers → Email → **Minimum password length** | **8** | Lo mismo que piden los formularios. Sin esto, quien llame a la API de Supabase directamente puede crear una clave de 6. Las contraseñas anteriores siguen entrando. La revisión de contraseñas filtradas de Supabase es solo del plan Pro; la hace la app (`lib/auth/leaked-password.ts`, Have I Been Pwned) al registrarse, al cambiarla y al crear una cuenta desde administración. No cubre llamadas directas a la API de Supabase, y si el servicio no responde, deja pasar. |
 | Authentication → Rate Limits | Revisar "emails sent per hour" | Segunda barrera tras el límite propio del portal. |
-| Authentication → Attack Protection → **CAPTCHA** | Recomendado (Turnstile o hCaptcha) | Frena formularios públicos automatizados. Hoy no está implementado en la app. |
+| Authentication → Attack Protection → **CAPTCHA** | Recomendado (Turnstile). **Activarlo solo después** de poner `TURNSTILE_SITE_KEY` en el servidor | Frena formularios públicos automatizados. La app ya está preparada: ver «Encender el CAPTCHA». |
 | Authentication → URL Configuration | Site URL y Redirect URLs del dominio de producción | Los enlaces de los correos vuelven a la app. |
+
+### Encender el CAPTCHA
+
+La app trae la casilla de Cloudflare Turnstile apagada en: iniciar sesión, crear cuenta, recuperar contraseña, portal del
+deudor y eliminar la cuenta. Supabase es quien comprueba la respuesta. **El orden importa:** si se activa en Supabase antes
+de que la app muestre la casilla, nadie puede iniciar sesión.
+
+1. En Cloudflare (gratis) → Turnstile → **Add widget**, modo *Managed*, con el dominio de la app. Da una clave del sitio
+   (pública) y una clave secreta.
+2. En el servidor, `TURNSTILE_SITE_KEY=<clave del sitio>` en `.env.production`, y recrear el contenedor
+   (`docker compose -f src/vps/docker-compose.shared.yml up -d --force-recreate --no-build web`). Comprobar que la casilla
+   aparece y que se puede iniciar sesión.
+3. En Supabase → Authentication → Attack Protection → activar CAPTCHA, proveedor *Turnstile*, y pegar la clave secreta.
+   No va en el repositorio ni en el servidor de la app.
+4. Probar iniciar sesión, recuperar contraseña y el portal.
+
+Para apagarlo, en orden inverso: primero en Supabase y después en el servidor. Con el CAPTCHA activo, las llamadas
+directas a la API de Supabase (guiones de prueba) también necesitan la respuesta.
 
 ### Comprobación de solo lectura
 

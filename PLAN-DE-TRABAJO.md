@@ -665,6 +665,8 @@ Corregido:
 - [x] Invitar a alguien: compartir el enlace de la app (`/app/invitar`)
 - [x] MiCartera con cara, a color según mujer u hombre (opcional, en Perfil) y botón flotante animado
 - [x] Contraseñas: mínimo de 8 también en Supabase y rechazo de las filtradas (`docs/seguridad.md`)
+- [x] AFP sin tope de cotización en la calculadora de salario (`mod-00-ingresos.md` §4.2)
+- [x] CAPTCHA (Turnstile) en los formularios públicos, apagado hasta tener las claves (`docs/seguridad.md` §2)
 - [x] Candados de los módulos Plus, apagados (`MD/FLOWFINANCE-SPEC.md` §6)
 - [x] Planes Gratis y Plus: cupos mensuales, página de precios, pantalla «Tu plan» y encuesta (`MD/FLOWFINANCE-SPEC.md` §6)
 
@@ -674,9 +676,9 @@ Pendiente, en orden sugerido:
 |---|---|
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
 | Publicar términos y privacidad (las páginas y el consentimiento ya están, ocultos): datos del responsable en el servidor y revisión legal (`docs/legal/README.md`) | Haiku (servidor) |
-| CAPTCHA en los formularios públicos (falta la clave de Turnstile o hCaptcha) | Opus |
+| Encender el CAPTCHA: crear las claves de Turnstile y seguir `docs/seguridad.md` §2 (la app ya trae la casilla, apagada) | Haiku |
 | Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
-| Confirmar el tope de AFP y revisar los ingresos ya calculados con la tabla anterior | Haiku |
+| Revisar los salarios calculados con la tabla de renta anterior: abrir cada uno, «Calcular deducciones SV» y comparar con la boleta (usuario) | Haiku |
 | Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
 | Encender los candados Plus (`PLUS_LOCKS=on`): al cobrar, con los 3 meses de cortesía resueltos | Opus |
 | Cobro con Wompi: cuenta del comercio (usuario), migración de `billing_*`, avisos de pago y cancelación | Fable/Opus |

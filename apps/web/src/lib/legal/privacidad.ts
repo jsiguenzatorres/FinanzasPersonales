@@ -1,10 +1,13 @@
 import { MINIMUM_AGE, type LegalInfo } from './info';
 
+const CAPTCHA_PROVIDER =
+  '| Cloudflare (Turnstile) | En los formularios de acceso, comprobar que no eres un robot; recibe datos técnicos del navegador y la dirección IP | [cloudflare.com](https://www.cloudflare.com/privacypolicy/) |\n';
+
 /**
  * Política de privacidad y aviso de privacidad (arts. 7 y 24 del D.L. 144). Si la app empieza a enviar un dato nuevo, a
  * usar otro proveedor o a dar otro uso a la IA, se actualiza aquí en el mismo PR (pendientes en docs/legal/README.md).
  */
-export const privacyPolicy = (info: LegalInfo) => `
+export const privacyPolicy = (info: LegalInfo, { captcha = false } = {}) => `
 ## 1. Quién responde por tus datos
 
 ${info.name}, con domicilio en ${info.address}, El Salvador. Correo: ${info.email}. Teléfono: ${info.phone}.
@@ -61,7 +64,7 @@ Usamos estos proveedores, que pueden tratar los datos fuera de El Salvador, sobr
 | Hostinger | Servidor de la app y copias de respaldo | [hostinger.com](https://www.hostinger.com/legal/privacy-policy) |
 | Resend | Envío de correos | [resend.com](https://resend.com/legal/privacy-policy) |
 | Have I Been Pwned | Al crear o cambiar tu contraseña, revisar que no esté filtrada; recibe solo 5 caracteres de una huella, nunca la contraseña | [haveibeenpwned.com](https://haveibeenpwned.com/Privacy) |
-| OpenRouter, con modelos de Anthropic y Google, solo con proveedores que no guardan ni entrenan con tus datos | Inteligencia artificial | [openrouter.ai](https://openrouter.ai/privacy) |
+${captcha ? CAPTCHA_PROVIDER : ''}| OpenRouter, con modelos de Anthropic y Google, solo con proveedores que no guardan ni entrenan con tus datos | Inteligencia artificial | [openrouter.ai](https://openrouter.ai/privacy) |
 | Google, de forma directa, para los itinerarios, la voz y cuando el anterior falla | Inteligencia artificial | [google.com](https://policies.google.com/privacy) |
 | Open-Meteo | Clima de tus viajes; recibe el destino | [open-meteo.com](https://open-meteo.com/en/terms) |
 | CoinGecko | Precio de criptomonedas; recibe qué moneda se consulta | [coingecko.com](https://www.coingecko.com/en/privacy) |
