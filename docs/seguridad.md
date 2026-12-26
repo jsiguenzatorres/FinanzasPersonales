@@ -78,7 +78,7 @@ Opcional, en Configuración → Verificación en dos pasos, con una aplicación 
 Llaves de acceso (WebAuthn) de Supabase, en Configuración → Seguridad. La app no guarda nada: Supabase tiene la clave pública
 y el dispositivo la privada. Código en `apps/web/src/lib/auth/` (`passkeys.ts`, `passkey-actions.ts`, `webauthn.ts`).
 
-- **Está apagado hasta encenderlo en Supabase** (§2). La app lee `passkeys_enabled` de `/auth/v1/settings` y lo recuerda 5
+- **Se enciende y se apaga en Supabase** (§2); en producción, encendido desde el 2026-12-26. La app lee `passkeys_enabled` de `/auth/v1/settings` y lo recuerda 5
   minutos; apagado, no aparece ni el botón ni la sección.
 - Reemplaza a la contraseña, **no al código**: quien activó los dos pasos todavía debe escribirlo. No hubo que tocar el
   middleware ni la base.
@@ -118,7 +118,7 @@ Se configuran en el panel de Supabase (proyecto remoto) y la seguridad del porta
 | Authentication → Sign In / Providers → Email → **Minimum password length** | **8** | Lo mismo que piden los formularios. Sin esto, quien llame a la API de Supabase directamente puede crear una clave de 6. Las contraseñas anteriores siguen entrando. La revisión de contraseñas filtradas de Supabase es solo del plan Pro; la hace la app (`lib/auth/leaked-password.ts`, Have I Been Pwned) al registrarse, al cambiarla y al crear una cuenta desde administración. No cubre llamadas directas a la API de Supabase, y si el servicio no responde, deja pasar. |
 | Authentication → Rate Limits | Revisar "emails sent per hour" | Segunda barrera tras el límite propio del portal. |
 | Authentication → Attack Protection → **CAPTCHA** | Recomendado (Turnstile). **Activarlo solo después** de poner `TURNSTILE_SITE_KEY` en el servidor | Frena formularios públicos automatizados. La app ya está preparada: ver «Encender el CAPTCHA». |
-| Authentication → **Passkeys** | Apagado. Para encenderlo: nombre `NovaCashtera`; *Relying Party ID* `finanzaspersonales.ianovatechsystems.com`; origen `https://finanzaspersonales.ianovatechsystems.com` | Permite entrar con huella o rostro. El *Relying Party ID* es el dominio exacto y no el principal, que comparten otras aplicaciones. **Si la app cambia de dominio, todos los dispositivos agregados dejan de servir** y cada persona debe agregarlos otra vez; la contraseña sigue funcionando. |
+| Authentication → **Passkeys** | **Encendido** (2026-12-26): nombre `NovaCashtera`; *Relying Party ID* `finanzaspersonales.ianovatechsystems.com`; origen `https://finanzaspersonales.ianovatechsystems.com` | Permite entrar con huella o rostro. El *Relying Party ID* es el dominio exacto y no el principal, que comparten otras aplicaciones. **Si la app cambia de dominio, todos los dispositivos agregados dejan de servir** y cada persona debe agregarlos otra vez; la contraseña sigue funcionando. |
 | Authentication → URL Configuration | Site URL y Redirect URLs del dominio de producción | Los enlaces de los correos vuelven a la app. |
 
 ### Encender el CAPTCHA

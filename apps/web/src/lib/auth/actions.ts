@@ -97,7 +97,9 @@ export async function signUpAction(formData: FormData) {
     await recordAcceptance(createSupabaseAdminClient(), data.user.id, formData.get('aiConsent') === 'on').catch(() => false);
   }
 
-  redirect('/login?message=' + encodeURIComponent('Revisa tu correo para confirmar tu cuenta.'));
+  // Si el correo ya tenía cuenta, Supabase responde igual y no envía nada. No se puede decir sin revelar qué correos están
+  // registrados: el aviso que queda en la página sirve para los dos casos.
+  redirect('/login?registro=1');
 }
 
 export async function signOutAction() {
