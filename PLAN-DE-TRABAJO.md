@@ -709,6 +709,14 @@ Mejoras propuestas, en orden de valor para el esfuerzo que piden:
 | 7 | Exportar el plan para salir de deudas ✅ 2026-12-24 | Llevar el calendario de pagos a Excel | Haiku |
 | 8 | Exportar pasivos manuales ✅ 2026-12-24 | Única lista de deudas que no tenía botón | Haiku |
 
+### MiCartera: modo «Registrar» (2026-12-26)
+
+Diseño en `docs/modules/mod-08-finn.md` §5.1.
+
+- [x] Registrar por botones, texto o voz: gastos, préstamos y abonos (Sonnet)
+- [ ] Probar la comprensión con frases reales de usuarios y ajustar (Haiku)
+- [ ] Sumar ingresos y deudas nuevas si se piden (Sonnet)
+
 ### MOD-03 — Presupuesto híbrido
 - 3 modos: zero-based, flexible, 50/30/20
 - Flujo de creación en 5 pasos según doc

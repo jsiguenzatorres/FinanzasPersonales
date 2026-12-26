@@ -315,6 +315,32 @@ Implementación de las tools: Edge Function `finn-execute-tool` que despacha seg
 
 ---
 
+## 5.1 Modo «Registrar» (2026-12-26)
+
+MiCartera tiene dos modos: **Preguntar** (el chat, solo lectura) y **Registrar** (guarda movimientos con confirmación).
+
+**Qué registra:** gasto (incluidas cuotas), préstamo a familiar o amigo (todas las modalidades de entrega), abono de ese
+préstamo, préstamo con interés, cobro de su cuota y pago de una deuda propia. Ingresos y deudas nuevas quedan fuera.
+
+**Cómo funciona:**
+
+1. El usuario toca un botón («Un gasto») o lo dice con sus palabras, escrito o por voz («gasté 12 en el súper»).
+2. Solo en el segundo caso se llama a la IA, **una vez**: devuelve qué se quiere registrar y los datos que se dijeron.
+   Los nombres (cuenta, tarjeta, persona, categoría) se cruzan en la app; el modelo nunca elige identificadores.
+3. La app pregunta lo que falta: primero lo indispensable, luego lo opcional (se puede saltar). Estas preguntas no
+   usan IA.
+4. Muestra el resumen y **solo guarda al confirmar**, con las mismas acciones y validaciones de las pantallas.
+
+**IA y costo:** la comprensión usa el modelo «rápido» de la app (Gemma 4 26B, con Haiku 5.5 de respaldo) y la voz el de
+audio (Gemini 2.5 Flash Lite), ambos ya probados (`docs/modelos-ia.md`). Al modelo solo van la frase, la fecha de hoy
+y los nombres de las categorías. Registrar con botones es gratis y sin límite; decirlo con tus palabras gasta un mensaje
+del cupo del mes. La voz mantiene su tope diario.
+
+**Qué modelo de Claude conviene para cada tarea:** programar flujos y pantalla, Sonnet; casos de prueba, Haiku; revisión
+final opcional de lo que mueve dinero, Opus.
+
+---
+
 ## 6. Modelo de datos
 
 ### 6.1 `finn_conversations` (ya definida migración 18)

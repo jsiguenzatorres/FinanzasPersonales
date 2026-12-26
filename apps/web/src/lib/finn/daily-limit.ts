@@ -9,6 +9,8 @@ const DAILY_LIMITS = {
   incomeType: { max: 40, label: 'sugerencias de tipo de ingreso' },
   receipt: { max: 60, label: 'lecturas de recibos' },
   voiceNote: { max: 40, label: 'notas de voz' },
+  // Una frase que no se entiende devuelve el cupo del mes: este tope evita repetirlas sin fin.
+  record: { max: 60, label: 'registros dictados' },
   listen: { max: 40, label: 'respuestas en audio' },
   subscriptions: { max: 5, label: 'análisis de suscripciones' },
   itinerary: { max: 10, label: 'itinerarios' },

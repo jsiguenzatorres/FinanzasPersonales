@@ -8,6 +8,9 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { VoiceMessageForm } from '@/components/finn/voice-message-form';
 import { AssistantMark } from '@/components/finn/assistant-mark';
 import { SpeakButton } from '@/components/finn/speak-button';
+import { RecordAssistant } from '@/components/finn/record-assistant';
+import { loadRecordData } from '@/lib/finn/record/data';
+import { KIND_LABELS, type RecordKind } from '@/lib/finn/record/flows';
 
 const SUGGESTED_QUESTIONS = [
   '¿Cuánto llevo gastado este mes?',
@@ -19,9 +22,10 @@ const SUGGESTED_QUESTIONS = [
 export default async function FinnPage({
   searchParams,
 }: {
-  searchParams: Promise<{ conversation_id?: string }>;
+  searchParams: Promise<{ conversation_id?: string; modo?: string; hecho?: string; n?: string }>;
 }) {
-  const { conversation_id: conversationId } = await searchParams;
+  const { conversation_id: conversationId, modo, hecho, n } = await searchParams;
+  const recording = modo === 'registrar';
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -48,6 +52,8 @@ export default async function FinnPage({
   }
 
   const canSpeak = Boolean(process.env.GOOGLE_CLOUD_TTS_CREDENTIALS);
+  const recordData = recording ? await loadRecordData(supabase, user!.id) : null;
+  const saved = hecho && Object.hasOwn(KIND_LABELS, hecho) ? KIND_LABELS[hecho as RecordKind] : null;
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-11.5rem)] max-w-2xl flex-col lg:h-[calc(100dvh-8rem)]">
@@ -55,7 +61,10 @@ export default async function FinnPage({
         <AssistantMark size={48} />
         <div>
           <h1 className="font-display text-2xl">MiCartera</h1>
-          <p className="text-sm text-muted-foreground">{role ? `${role} · ` : ''}Pregúntale sobre tus finanzas reales</p>
+          <p className="text-sm text-muted-foreground">
+            {role ? `${role} · ` : ''}
+            {recording ? 'Anota gastos, préstamos y abonos' : 'Pregúntale sobre tus finanzas reales'}
+          </p>
           {left !== null && (
             <Link href="/app/plan" className="text-xs text-ff-blue underline-offset-4 hover:underline">
               Te quedan {left} de {monthly} mensajes este mes
@@ -64,7 +73,28 @@ export default async function FinnPage({
         </div>
       </div>
 
+      <nav aria-label="Modo de MiCartera" className="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
+        {[
+          { href: '/app/finn', label: 'Preguntar', active: !recording },
+          { href: '/app/finn?modo=registrar', label: 'Registrar', active: recording },
+        ].map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            aria-current={tab.active ? 'page' : undefined}
+            className={`rounded-md py-1.5 text-center text-sm font-medium ${
+              tab.active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-card'
+            }`}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
 
+      {recordData ? (
+        <RecordAssistant key={n ?? 'nuevo'} data={recordData} canUseAi={aiEnabled !== false} saved={saved} />
+      ) : (
+        <>
       <div className="flex-1 space-y-3 overflow-y-auto">
         {aiEnabled === false && (
           <Card>
@@ -125,6 +155,8 @@ export default async function FinnPage({
       </div>
 
       {aiEnabled !== false && <VoiceMessageForm conversationId={conversationId ?? null} />}
+        </>
+      )}
     </div>
   );
 }
