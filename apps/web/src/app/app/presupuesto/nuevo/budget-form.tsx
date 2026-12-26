@@ -41,12 +41,21 @@ const MODES = [
   { value: '50_30_20', label: '50/30/20', description: 'Necesidades / deseos / ahorro.' },
 ];
 
+/** Lo que sobró el mes anterior, para ofrecer sumarlo a este. */
+export interface CarryOption {
+  month: string;
+  byCategory: Record<string, number>;
+  checked: boolean;
+}
+
 export function BudgetForm({
   categories,
   suggestedIncome,
   spaces,
   initialValues,
+  carry,
 }: {
+  carry?: CarryOption | null;
   categories: CategoryOption[];
   suggestedIncome: number;
   spaces: MySpace[];
@@ -61,6 +70,8 @@ export function BudgetForm({
   const [allocations, setAllocations] = useState<Record<string, string>>(
     initialValues?.allocations ?? {},
   );
+
+  const [rollover, setRollover] = useState(carry?.checked ?? false);
 
   // Grupos agregados desde este mismo formulario (se suman a los que llegaron del servidor).
   const [addedCategories, setAddedCategories] = useState<CategoryOption[]>([]);
@@ -117,6 +128,25 @@ export function BudgetForm({
             />
           </div>
 
+          {carry && (
+            <div className="space-y-1">
+              <input type="hidden" name="rollover_offered" value="1" />
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="rollover_unspent"
+                  className="h-4 w-4"
+                  checked={rollover}
+                  onChange={(e) => setRollover(e.target.checked)}
+                />
+                Sumar lo que sobró de {carry.month}
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Se suma al límite de cada categoría a la que le pongas un monto. Lo gastado de más no se descuenta.
+              </p>
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label>Asignación por categoría</Label>
             {mergeById(categories, addedCategories).map((c) => (
@@ -129,6 +159,11 @@ export function BudgetForm({
                   {c.avgSpent > 0 && (
                     <p className="text-xs text-muted-foreground">
                       Promedio 3 meses: ${c.avgSpent.toFixed(2)}
+                    </p>
+                  )}
+                  {carry && rollover && (carry.byCategory[c.id] ?? 0) > 0 && (
+                    <p className="text-xs text-ff-green">
+                      Sobró en {carry.month}: <span>${carry.byCategory[c.id]!.toFixed(2)}</span>
                     </p>
                   )}
                 </div>

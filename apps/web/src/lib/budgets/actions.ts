@@ -6,6 +6,7 @@ import { budgetCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createMonthBudget, previousBudget } from '@/lib/budgets/create';
 import { loadBudgetSpend } from '@/lib/budgets/spend';
+import { syncRollover } from '@/lib/budgets/rollover';
 import { periodOf, todayIn } from '@flowfinance/shared/utils';
 
 export async function createBudgetAction(formData: FormData) {
@@ -47,6 +48,8 @@ export async function createBudgetAction(formData: FormData) {
       mode: parsed.data.mode,
       total_income_expected: parsed.data.total_income_expected,
       collab_space_id: parsed.data.collab_space_id ?? null,
+      // En un espacio compartido no hay sobrantes: se calculan sobre el presupuesto personal.
+      rollover_unspent: !parsed.data.collab_space_id && formData.get('rollover_unspent') === 'on',
     },
     parsed.data.categories,
   );
@@ -58,7 +61,7 @@ export async function createBudgetAction(formData: FormData) {
 }
 
 /** Repite este mes las categorías y los montos del último presupuesto. */
-export async function copyPreviousBudgetAction() {
+export async function copyPreviousBudgetAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -82,7 +85,12 @@ export async function copyPreviousBudgetAction() {
   const failed = await createMonthBudget(
     supabase,
     user.id,
-    { mode: previous.mode, total_income_expected: previous.total_income_expected, currency: previous.currency },
+    {
+      mode: previous.mode,
+      total_income_expected: previous.total_income_expected,
+      currency: previous.currency,
+      rollover_unspent: formData.get('rollover_unspent') === 'on',
+    },
     previous.lines,
   );
   if (failed) redirect('/app/presupuesto?error=' + encodeURIComponent(failed));
@@ -184,19 +192,26 @@ export async function editBudgetAction(formData: FormData) {
 
   const totalAllocated = parsed.data.categories.reduce((sum, c) => sum + c.allocated_amount, 0);
 
-  const { error: updateError } = await supabase
+  const { data: saved, error: updateError } = await supabase
     .from('budgets')
     .update({
       mode: parsed.data.mode,
       total_income_expected: parsed.data.total_income_expected,
       total_allocated: totalAllocated,
       collab_space_id: parsed.data.collab_space_id ?? null,
+      // Solo si el formulario ofreció la casilla: si no la mostró, la opción se queda como estaba.
+      ...(formData.has('rollover_offered') && { rollover_unspent: formData.get('rollover_unspent') === 'on' }),
     })
-    .eq('id', budgetId);
+    .eq('id', budgetId)
+    .select('id, user_id, period_start, currency, rollover_unspent, collab_space_id')
+    .single();
 
   if (updateError) {
     redirect(`/app/presupuesto/${budgetId}/editar?error=` + encodeURIComponent(updateError.message));
   }
+
+  // Después de guardar: las categorías nuevas reciben su sobrante y, si se apagó la opción, todas vuelven a cero.
+  if (saved) await syncRollover(supabase, saved);
 
   revalidatePath('/app/presupuesto');
   revalidatePath('/app');

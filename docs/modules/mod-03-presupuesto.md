@@ -6,8 +6,12 @@
 > **Status:** Corazón operativo del MVP. Módulo con la lógica de negocio más compleja: 3 modos de presupuesto, rollover, semáforos, alertas.
 >
 > **Cómo está hecho (2026-12-26):** cada mes se puede repetir el presupuesto anterior con un toque (mismas categorías y montos). Al crear,
-> copiar o agregar una categoría se cuenta lo ya gastado en el mes (`lib/budgets/spend.ts`). El paso de sobrantes o sobregiros al mes
-> siguiente (rollover) todavía no está hecho.
+> copiar o agregar una categoría se cuenta lo ya gastado en el mes (`lib/budgets/spend.ts`).
+>
+> **Sobrantes (2026-12-26, `lib/budgets/rollover.ts`):** casilla «Sumar lo que sobró de <mes>», apagada por defecto y recordada para el
+> mes siguiente. Solo pasa lo no gastado de cada categoría del presupuesto personal del mes justo anterior (incluye lo que ya
+> arrastraba); el sobregiro no se descuenta. Se recalcula al abrir Presupuesto, por si se anotó un gasto atrasado. No crea el
+> presupuesto solo ni usa `pg_cron`: el CU-05 de abajo sigue siendo la idea original.
 
 ---
 

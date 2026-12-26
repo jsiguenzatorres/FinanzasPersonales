@@ -5,6 +5,8 @@ import { getMySpaces } from '@/lib/collab/get-my-spaces';
 import { fetchHiddenCategoryIds } from '@/lib/categories/hidden';
 import { withoutHidden } from '@/lib/categories/rules';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
+import { loadCarryOption } from '@/lib/budgets/carry';
+import { previousBudget } from '@/lib/budgets/create';
 import { addDays, periodStart, todayIn } from '@flowfinance/shared/utils';
 
 export default async function NewBudgetPage() {
@@ -62,9 +64,14 @@ export default async function NewBudgetPage() {
 
   const suggestedIncome = (monthIncomes ?? []).reduce((sum, i) => sum + i.net_amount, 0);
 
+  // Se ofrece marcada si el último presupuesto la usaba.
+  const monthStart = periodStart(today, 'month');
+  const previous = await previousBudget(supabase, user!.id, monthStart);
+  const carry = await loadCarryOption(supabase, user!.id, monthStart, 'USD', previous?.rollover_unspent ?? false);
+
   return (
     <div className="mx-auto max-w-lg">
-      <BudgetForm categories={categories} suggestedIncome={suggestedIncome} spaces={spaces} />
+      <BudgetForm categories={categories} suggestedIncome={suggestedIncome} spaces={spaces} carry={carry} />
     </div>
   );
 }

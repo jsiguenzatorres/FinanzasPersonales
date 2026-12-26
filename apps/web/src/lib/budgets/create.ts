@@ -1,13 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@flowfinance/shared/types';
 import { periodOf, todayIn } from '@flowfinance/shared/utils';
+import { syncRollover } from './rollover';
 import { loadBudgetSpend } from './spend';
 
 type Client = SupabaseClient<Database>;
 
 type BudgetHeader = Pick<
   Database['public']['Tables']['budgets']['Insert'],
-  'mode' | 'total_income_expected' | 'collab_space_id' | 'currency'
+  'mode' | 'total_income_expected' | 'collab_space_id' | 'currency' | 'rollover_unspent'
 >;
 
 export interface BudgetLine {
@@ -42,7 +43,7 @@ export async function createMonthBudget(
       total_allocated: lines.reduce((sum, line) => sum + line.allocated_amount, 0),
       rollover_overspent: true,
     })
-    .select('id')
+    .select('id, user_id, period_start, currency, rollover_unspent, collab_space_id')
     .single();
   if (error || !budget) return error?.message ?? 'Error al crear presupuesto';
 
@@ -58,6 +59,7 @@ export async function createMonthBudget(
     await supabase.from('budgets').delete().eq('id', budget.id);
     return linesError.message;
   }
+  if (budget.rollover_unspent) await syncRollover(supabase, budget);
   return null;
 }
 
@@ -65,7 +67,7 @@ export async function createMonthBudget(
 export async function previousBudget(supabase: Client, userId: string, monthStart: string) {
   const { data: budget } = await supabase
     .from('budgets')
-    .select('id, mode, total_income_expected, currency, period_start')
+    .select('id, mode, total_income_expected, currency, period_start, rollover_unspent')
     .eq('user_id', userId)
     .is('collab_space_id', null)
     .lt('period_end', monthStart)

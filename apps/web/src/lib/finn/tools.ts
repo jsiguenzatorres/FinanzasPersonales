@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import type { Database } from '@flowfinance/shared/types';
 import { addDays, movePeriod, periodOf, todayIn } from '@flowfinance/shared/utils';
+import { rolloverTotal } from '@/lib/budgets/rollover';
 
 function resolvePeriod(period: string): { start: string; end: string } {
   const today = todayIn(null);
@@ -84,18 +85,21 @@ export async function executeFinnTool(
 
       const { data: cats } = await supabase
         .from('budget_categories')
-        .select('spent_amount, status')
+        .select('spent_amount, rollover_amount, status')
         .eq('budget_id', budget.id);
 
       const totalSpent = (cats ?? []).reduce((sum, c) => sum + c.spent_amount, 0);
+
+      const carried = rolloverTotal(cats ?? []);
+      const limit = budget.total_allocated + carried;
 
       return {
         has_active_budget: true,
         mode: budget.mode,
         total_allocated: budget.total_allocated,
+        carried_from_last_month: carried,
         total_spent: totalSpent,
-        execution_pct:
-          budget.total_allocated > 0 ? Math.round((totalSpent / budget.total_allocated) * 100) : 0,
+        execution_pct: limit > 0 ? Math.round((totalSpent / limit) * 100) : 0,
         categories_over: (cats ?? []).filter((c) => c.status === 'over').length,
         categories_warning: (cats ?? []).filter((c) => c.status === 'warning').length,
       };
