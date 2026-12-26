@@ -107,7 +107,7 @@ function salaryParts(rows: readonly TaxIncomeRow[]) {
   const known = (own: readonly TaxIncomeRow[], type: Deduction['type']) =>
     sumMoney(own.flatMap((r) => (r.deductions ?? []).filter((d) => d.type === type).map((d) => d.amount)));
 
-  // Lo que trae su detalle se usa tal cual. En lo demás, el ISSS y la AFP se calculan por mes, porque sus topes son
+  // Lo que trae su detalle se usa tal cual. En lo demás, el ISSS y la AFP se calculan por mes, porque el tope del ISSS es
   // mensuales, y el resto de lo descontado se toma como renta.
   const months = new Map<string, TaxIncomeRow[]>();
   for (const row of rows) {

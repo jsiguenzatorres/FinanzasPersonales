@@ -3,7 +3,9 @@ import { roundMoney } from './money';
 /**
  * Cálculo de deducciones de planilla en El Salvador (empleado).
  * Renta: tabla mensual del Decreto Ejecutivo 10 de 2025, vigente desde el 8 de mayo de 2025 (exento hasta $550).
- * IMPORTANTE: revisar cada enero — las tasas y los topes pueden cambiar por reforma. El tope de AFP está sin confirmar.
+ * AFP: 7.25% de todo el salario. La Ley Integral del Sistema de Pensiones (D. L. 614, arts. 14 y 16) no fija un máximo
+ * cotizable; el tope anterior dejó de aplicarse en enero de 2023.
+ * IMPORTANTE: revisar cada enero — las tasas y el tope del ISSS pueden cambiar por reforma.
  *
  * Salida en USD.
  *
@@ -12,8 +14,7 @@ import { roundMoney } from './money';
 
 const ISSS_RATE = 0.03; // 3% empleado
 const ISSS_CAP_MONTHLY_USD = 1_000; // techo mensual cotizable
-const AFP_RATE = 0.0725; // 7.25% empleado
-const AFP_CAP_MONTHLY_USD = 7_471.92; // techo mensual cotizable
+const AFP_RATE = 0.0725; // 7.25% empleado, sin techo
 
 interface IsrBracket {
   min: number;
@@ -46,7 +47,7 @@ export interface SvPayrollResult {
 export function svSocialContributions(grossMonthly: number): { isss: number; afp: number } {
   return {
     isss: roundMoney(Math.min(grossMonthly, ISSS_CAP_MONTHLY_USD) * ISSS_RATE),
-    afp: roundMoney(Math.min(grossMonthly, AFP_CAP_MONTHLY_USD) * AFP_RATE),
+    afp: roundMoney(grossMonthly * AFP_RATE),
   };
 }
 

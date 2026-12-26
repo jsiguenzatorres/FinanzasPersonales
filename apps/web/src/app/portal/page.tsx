@@ -2,6 +2,7 @@ import { Mail } from 'lucide-react';
 import { requestPortalAccessAction } from '@/lib/portal/actions';
 import { AuthShell } from '@/components/auth-shell';
 import { AuthField } from '@/components/auth-field';
+import { CaptchaField } from '@/components/captcha/captcha-field';
 import { LegalLinks } from '@/components/legal/legal-links';
 import { SubmitButton } from '@/components/submit-button';
 
@@ -30,6 +31,7 @@ export default function PortalLoginPage() {
           autoComplete="email"
           placeholder="tu@correo.com"
         />
+        <CaptchaField />
         <SubmitButton className="w-full rounded-full bg-landing-terracotta text-landing-cream hover:bg-landing-terracotta-deep">
           Enviar enlace de acceso
         </SubmitButton>

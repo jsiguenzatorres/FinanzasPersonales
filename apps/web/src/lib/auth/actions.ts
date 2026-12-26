@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { loginSchema, signupSchema, forgotPasswordSchema, updatePasswordSchema } from '@flowfinance/shared/schemas';
+import { CAPTCHA_FAILED, captchaToken, isCaptchaError } from '@/lib/captcha/config';
 import { recordAcceptance } from '@/lib/legal/acceptance';
 import { legalInfo } from '@/lib/legal/info';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
@@ -17,6 +18,7 @@ function translateAuthError(message: string): string {
     'New password should be different from the old password.': 'Elige una contraseña distinta a la actual.',
     'Auth session missing!': 'El enlace venció o ya se usó. Solicita uno nuevo.',
   };
+  if (isCaptchaError(message)) return CAPTCHA_FAILED;
   return known[message] ?? message;
 }
 
@@ -31,7 +33,10 @@ export async function signInAction(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
+  const token = captchaToken(formData);
+  const { data, error } = await supabase.auth.signInWithPassword(
+    token ? { ...parsed.data, options: { captchaToken: token } } : parsed.data,
+  );
 
   if (error) {
     redirect('/login?error=' + encodeURIComponent(translateAuthError(error.message)));
@@ -70,12 +75,15 @@ export async function signUpAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
+  const token = captchaToken(formData);
+
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       data: { display_name: parsed.data.displayName },
       emailRedirectTo: `${appUrl}/auth/callback`,
+      ...(token && { captchaToken: token }),
     },
   });
 
@@ -108,9 +116,17 @@ export async function requestPasswordResetAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
-  await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+  const token = captchaToken(formData);
+
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: `${appUrl}/auth/callback?next=/reset-password`,
+    ...(token && { captchaToken: token }),
   });
+
+  // El CAPTCHA se comprueba antes de mirar la cuenta: avisar de su rechazo no revela si el correo existe.
+  if (error && isCaptchaError(error.message)) {
+    redirect('/forgot-password?error=' + encodeURIComponent(CAPTCHA_FAILED));
+  }
 
   // Mismo mensaje exista o no la cuenta — evita revelar qué correos están registrados.
   redirect(

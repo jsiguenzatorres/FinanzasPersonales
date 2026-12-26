@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Button, Card, CardContent, Input, Label } from '@flowfinance/ui';
+import { CaptchaField } from '@/components/captcha/captcha-field';
 import { SubmitButton } from '@/components/submit-button';
 import { DELETE_WORD } from '@/lib/account/confirm';
 import { deleteAccountAction } from '@/lib/account/delete';
@@ -64,6 +65,7 @@ export default async function DeleteAccountPage() {
               <Label htmlFor="confirm">Escribe {DELETE_WORD} para confirmar</Label>
               <Input id="confirm" name="confirm" autoComplete="off" autoCapitalize="characters" required />
             </div>
+            <CaptchaField />
             <SubmitButton variant="destructive">Eliminar mi cuenta para siempre</SubmitButton>
           </form>
         </CardContent>
