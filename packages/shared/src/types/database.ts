@@ -226,6 +226,25 @@ export type Database = {
           },
         ]
       }
+      app_flags: {
+        Row: {
+          enabled: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       alert_rules: {
         Row: {
           channels: NonNullable<Json>
@@ -3294,6 +3313,117 @@ export type Database = {
           },
         ]
       }
+      plan_orders: {
+        Row: {
+          amount: number
+          claimed_reference: string | null
+          created_at: string
+          currency: string
+          id: string
+          months: number
+          note: string | null
+          payment_reference: string | null
+          provider: string
+          resolved_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          claimed_reference?: string | null
+          created_at?: string
+          currency?: string
+          id?: string
+          months: number
+          note?: string | null
+          payment_reference?: string | null
+          provider: string
+          resolved_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          claimed_reference?: string | null
+          created_at?: string
+          currency?: string
+          id?: string
+          months?: number
+          note?: string | null
+          payment_reference?: string | null
+          provider?: string
+          resolved_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_orders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_payments: {
+        Row: {
+          amount: number | null
+          covers_from: string
+          covers_until: string
+          created_at: string
+          currency: string
+          id: string
+          months: number
+          provider: string
+          reference: string
+          refund_requested_at: string | null
+          refunded_at: string | null
+          reminded_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          covers_from: string
+          covers_until: string
+          created_at?: string
+          currency?: string
+          id?: string
+          months: number
+          provider: string
+          reference: string
+          refund_requested_at?: string | null
+          refunded_at?: string | null
+          reminded_at?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number | null
+          covers_from?: string
+          covers_until?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          months?: number
+          provider?: string
+          reference?: string
+          refund_requested_at?: string | null
+          refunded_at?: string | null
+          reminded_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_payments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_feedback: {
         Row: {
           created_at: string
@@ -4625,6 +4755,7 @@ export type Database = {
           onboarding_done: boolean
           phone: string | null
           plan: Database["public"]["Enums"]["plan_tier"]
+          plus_until: string | null
           privacy_mode: boolean
           tax_id: string | null
           tax_regime: string | null
@@ -4653,6 +4784,7 @@ export type Database = {
           onboarding_done?: boolean
           phone?: string | null
           plan?: Database["public"]["Enums"]["plan_tier"]
+          plus_until?: string | null
           privacy_mode?: boolean
           tax_id?: string | null
           tax_regime?: string | null
@@ -4680,6 +4812,7 @@ export type Database = {
           onboarding_done?: boolean
           phone?: string | null
           plan?: Database["public"]["Enums"]["plan_tier"]
+          plus_until?: string | null
           privacy_mode?: boolean
           tax_id?: string | null
           tax_regime?: string | null
@@ -4881,6 +5014,21 @@ export type Database = {
         }
         Returns: number
       }
+      add_plus_months: {
+        Args: {
+          p_amount?: number
+          p_months: number
+          p_provider: string
+          p_reference: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      grant_launch_gift: { Args: Record<PropertyKey, never>; Returns: number }
+      plus_locked: { Args: Record<PropertyKey, never>; Returns: boolean }
+      plus_locks_on: { Args: Record<PropertyKey, never>; Returns: boolean }
+      refund_plan_payment: { Args: { p_payment_id: string }; Returns: string }
+      settle_plan_order: { Args: { p_order_id: string; p_reference: string }; Returns: string }
       take_ai_use: {
         Args: { p_feature: string; p_max_day?: number; p_max_month: number }
         Returns: Json

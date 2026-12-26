@@ -39,6 +39,22 @@ describe('textos legales', () => {
   });
 });
 
+describe('cobro en los textos', () => {
+  it('los términos dicen precio, plazo de devolución y que no se renueva; el NIT sale si está', () => {
+    const terms = termsOfUse(legalInfo({ ...ENV, LEGAL_NIT: '0000-000000-000-0' })!);
+    for (const text of ['$4.99', '$39.99', '8 días', '15 días', 'No se renueva solo', 'NIT 0000-000000-000-0']) {
+      expect(terms).toContain(text);
+    }
+    expect(termsOfUse(legalInfo(ENV)!)).not.toContain('NIT');
+  });
+
+  it('la política nombra a Wompi solo si está configurado', () => {
+    const info = legalInfo(ENV)!;
+    expect(privacyPolicy(info)).not.toContain('wompi.sv');
+    expect(privacyPolicy(info, { cards: true })).toContain('wompi.sv');
+  });
+});
+
 describe('markdown', () => {
   it('separa listas, tablas y enlaces', () => {
     expect(parseBlocks('- uno\n- dos')).toEqual([{ kind: 'list', items: ['uno', 'dos'] }]);

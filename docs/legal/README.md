@@ -21,9 +21,12 @@ LEGAL_PHONE=
 LEGAL_DPO_NAME=
 LEGAL_DPO_EMAIL=
 LEGAL_PUBLISHED_ON=
+LEGAL_NIT=
 ```
 
-Mientras falte uno, las páginas responden 404, no hay enlaces y no se pide aceptar nada. Al estar todos: aparecen los enlaces
+`LEGAL_NIT` es aparte: las páginas salen sin él, pero sin NIT no se ofrece pagar.
+
+Mientras falte uno de los otros, las páginas responden 404, no hay enlaces y no se pide aceptar nada. Al estar todos: aparecen los enlaces
 (portada, portal y correos), el registro pide la aceptación y las cuentas que ya existen la ven al entrar. La casilla de la
 inteligencia artificial va aparte y sin marcar; quien no la marca queda con la IA apagada.
 

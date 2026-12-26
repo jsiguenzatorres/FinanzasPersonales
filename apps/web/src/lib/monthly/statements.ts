@@ -15,7 +15,7 @@ import { monthToSend, type MonthlyPeriod } from './period';
 import { logMail, type Admin, type MonthlyResult, type MonthlyRun } from './run';
 import { statementMail } from './statement-mail';
 import { todayIn } from '@flowfinance/shared/utils';
-import { plusLocked } from '@/lib/plans/access';
+import { locksOn, plusLocked } from '@/lib/plans/access';
 
 export interface StatementToSend {
   email: string;
@@ -92,7 +92,7 @@ async function sendForLender(
   const [{ data: owner }, { data: settings }] = await Promise.all([
     admin
       .from('users')
-      .select('email, display_name, timezone, deleted_at, plan, is_superadmin')
+      .select('email, display_name, timezone, deleted_at, plan, plus_until, is_superadmin')
       .eq('id', userId)
       .maybeSingle(),
     admin
@@ -102,7 +102,7 @@ async function sendForLender(
       .maybeSingle(),
   ]);
   const month = monthToSend(todayIn(owner?.timezone, run.now));
-  if (!owner || owner.deleted_at || !settings?.send_debtor_statements || !month || plusLocked(owner)) return;
+  if (!owner || owner.deleted_at || !settings?.send_debtor_statements || !month || plusLocked(owner, await locksOn(admin))) return;
 
   const loans = await loadStatementLoans(readAsOwner(admin, userId), userId);
   let budget = MAX_REMINDERS_PER_LENDER_PER_RUN;

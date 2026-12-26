@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { hasPlus } from '@flowfinance/shared/config';
 import { buildFinnSystemPrompt } from '@flowfinance/finn/prompts/system';
 import { FINN_TOOLS } from '@flowfinance/finn/tools/definitions';
 import { returnUse, takeQuota } from '@/lib/plans/usage';
@@ -36,11 +37,11 @@ export async function sendFinnMessageAction(formData: FormData) {
 
   const { data: profile } = await supabase
     .from('users')
-    .select('display_name, country, currency_default, plan, is_superadmin')
+    .select('display_name, country, currency_default, plan, plus_until, is_superadmin')
     .eq('id', user.id)
     .single();
 
-  const plan = profile?.plan ?? 'free';
+  const plan = hasPlus(profile) ? 'pro' : 'free';
   const back = (error: string) =>
     '/app/finn?' +
     (existingConversationId ? `conversation_id=${existingConversationId}&` : '') +

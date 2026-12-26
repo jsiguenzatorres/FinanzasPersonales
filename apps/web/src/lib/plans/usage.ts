@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PlanHolder } from '@flowfinance/shared/config';
 import type { Database } from '@flowfinance/shared/types';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { startOfMonth } from './month';
@@ -12,12 +13,12 @@ export type QuotaTake = { ok: true; useId: string | null } | { ok: false; error:
  */
 export async function takeQuota(
   supabase: SupabaseClient<Database>,
-  profile: { plan?: string | null; is_superadmin?: boolean | null } | null,
+  profile: (PlanHolder & { is_superadmin?: boolean | null }) | null,
   feature: QuotaFeature,
 ): Promise<QuotaTake> {
   if (profile?.is_superadmin) return { ok: true, useId: null };
 
-  const { month, day } = quotaFor(profile?.plan, feature);
+  const { month, day } = quotaFor(profile, feature);
   const { data, error } = await supabase.rpc('take_ai_use', {
     p_feature: feature,
     p_max_month: month,
@@ -30,7 +31,7 @@ export async function takeQuota(
     console.error('[cupos] take_ai_use:', error?.message);
     return { ok: false, error: 'No se pudo comprobar tu cupo. Intenta de nuevo en un momento.' };
   }
-  if (result.reached) return { ok: false, error: quotaError(profile?.plan, feature, result.reached) };
+  if (result.reached) return { ok: false, error: quotaError(profile, feature, result.reached) };
   return { ok: true, useId: result.id! };
 }
 

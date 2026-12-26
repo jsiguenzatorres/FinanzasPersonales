@@ -44,7 +44,7 @@ export async function scanReceiptAction(formData: FormData): Promise<ScanReceipt
 
   const { data: profile } = await supabase
     .from('users')
-    .select('plan, is_superadmin')
+    .select('plan, plus_until, is_superadmin')
     .eq('id', user.id)
     .single();
 

@@ -1,10 +1,12 @@
+import { PLANS } from '@flowfinance/shared/config';
+import { REFUND_DAYS } from '@/lib/payments/config';
 import { MINIMUM_AGE, type LegalInfo } from './info';
 
-/** Términos de uso. El apartado 7 se completa cuando exista el cobro (MD/FLOWFINANCE-SPEC.md §6). */
+/** Términos de uso. Lo del apartado 7 sigue a la Ley de Protección al Consumidor (docs/pagos.md §3). */
 export const termsOfUse = (info: LegalInfo) => `
 ## 1. Quién presta el servicio
 
-${info.name}, con domicilio en ${info.address}, El Salvador. Contacto: ${info.email}. Al crear una cuenta aceptas estos términos y la [política de privacidad](/privacidad).
+${info.name}, con domicilio en ${info.address}, El Salvador${info.nit ? `, NIT ${info.nit}` : ''}. Contacto: ${info.email}, teléfono ${info.phone}. Al crear una cuenta aceptas estos términos y la [política de privacidad](/privacidad).
 
 ## 2. Qué es y qué no es
 
@@ -40,7 +42,15 @@ No intentes entrar a cuentas ajenas, saltarte los límites, sobrecargar el servi
 
 ## 7. Planes y precios
 
-Hay un plan Gratis, con cupos mensuales y un límite diario en las funciones con inteligencia artificial, y un plan Plus de pago anunciado en la página de inicio. Hoy no se hace ningún cobro. Antes de cobrar publicaremos aquí el precio con IVA, la renovación, cómo cancelar, los reembolsos y la factura, y te avisaremos con 30 días.
+Hay un plan Gratis, con cupos mensuales y un límite diario en las funciones con inteligencia artificial, y un plan Plus de pago con cupos más grandes y más funciones. Mientras la app no te muestre la opción de pagar, no se cobra nada.
+
+- **Precio:** $${PLANS.plus.priceMonthlyUsd} por un mes o $${PLANS.plus.priceAnnualUsd} por un año. Es el total que pagas, y lo ves antes de confirmar.
+- **Cómo se paga:** por adelantado, con los medios que muestre la pantalla de pago, como tarjeta por medio de Wompi o transferencia bancaria. Paga solo con una tarjeta o cuenta a tu nombre.
+- **Entrega:** Plus se activa al confirmarse el pago; una transferencia se revisa a mano. Te enviamos el comprobante por correo.
+- **No se renueva solo:** no guardamos tu tarjeta ni hacemos cargos automáticos. Te avisamos antes de que termine el periodo; si no vuelves a pagar, pasas a Gratis y no pierdes lo registrado.
+- **Retracto y devolución:** puedes pedir la devolución del total dentro de los ${REFUND_DAYS} días de tu pago, desde Tu plan o escribiendo a ${info.email}. Devolvemos el dinero en un máximo de 15 días y se quita el tiempo de Plus de ese pago.
+- **Cobros equivocados:** si se te cobró de más, dos veces o no se activó Plus, escríbenos y lo corregimos o devolvemos el dinero.
+- **Seguridad:** la conexión viaja cifrada. El sitio no cuenta con una certificación de un tercero.
 
 ## 8. Disponibilidad
 

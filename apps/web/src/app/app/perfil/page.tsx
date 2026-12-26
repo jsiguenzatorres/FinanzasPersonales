@@ -18,7 +18,7 @@ export default async function ProfilePage() {
 
   const { data: profile } = await supabase
     .from('users')
-    .select('display_name, email, plan')
+    .select('display_name, email, plan, plus_until')
     .eq('id', user!.id)
     .single();
 
@@ -33,7 +33,7 @@ export default async function ProfilePage() {
           </div>
           <CardTitle className="text-base">Tu cuenta</CardTitle>
           <CardDescription>
-            {profile?.display_name} · {profile?.email} · Plan {getPlanLimits(profile?.plan).displayName}
+            {profile?.display_name} · {profile?.email} · Plan {getPlanLimits(profile).displayName}
           </CardDescription>
           <Link href="/app/plan" className="mt-2 w-fit text-sm text-ff-blue underline-offset-4 hover:underline">
             Ver tus cupos y los planes

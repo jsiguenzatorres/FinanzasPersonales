@@ -1,4 +1,4 @@
-import { getPlanLimits, PLANS } from '@flowfinance/shared/config';
+import { getPlanLimits, hasPlus, PLANS } from '@flowfinance/shared/config';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Label } from '@flowfinance/ui';
 import { SubmitButton } from '@/components/submit-button';
 import { PLUS_MODULES } from '@/lib/plans/features';
@@ -6,6 +6,8 @@ import { savePlanFeedbackAction } from '@/lib/plans/feedback';
 import { readMonthUsage } from '@/lib/plans/usage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { locksOn } from '@/lib/plans/access';
+import { providersFor } from '@/lib/payments/access';
+import { PaymentsSection } from './payments-section';
 
 const ANSWERS = [
   { value: 'yes', label: 'Sí' },
@@ -20,14 +22,23 @@ export default async function PlanPage() {
   } = await supabase.auth.getUser();
   const userId = user!.id;
 
-  const [{ data: profile }, used, { count: files }, { data: answer }] = await Promise.all([
-    supabase.from('users').select('plan, is_superadmin').eq('id', userId).single(),
+  const [{ data: profile }, used, { count: files }, { data: answer }, locks] = await Promise.all([
+    supabase.from('users').select('plan, plus_until, is_superadmin').eq('id', userId).single(),
     readMonthUsage(supabase, userId),
     supabase.from('attachments').select('id', { count: 'exact', head: true }).eq('user_id', userId),
     supabase.from('plan_feedback').select('would_pay, missed_feature').eq('user_id', userId).maybeSingle(),
+    locksOn(supabase),
   ]);
 
-  const plan = getPlanLimits(profile?.plan);
+  const canPay = (await providersFor(profile?.is_superadmin === true)).length > 0;
+  // Con el cobro a la vista ya no tiene sentido decir que no se cobra.
+  const charging = locks || canPay;
+  const plan = getPlanLimits(profile);
+  // Con fecha solo si el Plus es pagado o regalado y sigue vigente; el que viene de `plan` no vence.
+  const until =
+    profile?.plus_until && profile.plan === 'free' && hasPlus(profile)
+      ? new Date(profile.plus_until).toLocaleDateString('es-SV', { dateStyle: 'long', timeZone: 'America/El_Salvador' })
+      : null;
   const { limits } = plan;
   const quotas = [
     { label: 'Mensajes a MiCartera', used: used.message, max: limits.finnMessagesPerMonth },
@@ -47,6 +58,7 @@ export default async function PlanPage() {
             {profile?.is_superadmin
               ? 'Cuenta de administrador: sin cupos.'
               : 'Los cupos de mensajes, recibos e itinerarios se renuevan el día 1.'}
+            {until && ` Tienes Plus hasta el ${until}.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -76,25 +88,29 @@ export default async function PlanPage() {
         </CardContent>
       </Card>
 
+      <PaymentsSection supabase={supabase} userId={userId} canPay={canPay} />
+
       <Card className="animate-fade-in-up">
         <CardHeader>
-          <CardTitle className="text-base">{locksOn() ? 'Plan Plus' : 'Acceso anticipado'}</CardTitle>
+          <CardTitle className="text-base">{charging ? 'Qué incluye Plus' : 'Acceso anticipado'}</CardTitle>
           <CardDescription>
-            {locksOn() ? 'Cuesta $' : 'Hoy no se cobra nada y todos los módulos están abiertos. Más adelante habrá un plan Plus de $'}
+            {charging ? 'Cuesta $' : 'Hoy no se cobra nada y todos los módulos están abiertos. Más adelante habrá un plan Plus de $'}
             {PLANS.plus.priceMonthlyUsd} al mes o ${PLANS.plus.priceAnnualUsd} al año, con IVA incluido.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <p>Plus {locksOn() ? 'tiene' : 'tendrá'} cupos más grandes y estas funciones:</p>
+          <p>Plus {charging ? 'tiene' : 'tendrá'} cupos más grandes y estas funciones:</p>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
             {PLUS_MODULES.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
           <p className="text-muted-foreground">
-            {locksOn()
+            {locks
               ? 'En Gratis, lo que ya registraste de estas funciones se conserva y lo puedes ver y borrar.'
-              : 'Te avisaremos 30 días antes de empezar a cobrar, y por usar la app desde ahora tendrás 3 meses de Plus sin costo. Nada de lo que registres se borra.'}
+              : canPay
+                ? 'Hoy todos los módulos están abiertos. Nada de lo que registres se borra.'
+                : 'Te avisaremos 30 días antes de empezar a cobrar, y por usar la app desde ahora tendrás 3 meses de Plus sin costo. Nada de lo que registres se borra.'}
           </p>
         </CardContent>
       </Card>

@@ -59,6 +59,18 @@ export const PLANS: Record<'free' | 'plus', PlanDefinition> = {
 
 const PAID_TIERS: ReadonlySet<string> = new Set<PlanTier>(['starter', 'pro', 'elite']);
 
-export function getPlanLimits(plan: string | null | undefined): PlanDefinition {
-  return plan && PAID_TIERS.has(plan) ? PLANS.plus : PLANS.free;
+/** Lo que hace falta del perfil para saber su plan: `plan` (sin vencimiento) y `plus_until` (pagado o regalado). */
+export interface PlanHolder {
+  plan: string | null;
+  plus_until: string | null;
+}
+
+export function hasPlus(holder: PlanHolder | null | undefined, now: Date = new Date()): boolean {
+  if (!holder) return false;
+  if (holder.plan && PAID_TIERS.has(holder.plan)) return true;
+  return !!holder.plus_until && new Date(holder.plus_until).getTime() > now.getTime();
+}
+
+export function getPlanLimits(holder: PlanHolder | null | undefined): PlanDefinition {
+  return hasPlus(holder) ? PLANS.plus : PLANS.free;
 }
