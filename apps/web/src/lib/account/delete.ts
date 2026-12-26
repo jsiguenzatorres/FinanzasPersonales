@@ -1,9 +1,8 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
+import { checkPassword } from '@/lib/auth/check-password';
 import { needsSecondStep } from '@/lib/auth/second-step';
-import { CAPTCHA_FAILED, captchaToken, isCaptchaError } from '@/lib/captcha/config';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { DELETE_WORD } from './confirm';
@@ -13,19 +12,6 @@ const PAGE = '/app/configuracion/eliminar-cuenta';
 
 function fail(message: string): never {
   redirect(`${PAGE}?error=${encodeURIComponent(message)}`);
-}
-
-/** La contraseña se comprueba con un cliente aparte para no cambiar la sesión abierta. */
-async function checkPassword(email: string, password: string, token: string | undefined) {
-  const checker = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { error } = await checker.auth.signInWithPassword({
-    email,
-    password,
-    ...(token && { options: { captchaToken: token } }),
-  });
-  return error;
 }
 
 /** Elimina la cuenta de quien tiene la sesión abierta: archivos, datos y acceso. No se puede deshacer. */
@@ -45,10 +31,8 @@ export async function deleteAccountAction(formData: FormData) {
   if (String(formData.get('confirm') ?? '').trim().toUpperCase() !== DELETE_WORD) {
     fail(`Escribe ${DELETE_WORD} para confirmar.`);
   }
-  const wrong = await checkPassword(user.email, String(formData.get('password') ?? ''), captchaToken(formData));
-  if (wrong) {
-    fail(isCaptchaError(wrong.message) ? CAPTCHA_FAILED : 'La contraseña no es correcta.');
-  }
+  const wrong = await checkPassword(user.email, formData);
+  if (wrong) fail(wrong);
 
   const admin = createSupabaseAdminClient();
   const { data: profile, error: profileError } = await admin

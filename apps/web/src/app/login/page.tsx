@@ -3,13 +3,16 @@ import { Mail, Lock } from 'lucide-react';
 import { signInAction } from '@/lib/auth/actions';
 import { AuthShell } from '@/components/auth-shell';
 import { AuthField } from '@/components/auth-field';
+import { PasskeySignInButton } from '@/components/auth/passkey-sign-in-button';
 import { CaptchaField } from '@/components/captcha/captcha-field';
 import { SubmitButton } from '@/components/submit-button';
+import { passkeysEnabled } from '@/lib/auth/passkeys';
 
 // La casilla del CAPTCHA depende de la configuración del servidor, que se lee al responder.
 export const dynamic = 'force-dynamic';
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const withPasskeys = await passkeysEnabled();
   return (
     <AuthShell
       title="Inicia sesión"
@@ -55,6 +58,7 @@ export default function LoginPage() {
         <SubmitButton className="w-full rounded-full bg-landing-terracotta text-landing-cream hover:bg-landing-terracotta-deep">
           Iniciar sesión
         </SubmitButton>
+        {withPasskeys && <PasskeySignInButton />}
       </form>
     </AuthShell>
   );

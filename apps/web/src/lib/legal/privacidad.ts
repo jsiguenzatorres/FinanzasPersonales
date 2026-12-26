@@ -19,7 +19,7 @@ Delegado de protección de datos: ${info.dpoName}, ${info.dpoEmail}.
 
 ## 2. Qué datos guardamos
 
-- **Tu cuenta:** nombre, correo y contraseña. La contraseña se guarda cifrada de forma irreversible; no podemos verla.
+- **Tu cuenta:** nombre, correo y contraseña. La contraseña se guarda cifrada de forma irreversible; no podemos verla. Si activas entrar con huella o rostro, guardamos solo una clave pública de tu dispositivo: tu huella y tu rostro no salen de él.
 - **Si quieres decirlo**, si eres mujer u hombre: solo cambia el icono de MiCartera y puedes quitarlo en tu perfil.
 - **Tus finanzas, tal como las escribes o importas:** ingresos, gastos, cuentas, tarjetas, deudas, préstamos, inversiones, presupuestos, metas y viajes. No nos conectamos a tu banco y no pedimos claves bancarias ni números completos de tarjeta.
 - **Archivos:** fotos de recibos y comprobantes.
