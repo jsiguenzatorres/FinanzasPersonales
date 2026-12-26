@@ -9,6 +9,7 @@ import { PlusLockedProvider } from '@/components/plus/plus-context';
 import { locksOn, plusLocked } from '@/lib/plans/access';
 import { AssistantFab } from '@/components/finn/assistant-fab';
 import { AssistantLookProvider } from '@/components/finn/look-context';
+import { HideAmountsMarker } from '@/components/privacy/hide-amounts';
 import { lookFrom } from '@/lib/assistant/look';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -54,11 +55,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-h-screen flex-col lg:flex-row">
         <AppNav isSuperadmin={profile?.is_superadmin ?? false} />
         {/* El relleno de abajo deja que lo último de cada pantalla quede por encima del botón de MiCartera. */}
-        <main className="min-w-0 flex-1 p-6 pb-40 lg:pb-24">
+        <main data-private-scope="" className="min-w-0 flex-1 p-6 pb-40 lg:pb-24">
           <PlusLockedProvider locked={plusLocked(profile, await locksOn(supabase))}>{children}</PlusLockedProvider>
         </main>
         <AssistantFab />
         <InstallBanner />
+        <HideAmountsMarker />
       </div>
     </AssistantLookProvider>
   );

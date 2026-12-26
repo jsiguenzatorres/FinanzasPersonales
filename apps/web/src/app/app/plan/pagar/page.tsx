@@ -31,7 +31,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-show-amounts="">
       <h1 className="font-display text-2xl">Pagar Plus</h1>
 
       <div className="flex gap-2">
