@@ -38,6 +38,8 @@ const updateMock = vi.fn((payload: Record<string, unknown>) => {
 });
 const mockSupabase = {
   auth: { getUser: vi.fn() },
+  // Candados de Plus apagados.
+  rpc: async () => ({ data: false, error: null }),
   from: vi.fn(() => ({
     insert: insertMock,
     update: updateMock,

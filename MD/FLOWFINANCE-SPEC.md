@@ -367,14 +367,11 @@ proyecto se pausa tras una semana sin uso.
 
 ### Cómo se cobra en El Salvador
 
-| Opción | Comisión en $4.99 | Resultado |
-|---|---|---|
-| **Wompi (Banco Agrícola)** | 3.5 %, sin mensualidad: $0.17 | **Recomendada.** Su API tiene enlaces de pago recurrentes |
-| Paddle | 5 % + $0.50: $0.75 | Para vender fuera del país. Preguntar antes si aceptan esta app |
-| Stripe | — | El Salvador no está en su lista de países |
+Plus se vende **por periodos prepagados**: cada pago confirmado, venga de donde venga, suma un mes o un año. Así ningún medio
+de pago obliga a usar cobro automático, y no hay renovación que requiera consentimiento.
 
-Por confirmar con Wompi: si avisa cada cobro recurrente a la app, cómo se cancela por API y qué pasa si la tarjeta falla. El plan
-anual sería un pago único. La factura electrónica y el derecho de retracto van con el contador y el abogado.
+Primero **Wompi** (3.5 %, sin mensualidad) y transferencia anotada a mano; PayPal, Pagadito, n1co o Bitcoin se agregan según
+la demanda. Comisiones, requisitos, trámites, obligaciones legales y pasos para cobrar: [`docs/pagos.md`](../docs/pagos.md).
 
 ### Etapa de sondeo, antes de cobrar
 
@@ -401,22 +398,29 @@ anual sería un pago único. La factura electrónica y el derecho de retracto va
   El Salvador. Código en `apps/web/src/lib/plans/`.
 - **Tope diario contra el abuso:** `daily-limit.ts`, en memoria. Las notas de voz y el audio solo tienen este.
 - **Encuesta:** tabla `plan_feedback`, una respuesta por persona; el administrador ve los totales en la pantalla de usuarios.
-- **Candados de los módulos Plus:** escritos y **apagados**; se encienden con `PLUS_LOCKS=on` en el servidor, sin compilar
-  (`lib/plans/access.ts`). Con ellos, Gratis:
+- **Plus:** `users.plan` distinto de `free` lo da sin vencimiento; `users.plus_until` lo da hasta una fecha. Cada pago o regalo
+  queda en `plan_payments` y se anota con `add_plus_months`, que solo puede llamar el servidor y no suma dos veces la misma
+  referencia (la del cobro, no la del enlace ni la de la suscripción).
+- **Candados de los módulos Plus:** escritos y **apagados**; el interruptor es `app_flags.plus_locks` en la base. Con ellos,
+  Gratis:
   - no crea ni edita préstamos con interés ni inversiones; los ve y los puede borrar;
   - sigue anotando abonos, y puede apagar los recordatorios de un préstamo con interés;
   - no sube documentos del año, no adjunta desde los comprobantes ni marca gastos de la actividad; la calculadora de renta
     sigue libre;
   - no exporta a PDF ni Excel en ninguna pantalla; sus datos los descarga en Configuración → Mis datos;
   - no envía estados de cuenta a quienes le deben; su propio reporte mensual sigue.
-  El candado está en la app, no en la base: quien sepa usar la API de Supabase con su sesión podría saltárselo.
-- **Falta:** el cobro (las tablas `billing_*` están hechas para Stripe y piden una migración para Wompi) y los **3 meses de
-  Plus sin costo** a quien ya usaba la app: hay que resolverlo junto con el cobro, antes de encender los candados.
+  La base también lo exige para crear préstamos e inversiones, cambiar inversiones, las condiciones de un préstamo y lo del
+  módulo de renta. Exportar, enviar correos y el cupo de archivos solo se controlan en la app.
 
-Fuentes, consultadas el 2026-12-25: [Wompi](https://wompi.sv/),
+Los pasos para encender el cobro y anotar pagos están en [`docs/pagos.md`](../docs/pagos.md) §7.
+
+Fuentes, consultadas el 2026-12-25 y 2026-12-26: [Wompi](https://wompi.sv/),
 [enlaces recurrentes de Wompi](https://docs.wompi.sv/metodos-api/crear-enlace-pago-recurrentes.md),
 [Paddle](https://www.paddle.com/pricing), [Stripe](https://stripe.com/global), [Supabase](https://supabase.com/pricing.md),
-[OpenRouter](https://openrouter.ai/docs/faq), [Gemini](https://aistudio.google.com/docs/pricing).
+[OpenRouter](https://openrouter.ai/docs/faq), [Gemini](https://aistudio.google.com/docs/pricing),
+[avisos de Wompi](https://docs.wompi.sv/webhook/validar-webhook), [PayPal](https://developer.paypal.com/docs/subscriptions/),
+[Blink](https://dev.blink.sv/), [BTCPay](https://btcpayserver.org/), [Pagadito](https://www.pagadito.com/contenido/ACUERDOS_Y_CONDICIONES_DE_USO),
+[n1co](https://n1co.com/api/), [Transfer365](https://www.bcr.gob.sv/transfer-365/).
 
 ### Fuentes de ingreso adicionales (Fase 3)
 - Marketplace transparente (comisión solo cuando genuinamente conviene al usuario)

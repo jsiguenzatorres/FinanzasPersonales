@@ -63,6 +63,7 @@ export const MY_DATA = {
   billing_customers: 'user_id',
   billing_subscriptions: 'user_id',
   ai_usage: 'user_id',
+  plan_payments: 'user_id',
   plan_feedback: 'user_id',
   legal_acceptances: 'user_id',
   audit_log: 'user_id',
@@ -74,6 +75,7 @@ export const NOT_PERSONAL = [
   'currencies',
   'fx_rates',
   'billing_events',
+  'app_flags',
 ] as const satisfies readonly Table[];
 
 /** Tablas donde también van las filas del sistema (sin dueño), porque las propias apuntan a ellas. */

@@ -62,7 +62,7 @@ export async function generateTripItineraryAction(formData: FormData) {
   const limited = takeAiUse(user!.id, 'itinerary');
   if (limited) redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent(limited));
 
-  const { data: profile } = await supabase.from('users').select('plan, is_superadmin').eq('id', user!.id).single();
+  const { data: profile } = await supabase.from('users').select('plan, plus_until, is_superadmin').eq('id', user!.id).single();
   const quota = await takeQuota(supabase, profile, 'itinerary');
   if (!quota.ok) redirect(`/app/viajes/${tripId}?error=` + encodeURIComponent(quota.error));
 

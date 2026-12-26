@@ -1,4 +1,4 @@
-import { getPlanLimits } from '@flowfinance/shared/config';
+import { getPlanLimits, hasPlus } from '@flowfinance/shared/config';
 import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { ShieldCheck } from 'lucide-react';
@@ -11,7 +11,7 @@ export default async function AdminUsersPage() {
   const admin = createSupabaseAdminClient();
   const { data: users } = await admin
     .from('users')
-    .select('id, display_name, email, plan, is_superadmin, created_at')
+    .select('id, display_name, email, plan, plus_until, is_superadmin, created_at')
     .order('created_at', { ascending: false });
 
   const { data: feedback } = await admin
@@ -72,7 +72,10 @@ export default async function AdminUsersPage() {
                   <p className="truncate text-xs text-muted-foreground">{u.email}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-mono text-sm">{getPlanLimits(u.plan).displayName}</p>
+                  <p className="font-mono text-sm">{getPlanLimits(u).displayName}</p>
+                  {u.plan === 'free' && u.plus_until && hasPlus(u) && (
+                    <p className="text-xs text-muted-foreground">hasta {fmtDate(u.plus_until)}</p>
+                  )}
                   <p className="text-xs text-muted-foreground">{fmtDate(u.created_at)}</p>
                 </div>
               </div>

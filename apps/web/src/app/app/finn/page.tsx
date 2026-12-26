@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getPlanLimits } from '@flowfinance/shared/config';
+import { getPlanLimits, hasPlus } from '@flowfinance/shared/config';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { FINN_NAME_BY_PLAN } from '@flowfinance/finn/prompts/system';
 import { AI_SETTINGS_PATH, readAiEnabled } from '@/lib/finn/permission';
@@ -28,14 +28,14 @@ export default async function FinnPage({
   } = await supabase.auth.getUser();
 
   const [{ data: profile }, aiEnabled, used] = await Promise.all([
-    supabase.from('users').select('plan, is_superadmin').eq('id', user!.id).single(),
+    supabase.from('users').select('plan, plus_until, is_superadmin').eq('id', user!.id).single(),
     readAiEnabled(supabase, user!.id),
     readMonthUsage(supabase, user!.id),
   ]);
-  const monthly = getPlanLimits(profile?.plan).limits.finnMessagesPerMonth;
+  const monthly = getPlanLimits(profile).limits.finnMessagesPerMonth;
   const left = profile?.is_superadmin ? null : Math.max(0, monthly - used.message);
 
-  const role = FINN_NAME_BY_PLAN[profile?.plan ?? 'free'];
+  const role = FINN_NAME_BY_PLAN[hasPlus(profile) ? 'pro' : 'free'];
 
   let messages: Array<{ role: string; content: string | null }> = [];
   if (conversationId) {
