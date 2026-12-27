@@ -161,6 +161,14 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     préstamo, pago de tarjeta y cuenta de débito de una tarjeta nueva; también el nombre de la cuenta de débito en la lista y en la
     edición de tarjetas. La etiqueta se arma **en el servidor** (`withAccountLabels`): al navegador no llega el código completo.
     Sin migración nueva.
+- ✅ **Cuadrar saldo (hecho 2026-12-26, a pedido del usuario; modelo: Opus).** En Cuentas, cada tarjeta tiene «Cuadrar saldo»: se escribe
+  el saldo real y la app registra la diferencia como un movimiento, así el saldo lo sigue moviendo la base y siempre se puede explicar.
+  - Tipo del movimiento (`lib/accounts/reconcile.ts`): si hay de más, `adjustment`; si hay de menos, `transfer_out`, porque la base solo
+    admite montos positivos y `adjustment` siempre suma. Ninguno cuenta como gasto ni ingreso. Si la persona dice que fue un gasto
+    olvidado, se guarda como `expense` y sí cuenta. **Sin migración.**
+  - Los ajustes llevan `reference = 'balance_adjustment'`; en la misma pantalla se ven los últimos 5 y se pueden deshacer.
+  - No registra nada si ya cuadra o si el saldo cambió con la pantalla abierta; enviar dos veces el formulario no ajusta dos veces.
+  - Pendiente (Sonnet): conciliar contra el estado de cuenta marcando movimientos (`mod-02`, CU-06).
 
 ### MOD-04 — Gastos
 - Registro manual rápido (≤ 3 taps)

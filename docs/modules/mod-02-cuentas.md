@@ -131,7 +131,7 @@ Lista pre-poblada en UI (auto-completar `bank_name`):
 **Flujo:**
 1. Detalle de cuenta → "Ajustar saldo".
 2. Captura saldo real y opcionalmente razón ("Comisión bancaria no registrada").
-3. Sistema crea `transaction` con `kind = 'adjustment'`, monto = diferencia, descripción auto.
+3. Sistema crea `transaction` con monto = diferencia y descripción auto: `kind = 'adjustment'` si hay de más y `'transfer_out'` si hay de menos (el monto en la base siempre es positivo). ✅ Hecho en `/app/cuentas/[id]/cuadrar`; ver PLAN-DE-TRABAJO.md, MOD-02.
 4. Saldo se reconcilia.
 
 **Edge case:** Si diferencia > 5% del saldo, mostrar warning "Diferencia grande, ¿seguro?".

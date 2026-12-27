@@ -148,6 +148,9 @@ export default async function AccountsPage() {
 
                   <div className="flex flex-wrap gap-2 border-t border-border pt-3">
                     <Button asChild variant="outline" size="sm">
+                      <Link href={`/app/cuentas/${account.id}/cuadrar`}>Cuadrar saldo</Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
                       <Link href={`/app/cuentas/${account.id}/editar`}>Editar</Link>
                     </Button>
                     <form action={archiveAccountAction}>

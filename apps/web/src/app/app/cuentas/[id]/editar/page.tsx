@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   Card,
@@ -51,7 +52,11 @@ export default async function EditAccountPage({
           <CardTitle>Editar cuenta</CardTitle>
           <CardDescription>
             Moneda ({account.currency}) y saldo no son editables aquí — el saldo se calcula
-            automáticamente de tus movimientos.
+            automáticamente de tus movimientos. Si no coincide con tu banco,{' '}
+            <Link href={`/app/cuentas/${account.id}/cuadrar`} className="underline">
+              cuádralo aquí
+            </Link>
+            .
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
