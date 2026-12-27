@@ -15,6 +15,7 @@ import type { CatalogOption, ContactOption, DebtOption } from '@flowfinance/shar
 import { createFamilyLoanAction } from '@/lib/loans/actions';
 import { CatalogSelect } from '@/components/catalog-select';
 import { ContactSelect } from '@/components/contact-select';
+import { NoEmailNotice, SaveContactFields } from '@/components/save-contact-fields';
 import { DebtSelect } from '@/components/debt-select';
 import { InstallmentFields } from '@/components/installment-fields';
 import { SubmitButton } from '@/components/submit-button';
@@ -77,6 +78,9 @@ export function LoanForm({
   const [deliveryMethod, setDeliveryMethod] = useState(deliveryModes[0]?.behavior ?? 'cash');
   // Deudor elegido del directorio: sus datos se muestran y el servidor los lee del contacto; sin él se escriben a mano.
   const [contact, setContact] = useState<ContactOption | null>(null);
+  // Lo escrito a mano: para ofrecer guardar a esa persona o usar un contacto parecido.
+  const [personName, setPersonName] = useState('');
+  const [personEmail, setPersonEmail] = useState('');
   const [confirmedCashAdvance, setConfirmedCashAdvance] = useState(false);
   const [linkedAmount, setLinkedAmount] = useState(existingTransaction ? String(existingTransaction.amount) : '');
   // Monto, moneda, fecha y tarjeta se siguen aquí para ofrecer y calcular las cuotas sin intereses.
@@ -110,6 +114,7 @@ export function LoanForm({
             role="debtor"
             contacts={contacts}
             relationships={relationships}
+            value={contact?.id ?? ''}
             onChange={setContact}
           />
 
@@ -121,22 +126,31 @@ export function LoanForm({
               name="person_name"
               required
               readOnly={!!contact}
-              defaultValue={contact?.name ?? ''}
+              defaultValue={contact?.name ?? personName}
+              onChange={(e) => setPersonName(e.target.value)}
               placeholder="Nombre de la persona"
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="relationship">Relación (opcional)</Label>
-            <Input
-              key={contact?.id ?? 'manual-relationship'}
-              id="relationship"
-              name="relationship"
-              readOnly={!!contact}
-              defaultValue={contact?.relationship ?? ''}
-              placeholder="Hermano, prima, amigo..."
+          {contact ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="relationship">Parentesco</Label>
+              <Input
+                key={contact.id}
+                id="relationship"
+                readOnly
+                defaultValue={contact.relationship ?? ''}
+              />
+            </div>
+          ) : (
+            <CatalogSelect
+              kind="relationship"
+              name="contact_relationship_id"
+              label="Parentesco (opcional)"
+              options={relationships}
+              emptyLabel="Sin indicar"
             />
-          </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="person_email">Correo del deudor (opcional)</Label>
@@ -146,7 +160,8 @@ export function LoanForm({
               name="person_email"
               type="email"
               readOnly={!!contact}
-              defaultValue={contact?.email ?? ''}
+              defaultValue={contact?.email ?? personEmail}
+              onChange={(e) => setPersonEmail(e.target.value)}
               placeholder="correo@ejemplo.com"
             />
             {contact && (
@@ -167,7 +182,18 @@ export function LoanForm({
               />
               Enviarle recordatorios de pago y su estado de cuenta mensual
             </label>
+            <NoEmailNotice contact={contact} name={personName} email={personEmail} />
           </div>
+
+          {!contact && (
+            <SaveContactFields
+              role="debtor"
+              contacts={contacts}
+              name={personName}
+              email={personEmail}
+              onUse={setContact}
+            />
+          )}
 
           {isRetroactive ? (
             <>

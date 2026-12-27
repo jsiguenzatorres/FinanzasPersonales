@@ -10,6 +10,7 @@ import {
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
 import { resolveContact } from '@/lib/contacts/queries';
+import { saveNewContact } from '@/lib/contacts/save-new';
 import { resolveDebt } from '@/lib/debts/queries';
 import {
   cancelPlansOfTransaction,
@@ -25,6 +26,7 @@ const CONTACT_ERROR =
   'El contacto elegido no existe, está oculto o no es un deudor. Elige otro o escribe los datos a mano.';
 const DEBT_ERROR =
   'El crédito elegido no existe o ya no está activo. Elige otro o déjalo en «con mi propio dinero».';
+const RELATIONSHIP_ERROR = 'El parentesco elegido no existe o está oculto. Elige otro de la lista.';
 const CATEGORY_ERROR = 'La categoría de destino elegida no existe o está oculta. Elige otra de la lista.';
 
 function textOf(value: FormDataEntryValue | null): string | null {
@@ -57,9 +59,20 @@ export async function createFamilyLoanAction(formData: FormData) {
   const contact = contactId ? await resolveContact(supabase, contactId, 'debtor') : null;
   if (contactId && !contact) redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(CONTACT_ERROR));
 
+  // Escrito a mano, el parentesco sale del catálogo; MiCartera manda su nombre en `relationship`.
+  const relationshipId = contact ? null : textOf(formData.get('contact_relationship_id'));
+  const relationship = relationshipId
+    ? await resolveCatalogItem(supabase, 'relationship', relationshipId)
+    : null;
+  if (relationshipId && !relationship) {
+    redirect('/app/prestamos/nuevo?error=' + encodeURIComponent(RELATIONSHIP_ERROR));
+  }
+
   const raw = {
     person_name: contact ? contact.name.slice(0, 100) : formData.get('person_name'),
-    relationship: contact ? (contact.relationship ?? undefined) : formData.get('relationship') || undefined,
+    relationship: contact
+      ? (contact.relationship ?? undefined)
+      : relationship?.label || formData.get('relationship') || undefined,
     person_email: contact ? (contact.email ?? undefined) : formData.get('person_email') || undefined,
     original_amount: Number(formData.get('original_amount')),
     currency: formData.get('currency'),
@@ -181,10 +194,19 @@ export async function createFamilyLoanAction(formData: FormData) {
     }
   }
 
+  const linkedContactId =
+    contact?.id ??
+    (await saveNewContact(supabase, user.id, formData, {
+      role: 'debtor',
+      name: parsed.data.person_name,
+      email: parsed.data.person_email,
+      relationship: parsed.data.relationship,
+    }));
+
   const { error: loanError } = await supabase.from('family_loans').insert({
     user_id: user.id,
     person_name: parsed.data.person_name,
-    contact_id: contact?.id ?? null,
+    contact_id: linkedContactId,
     relationship: parsed.data.relationship ?? null,
     person_email: parsed.data.person_email || null,
     original_amount: parsed.data.original_amount,

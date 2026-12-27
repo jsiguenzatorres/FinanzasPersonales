@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label
 import { BadgePercent } from 'lucide-react';
 import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
 import { ContactSelect } from '@/components/contact-select';
+import { NoEmailNotice, SaveContactFields } from '@/components/save-contact-fields';
 import { SubmitButton } from '@/components/submit-button';
 import { createLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
 import { todayIn } from '@flowfinance/shared/utils';
@@ -28,6 +29,9 @@ export function LoanPortfolioForm({
   const today = todayIn(null);
   // Deudor elegido del directorio: sus datos se muestran y el servidor los lee del contacto; sin él se escriben a mano.
   const [contact, setContact] = useState<ContactOption | null>(null);
+  // Lo escrito a mano: para ofrecer guardar a esa persona o usar un contacto parecido.
+  const [personName, setPersonName] = useState('');
+  const [personEmail, setPersonEmail] = useState('');
 
   return (
     <Card className="animate-fade-in-up">
@@ -45,6 +49,7 @@ export function LoanPortfolioForm({
             role="debtor"
             contacts={contacts}
             relationships={relationships}
+            value={contact?.id ?? ''}
             onChange={setContact}
           />
 
@@ -56,7 +61,8 @@ export function LoanPortfolioForm({
               name="borrower_name"
               required
               readOnly={!!contact}
-              defaultValue={contact?.name ?? ''}
+              defaultValue={contact?.name ?? personName}
+              onChange={(e) => setPersonName(e.target.value)}
               placeholder="Juan Pérez"
             />
           </div>
@@ -80,7 +86,8 @@ export function LoanPortfolioForm({
                 name="borrower_email"
                 type="email"
                 readOnly={!!contact}
-                defaultValue={contact?.email ?? ''}
+                defaultValue={contact?.email ?? personEmail}
+                onChange={(e) => setPersonEmail(e.target.value)}
               />
             </div>
           </div>
@@ -94,6 +101,18 @@ export function LoanPortfolioForm({
             <input type="checkbox" name="reminders_enabled" defaultChecked className="h-4 w-4 rounded border-border" />
             Enviarle recordatorios de pago y su estado de cuenta mensual
           </label>
+          <NoEmailNotice contact={contact} name={personName} email={personEmail} />
+
+          {!contact && (
+            <SaveContactFields
+              role="debtor"
+              contacts={contacts}
+              name={personName}
+              email={personEmail}
+              relationships={relationships}
+              onUse={setContact}
+            />
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">

@@ -33,6 +33,12 @@ vi.mock('@/lib/contacts/queries', () => ({
   resolveContact: (...args: unknown[]) => resolveContactMock(...args),
 }));
 
+// La casilla «Guardar en mis contactos» tiene sus propias pruebas (save-new.test.ts).
+const saveNewContactMock = vi.fn<(...args: unknown[]) => Promise<string | null>>();
+vi.mock('@/lib/contacts/save-new', () => ({
+  saveNewContact: (...args: unknown[]) => saveNewContactMock(...args),
+}));
+
 // Los créditos propios (deudas): cada prueba dice cuál existe.
 type Debt = {
   id: string;
@@ -178,6 +184,7 @@ beforeEach(() => {
   // Solo existen los elementos de ITEMS, y los ocultos no se aceptan (la consulta real hace lo mismo).
   resolveItem.mockImplementation(async (_supabase, _kind, id) => ITEMS[id as string] ?? null);
   resolveContactMock.mockResolvedValue(null);
+  saveNewContactMock.mockResolvedValue(null);
   resolveDebtMock.mockResolvedValue(null);
   txSingle.mockResolvedValue({ data: { id: TX_ID }, error: null });
   existingTx.mockResolvedValue({ data: { id: TX_ID, amount: 100, user_id: USER_ID } });
@@ -323,6 +330,38 @@ describe('préstamo nuevo: deudor del directorio de contactos', () => {
     expect(txInsert).toHaveBeenCalledWith(
       expect.objectContaining({ merchant_name: 'Persona Ejemplo' }),
     );
+  });
+
+  it('escrito a mano y con la casilla, queda vinculado al contacto recién guardado', async () => {
+    saveNewContactMock.mockResolvedValue(CONTACT_ID);
+    await redirectOf(() =>
+      createFamilyLoanAction(
+        prestamo({ person_email: 'Nueva@Ejemplo.com', contact_relationship_id: CAT_OTRA }),
+      ),
+    );
+    expect(saveNewContactMock).toHaveBeenCalledWith(mockSupabase, USER_ID, expect.any(FormData), {
+      role: 'debtor',
+      name: 'Persona Ejemplo',
+      email: 'nueva@ejemplo.com',
+      relationship: 'Mascotas',
+    });
+    expect(loanInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ contact_id: CONTACT_ID, relationship: 'Mascotas' }),
+    );
+  });
+
+  it('si no se pudo guardar el contacto, el préstamo se registra igual', async () => {
+    expect(await redirectOf(() => createFamilyLoanAction(prestamo()))).toBe('/app/prestamos');
+    expect(loanInsert).toHaveBeenCalledWith(expect.objectContaining({ contact_id: null }));
+  });
+
+  it('un parentesco que ya no existe se rechaza sin registrar nada', async () => {
+    const url = await redirectOf(() =>
+      createFamilyLoanAction(prestamo({ contact_relationship_id: OLD_DEBT_ID })),
+    );
+    expect(decodeURIComponent(url)).toContain('parentesco');
+    expect(loanInsert).not.toHaveBeenCalled();
+    expect(txInsert).not.toHaveBeenCalled();
   });
 
   it('un contacto sin correo deja el préstamo sin correo', async () => {

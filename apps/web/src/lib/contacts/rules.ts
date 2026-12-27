@@ -79,3 +79,29 @@ export function emailChangeNotice(stored: string | null, next: string | null): s
   }
   return `Este préstamo tiene guardado otro correo (${was}). Al guardar se usará el del contacto (${now}) y el anterior dejará de ver el préstamo en su portal.`;
 }
+
+const words = (text: string) => normalizeLabel(text).split(' ').filter(Boolean);
+
+/**
+ * Contactos que podrían ser la persona que se está escribiendo a mano, para ofrecerlos antes de repetirla: el del mismo
+ * correo o, si no, los que comparten el nombre completo o parte de él («María» y «María López»), por palabras enteras.
+ */
+export function similarContacts<T extends Pick<ContactOption, 'name' | 'alias' | 'email'>>(
+  contacts: T[],
+  name: string,
+  email = '',
+): T[] {
+  const mail = email.trim().toLowerCase();
+  const sameEmail = mail ? contacts.filter((c) => c.email?.toLowerCase() === mail) : [];
+  if (sameEmail.length > 0) return sameEmail;
+
+  const typed = words(name);
+  if (typed.join(' ').length < 3) return [];
+  return contacts
+    .filter((c) => {
+      if (c.alias && normalizeLabel(c.alias) === typed.join(' ')) return true;
+      const own = words(c.name);
+      return typed.every((w) => own.includes(w)) || own.every((w) => typed.includes(w));
+    })
+    .slice(0, 3);
+}

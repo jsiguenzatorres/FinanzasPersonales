@@ -10,6 +10,7 @@ import { computeAmortization } from '@flowfinance/shared/utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { contactErrorMessage, formText } from '@/lib/contacts/form';
 import { resolveContact } from '@/lib/contacts/queries';
+import { saveNewContact } from '@/lib/contacts/save-new';
 import type { Json } from '@flowfinance/shared/types';
 import { PLUS_ONLY, isPlusLocked } from '@/lib/plans/access';
 
@@ -63,11 +64,21 @@ export async function createLoanPortfolioAction(formData: FormData) {
     payment_day: parsed.data.payment_day,
   });
 
+  const linkedContactId =
+    contact?.id ??
+    (await saveNewContact(supabase, user.id, formData, {
+      role: 'debtor',
+      name: parsed.data.borrower_name,
+      email: parsed.data.borrower_email,
+      phone: parsed.data.borrower_phone,
+      relationship: formText(formData.get('relationship')),
+    }));
+
   const { error } = await supabase.from('loan_portfolio').insert({
     user_id: user.id,
     account_id: parsed.data.account_id ?? null,
     borrower_name: parsed.data.borrower_name,
-    contact_id: contact?.id ?? null,
+    contact_id: linkedContactId,
     borrower_phone: parsed.data.borrower_phone ?? null,
     borrower_email: parsed.data.borrower_email || null,
     principal: parsed.data.principal,
