@@ -28,7 +28,7 @@ El contenido viaja cifrado: Google, Apple, Mozilla o Microsoft solo lo entregan.
 
 ## Encenderlo en el servidor
 
-Faltan dos variables en `.env.production`: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`. Sin ellas, los avisos no aparecen en ninguna pantalla. Se generan **en el servidor**, sin mostrarlas, y se recrea el contenedor (no hace falta recompilar). La privada no se copia a ningún otro lado. Si algún día se cambian, cada persona tiene que volver a activar los avisos.
+Encendido en producción desde el 2026-12-26. Depende de dos variables en `.env.production`: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`. Sin ellas, los avisos no aparecen en ninguna pantalla. Se generan **en el servidor**, sin mostrarlas, y se recrea el contenedor (no hace falta recompilar). La privada no se copia a ningún otro lado. Si algún día se cambian, cada persona tiene que volver a activar los avisos.
 
 ## Para quien toque este código
 
