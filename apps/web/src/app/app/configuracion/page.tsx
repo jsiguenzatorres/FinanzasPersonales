@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Card, CardContent } from '@flowfinance/ui';
+import { pushConfig } from '@/lib/push/send';
 import {
+  BellRing,
   Briefcase,
   ChevronRight,
   Compass,
@@ -44,6 +46,12 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
     title: 'Inteligencia artificial',
     description: 'Qué datos se envían a la IA y cómo apagarla.',
     icon: Sparkles,
+  },
+  {
+    href: '/app/configuracion/avisos',
+    title: 'Avisos en el teléfono',
+    description: 'Un aviso por la mañana si se acerca un pago o te toca cobrar.',
+    icon: BellRing,
   },
   {
     href: '/app/configuracion/correos',
@@ -132,6 +140,9 @@ const SECCIONES: { href: string; title: string; description: string; icon: Lucid
 ];
 
 export default function ConfigurationPage() {
+  const sections = pushConfig()
+    ? SECCIONES
+    : SECCIONES.filter((section) => section.href !== '/app/configuracion/avisos');
   return (
     <div className="space-y-6">
       <div>
@@ -142,7 +153,7 @@ export default function ConfigurationPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {SECCIONES.map(({ href, title, description, icon: Icon }, i) => (
+        {sections.map(({ href, title, description, icon: Icon }, i) => (
           <Link key={href} href={href} className="group block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Card
               className="animate-fade-in-up h-full transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-landing-terracotta/50"

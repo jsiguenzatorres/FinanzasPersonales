@@ -6,6 +6,7 @@ import { CAPTCHA_FAILED, captchaToken, isCaptchaError } from '@/lib/captcha/conf
 import { recordAcceptance } from '@/lib/legal/acceptance';
 import { legalInfo } from '@/lib/legal/info';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { forgetThisDevice } from '@/lib/push/device';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { LEAKED_PASSWORD, isLeakedPassword } from './leaked-password';
 import { needsSecondStep } from './second-step';
@@ -104,6 +105,7 @@ export async function signUpAction(formData: FormData) {
 
 export async function signOutAction() {
   const supabase = await createSupabaseServerClient();
+  await forgetThisDevice(supabase);
   await supabase.auth.signOut();
   redirect('/login');
 }

@@ -1,6 +1,9 @@
 import Link from 'next/link';
+import { BellRing } from 'lucide-react';
 import { Card, CardContent } from '@flowfinance/ui';
 import { AssistantMark } from '@/components/finn/assistant-mark';
+import { thisDeviceId } from '@/lib/push/device';
+import { pushConfig } from '@/lib/push/send';
 import { loadDailySummary } from '@/lib/finn/daily/load';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -17,6 +20,7 @@ export async function DailySummary({
   const supabase = await createSupabaseServerClient();
   const lines = await loadDailySummary(supabase, userId, today, currency);
   if (!lines) return null;
+  const offerNotices = pushConfig() !== null && (await thisDeviceId()) === null;
 
   return (
     <Card className="animate-fade-in-up">
@@ -42,6 +46,15 @@ export async function DailySummary({
             </li>
           ))}
         </ul>
+        {offerNotices && (
+          <Link
+            href="/app/configuracion/avisos"
+            className="mt-1 flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-primary"
+          >
+            <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Avísame en el teléfono antes de cada pago
+          </Link>
+        )}
       </CardContent>
     </Card>
   );
