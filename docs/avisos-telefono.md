@@ -15,6 +15,7 @@ Un aviso por la mañana (8:00 a. m. de El Salvador) en el teléfono o la computa
 - Se lee con el teléfono bloqueado: no lleva montos ni nombres de personas.
 - Se activa en Configuración → Avisos en el teléfono, o desde el resumen de Inicio. Al activar manda uno de prueba.
 - En iPhone y iPad hace falta instalar la app primero (iOS 16.4 o posterior); la pantalla lo explica.
+- En la misma pantalla se apaga cada tipo por separado (tarjetas y deudas, suscripciones, préstamos, ingresos, movimientos fijos). Vale para la persona, no para un dispositivo; se guarda en `user_settings.notif_channels.push_muted`, así un tipo nuevo llega encendido.
 - Al cerrar sesión, ese dispositivo deja de recibirlos. Un teléfono perdido se quita desde la misma pantalla.
 
 ## Cómo funciona
@@ -28,7 +29,7 @@ El contenido viaja cifrado: Google, Apple, Mozilla o Microsoft solo lo entregan.
 
 ## Encenderlo en el servidor
 
-Faltan dos variables en `.env.production`: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`. Sin ellas, los avisos no aparecen en ninguna pantalla. Se generan **en el servidor**, sin mostrarlas, y se recrea el contenedor (no hace falta recompilar). La privada no se copia a ningún otro lado. Si algún día se cambian, cada persona tiene que volver a activar los avisos.
+Encendido en producción desde el 2026-12-26. Depende de dos variables en `.env.production`: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`. Sin ellas, los avisos no aparecen en ninguna pantalla. Se generan **en el servidor**, sin mostrarlas, y se recrea el contenedor (no hace falta recompilar). La privada no se copia a ningún otro lado. Si algún día se cambian, cada persona tiene que volver a activar los avisos.
 
 ## Para quien toque este código
 

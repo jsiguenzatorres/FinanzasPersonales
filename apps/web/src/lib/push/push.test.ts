@@ -182,6 +182,10 @@ function fakeDb(initial: Record<string, Row[]>) {
         chain
       ),
       single: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
+      maybeSingle: () => {
+        reads.push({ table, filters });
+        return Promise.resolve({ data: run()[0] ?? null, error: null });
+      },
       then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => {
         reads.push({ table, filters });
         return Promise.resolve({ data: run(), error: null }).then(resolve, reject);
@@ -278,6 +282,20 @@ describe('sendDailyNotices', () => {
     // Los pagos se buscan por los préstamos de esa persona.
     expect(open).toEqual([{ table: 'loan_payments', filters: ['loan_id'] }]);
     expect(db.reads.length).toBeGreaterThan(9);
+  });
+
+  it('no avisa lo que la persona apagó, y sí lo de los demás', async () => {
+    const db = fakeDb({
+      devices: [device('1', 'ana'), device('2', 'beto')],
+      debts: [debt('ana', 'Crédito A'), debt('beto', 'Crédito B')],
+      user_settings: [{ user_id: 'ana', notif_channels: { push_muted: ['cards'] } }],
+    });
+    const send = vi.fn<SendPush>(async () => 'sent');
+    expect(await sendDailyNotices(db.client, { now, send, config })).toMatchObject({
+      sent: 1,
+      nothing: 1,
+    });
+    expect(send.mock.calls[0]![2].title).toBe('Mañana: Pago de Crédito B');
   });
 
   it('una cuota ya pagada por adelantado no se avisa', async () => {

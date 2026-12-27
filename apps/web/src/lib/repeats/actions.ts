@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { uuidSchema } from '@flowfinance/shared/schemas';
 import { isIsoDate, todayIn } from '@flowfinance/shared/utils';
+import { resolveCatalogItem } from '@/lib/catalogs/queries';
+import { expenseMovementForCard } from '@/lib/credit-cards/movement';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchPlanForTransaction } from '@/lib/installments/queries';
 import {
@@ -17,7 +19,7 @@ import {
 } from './build';
 import { readScheduleForm } from './form';
 import { findBlocked, moveNext, postOccurrence } from './post';
-import { firstFrom, nextAfter } from './schedule';
+import { dayFrom, firstFrom, nextAfter, REPEAT_LABELS, type RepeatFreq } from './schedule';
 
 const LIST = '/app/fijos';
 const SAVE_ERROR = 'No se pudo guardar. Inténtalo de nuevo.';
@@ -275,4 +277,125 @@ export async function deleteRepeatAction(formData: FormData) {
   if (error) return to(LIST, 'error', 'No se pudo eliminar.');
   refresh();
   return to(LIST, 'message', `«${repeat.name}» ya no se repetirá. Lo que ya se anotó sigue ahí.`);
+}
+
+/** Crea un movimiento fijo sin partir de uno ya anotado. Lo usa «Registrar» de MiCartera. */
+export async function createRepeatAction(formData: FormData) {
+  const fail = (error: string) => to(LIST, 'error', error);
+  const text = (key: string) => String(formData.get(key) ?? '').trim();
+  const name = text('name').slice(0, 100);
+  const amount = readAmount(formData.get('amount'));
+  const frequency = text('frequency');
+  const next = text('next_run_date');
+  const end = text('end_date') || null;
+  const notes = text('notes').slice(0, 500) || null;
+  if (!name) return fail('Ponle un nombre.');
+  if (amount === null) return fail('Escribe un monto mayor a 0.');
+  if (!Object.hasOwn(REPEAT_LABELS, frequency)) return fail('Elige cada cuánto se repite.');
+  if (!isIsoDate(next) || next < todayIn(null)) return fail('La próxima fecha no puede haber pasado.');
+  if (end && (!isIsoDate(end) || end < next)) {
+    return fail('La fecha final debe ser igual o posterior a la próxima.');
+  }
+
+  const { supabase, user } = await session();
+  const id = (key: string) => uuidSchema.safeParse(formData.get(key)).data ?? null;
+  const account = async (accountId: string | null) =>
+    accountId
+      ? (
+          await supabase
+            .from('accounts')
+            .select('id, currency')
+            .eq('id', accountId)
+            .eq('user_id', user.id)
+            .eq('is_archived', false)
+            .maybeSingle()
+        ).data
+      : null;
+
+  let template;
+  if (text('movement') === 'ingreso') {
+    const to_account = await account(id('account_id'));
+    if (!to_account) return fail('Elige la cuenta a la que entra.');
+    const typeId = id('income_type_id');
+    const type = typeId ? await resolveCatalogItem(supabase, 'income_type', typeId) : null;
+    if (!type) return fail('Elige el tipo de ingreso.');
+    template = templateFromIncome({
+      source_name: name,
+      // El comportamiento del tipo es el valor interno que usan los reportes, como al crear un ingreso.
+      type: type.behavior as Parameters<typeof templateFromIncome>[0]['type'],
+      income_type_id: type.id,
+      gross_amount: amount,
+      net_amount: amount,
+      deductions: [],
+      currency: to_account.currency,
+      account_id: to_account.id,
+      notes,
+    });
+  } else {
+    const common = {
+      amount,
+      category_id: id('category_id'),
+      merchant_name: name,
+      description: null,
+      notes,
+    };
+    if (text('payment_method') === 'card') {
+      const cardId = id('card_id');
+      const { data: card } = cardId
+        ? await supabase
+            .from('credit_cards')
+            .select('id, card_type, debit_account_id, currency')
+            .eq('id', cardId)
+            .eq('user_id', user.id)
+            .maybeSingle()
+        : { data: null };
+      const movement = expenseMovementForCard(
+        card
+          ? {
+              card_type: card.card_type === 'debit' ? 'debit' : 'credit',
+              debit_account_id: card.debit_account_id,
+            }
+          : null,
+      );
+      if (!movement.ok) return fail(movement.error);
+      template = templateFromExpense({
+        ...common,
+        kind: movement.kind,
+        currency: card!.currency,
+        account_id: movement.account_id,
+        card_id: card!.id,
+      });
+    } else {
+      const from = await account(id('account_id'));
+      if (!from) return fail('Elige con qué lo pagas.');
+      template = templateFromExpense({
+        ...common,
+        kind: 'expense',
+        currency: from.currency,
+        account_id: from.id,
+        card_id: null,
+      });
+    }
+  }
+
+  const schedule = {
+    frequency: frequency as RepeatFreq,
+    day: dayFrom(next, frequency as RepeatFreq),
+  };
+  const { error } = await supabase.from('recurrings').insert({
+    ...template,
+    ...scheduleColumns(schedule, template.source_metadata),
+    user_id: user.id,
+    start_date: next,
+    next_run_date: next,
+    end_date: end,
+    auto_create: formData.get('mode') !== 'ask',
+    is_active: true,
+  });
+  if (error) {
+    console.error('[fijos] no se creó:', error.message);
+    return fail(SAVE_ERROR);
+  }
+  refresh();
+  return to(LIST, 'message', `Listo: «${name}» se repetirá.`);
 }

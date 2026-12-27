@@ -3,7 +3,7 @@ import type { Database } from '@flowfinance/shared/types';
 import { addDays, todayIn } from '@flowfinance/shared/utils';
 import { readCalendarEvents } from '@/lib/calendar/aggregate';
 import { REPEAT_KINDS } from '@/lib/repeats/build';
-import { buildNotice } from './notice';
+import { buildNotice, mutedKinds } from './notice';
 import { pushConfig, sendPush, type Notice, type PushConfig, type SendPush } from './send';
 import { fromToken } from './subscription';
 
@@ -29,7 +29,7 @@ export async function loadNotice(
     .eq('user_id', userId)
     .eq('status', 'active')
     .then(({ data }) => data ?? []);
-  const [events, { data: repeats }] = await Promise.all([
+  const [events, { data: repeats }, { data: settings }] = await Promise.all([
     readCalendarEvents(admin, userId, today, addDays(today, DAYS_AHEAD), { plans }),
     admin
       .from('recurrings')
@@ -39,11 +39,13 @@ export async function loadNotice(
       .eq('auto_create', false)
       .in('kind', REPEAT_KINDS)
       .eq('next_run_date', today),
+    admin.from('user_settings').select('notif_channels').eq('user_id', userId).maybeSingle(),
   ]);
   return buildNotice(
     today,
     events,
     (repeats ?? []).map((r) => r.name),
+    mutedKinds(settings?.notif_channels),
   );
 }
 

@@ -465,3 +465,71 @@ describe('ingresos y deudas nuevas', () => {
     expect(missingRequired(kind, answers, data).map((s) => s.key)).toEqual(['liability_type_id']);
   });
 });
+
+describe('algo que se repite', () => {
+  it('no supone la fecha y pide lo indispensable', () => {
+    const answers = startAnswers('repeat', data);
+    expect(answers).toEqual({});
+    expect(missingRequired('repeat', answers, data).map((s) => s.key)).toEqual([
+      'movement',
+      'name',
+      'amount',
+      'frequency',
+      'mode',
+      'next_run_date',
+    ]);
+  });
+
+  it('no acepta una próxima fecha que ya pasó', () => {
+    const step = stepsFor('repeat', {}, data).at(-1)!;
+    expect(checkAnswer('repeat', step, '2026-12-25', {}, data).ok).toBe(false);
+    expect(checkAnswer('repeat', step, '2026-12-26', {}, data).ok).toBe(true);
+  });
+
+  it('manda los campos de un gasto pagado con tarjeta', () => {
+    const { answers } = fill('repeat', {
+      movement: 'gasto',
+      name: 'Internet',
+      amount: '35',
+      frequency: 'monthly',
+      pay: `card:${uid(3)}`,
+      mode: 'ask',
+      next_run_date: '2027-01-05',
+    });
+    expect(toFields('repeat', answers, data)).toMatchObject({
+      movement: 'gasto',
+      name: 'Internet',
+      amount: '35',
+      frequency: 'monthly',
+      payment_method: 'card',
+      card_id: uid(3),
+      mode: 'ask',
+      next_run_date: '2027-01-05',
+      currency: 'USD',
+    });
+  });
+
+  it('entiende la frase de la IA y al cambiar de gasto a ingreso olvida con qué se pagaba', () => {
+    const { answers } = answersFromParsed(
+      {
+        kind: 'repeat',
+        flow: 'expense',
+        merchant: 'Alquiler',
+        amount: 300,
+        frequency: 'monthly',
+        source_name: 'Efectivo',
+        date: '2027-01-05',
+      },
+      data,
+    );
+    expect(answers).toMatchObject({
+      movement: 'gasto',
+      name: 'Alquiler',
+      amount: '300',
+      frequency: 'monthly',
+      pay: `account:${uid(2)}`,
+      next_run_date: '2027-01-05',
+    });
+    expect(applyAnswer('repeat', answers, 'movement', 'ingreso', data).pay).toBeUndefined();
+  });
+});

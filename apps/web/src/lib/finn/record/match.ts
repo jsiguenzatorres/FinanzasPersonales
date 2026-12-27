@@ -68,6 +68,21 @@ export function answersFromParsed(
   const card = matchOne(parsed.source_name, data.cards, (c) => c.label);
 
   switch (kind) {
+    case 'repeat': {
+      set('movement', parsed.flow === 'income' ? 'ingreso' : parsed.flow === 'expense' ? 'gasto' : null);
+      set('name', parsed.merchant ?? parsed.person);
+      set('amount', parsed.amount);
+      set('frequency', parsed.frequency);
+      if (answers.movement === 'ingreso') {
+        set('account_id', account?.id);
+        break;
+      }
+      const only = card ?? (data.cards.length === 1 ? data.cards[0]! : null);
+      if (parsed.source_type === 'card' && only) set('pay', `card:${only.id}`);
+      else if (account) set('pay', `account:${account.id}`);
+      set('category_id', matchOne(parsed.category, data.categories, (c) => c.name)?.id);
+      break;
+    }
     case 'expense': {
       set('amount', parsed.amount);
       if (parsed.source_type === 'card') {

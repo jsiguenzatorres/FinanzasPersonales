@@ -145,11 +145,12 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     `postDueInterest`. El id de cada fecha es fijo (`occurrenceId`), así que la base impide anotarla dos veces.
   - La quincena (15 y 30) se guarda como `biweekly` con la marca `semimonthly` en `source_metadata`: el tipo de la base no la tiene.
   - No se repiten el reparto a metas, el espacio compartido ni las compras a cuotas. Con la cuenta archivada no se anota: avisa.
-  - Pendiente (Sonnet): que MiCartera los cree desde «Registrar».
+  - ✅ **Hecho (2026-12-27, Sonnet):** MiCartera los crea desde «Registrar» → «Algo que se repite» (`mod-08` §5.1).
 - ✅ **Avisos en el teléfono (hecho 2026-12-26, a pedido del usuario; modelo: Opus).** Un aviso por la mañana si se acerca un pago, toca
   cobrar o falta anotar algo. **Sin migración y sin IA.** Detalle y encendido en `docs/avisos-telefono.md`.
-  - Apagado hasta poner `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en el servidor (requiere el sí del usuario).
-  - Pendiente (Haiku): probarlo en un Android y un iPhone reales. Idea (Sonnet): elegir qué avisos recibir.
+  - Encendido en producción el 2026-12-26: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` se crearon en el servidor.
+  - ✅ **Hecho (2026-12-27, Sonnet):** cada persona elige qué avisos recibir.
+  - Pendiente (Haiku): probarlo en un Android y un iPhone reales.
 - Multi-moneda con conversión automática (ExchangeRate-API)
 - 14 reportes del módulo según doc
 - **Spec técnica detallada antes de codear** (`docs/mod-00-ingresos.md`)
@@ -181,7 +182,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     olvidado, se guarda como `expense` y sí cuenta. **Sin migración.**
   - Los ajustes llevan `reference = 'balance_adjustment'`; en la misma pantalla se ven los últimos 5 y se pueden deshacer.
   - No registra nada si ya cuadra o si el saldo cambió con la pantalla abierta; enviar dos veces el formulario no ajusta dos veces.
-  - Pendiente (Sonnet): conciliar contra el estado de cuenta marcando movimientos (`mod-02`, CU-06).
+- ✅ **Conciliar con el banco (hecho 2026-12-27, a pedido del usuario; modelo: Sonnet).** Se marcan los movimientos que salen en el estado
+  de cuenta, a mano o leyendo el CSV del banco, hasta que la diferencia es cero. **Sin migración.** Detalle en `mod-02`, CU-06.
 
 ### MOD-04 — Gastos
 - Registro manual rápido (≤ 3 taps)

@@ -1,11 +1,13 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { uuidSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { deliver } from './daily';
 import { forgetThisDevice, rememberThisDevice, thisDeviceId } from './device';
+import { NOTICE_KINDS } from './notice';
 import { pushConfig, sendFirst, type Notice } from './send';
 import { deviceName, readSubscription, toToken } from './subscription';
 
@@ -100,4 +102,36 @@ export async function removeDeviceAction(formData: FormData): Promise<void> {
   const supabase = await createSupabaseServerClient();
   await supabase.from('devices').delete().eq('id', id.data);
   revalidatePath(PAGE);
+}
+
+/** Qué avisos recibe la persona. Se guarda lo apagado: un tipo nuevo llega encendido. */
+export async function saveNoticeKindsAction(formData: FormData): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  const on = formData.getAll('kind');
+  const { data: settings } = await supabase
+    .from('user_settings')
+    .select('notif_channels')
+    .eq('user_id', user.id)
+    .maybeSingle();
+  const current = settings?.notif_channels;
+  const { error } = await supabase.from('user_settings').upsert(
+    {
+      user_id: user.id,
+      notif_channels: {
+        ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}),
+        push_muted: NOTICE_KINDS.filter((kind) => !on.includes(kind)),
+      },
+    },
+    { onConflict: 'user_id' },
+  );
+  revalidatePath(PAGE);
+  redirect(
+    error
+      ? `${PAGE}?error=${encodeURIComponent('No se pudo guardar. Inténtalo de nuevo.')}`
+      : `${PAGE}?message=${encodeURIComponent('Guardado.')}`,
+  );
 }

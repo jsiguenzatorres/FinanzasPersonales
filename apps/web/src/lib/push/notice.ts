@@ -13,6 +13,35 @@ const DAYS_BEFORE: Partial<Record<CalendarEventType, readonly number[]>> = {
 };
 const MAX_LINES = 4;
 
+/** Lo que la persona puede apagar por separado. */
+export const NOTICE_LABELS = {
+  cards: 'Pagos de tarjetas y deudas: 3 días antes y el día anterior.',
+  subscriptions: 'Suscripciones: el día antes del cobro.',
+  collect: 'Préstamos por cobrar: ese mismo día.',
+  income: 'Ingresos que esperas: ese mismo día.',
+  repeats: 'Movimientos fijos con monto variable: el día que toca anotarlos.',
+} as const;
+export type NoticeKind = keyof typeof NOTICE_LABELS;
+export const NOTICE_KINDS = Object.keys(NOTICE_LABELS) as NoticeKind[];
+
+const KIND_OF: Partial<Record<CalendarEventType, NoticeKind>> = {
+  card_payment: 'cards',
+  debt: 'cards',
+  subscription: 'subscriptions',
+  family_loan: 'collect',
+  loan_portfolio: 'collect',
+  income: 'income',
+};
+
+/** Lo apagado, guardado en `user_settings.notif_channels.push_muted`. */
+export function mutedKinds(channels: unknown): NoticeKind[] {
+  const muted =
+    channels && typeof channels === 'object' && 'push_muted' in channels
+      ? channels.push_muted
+      : null;
+  return Array.isArray(muted) ? NOTICE_KINDS.filter((kind) => muted.includes(kind)) : [];
+}
+
 const whenLabel = (days: number) =>
   days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : `En ${days} días`;
 
@@ -25,13 +54,15 @@ export function buildNotice(
   events: readonly CalendarEvent[],
   /** Movimientos fijos que tocan hoy y piden confirmar el monto. */
   repeatsToConfirm: readonly string[],
+  muted: readonly NoticeKind[] = [],
 ): Notice | null {
   const lines: { text: string; url: string }[] = [];
   const count = { income: 0, loan: 0 };
 
   for (const event of [...events].sort((a, b) => a.date.localeCompare(b.date))) {
     const days = daysBetween(today, event.date);
-    if (!DAYS_BEFORE[event.type]?.includes(days)) continue;
+    const kind = KIND_OF[event.type];
+    if (!DAYS_BEFORE[event.type]?.includes(days) || (kind && muted.includes(kind))) continue;
     if (event.type === 'income') count.income++;
     else if (event.type === 'family_loan' || event.type === 'loan_portfolio') count.loan++;
     else {
@@ -39,7 +70,7 @@ export function buildNotice(
       lines.push({ text: `${whenLabel(days)}${verb}${event.title}`, url: event.href });
     }
   }
-  for (const name of repeatsToConfirm)
+  for (const name of muted.includes('repeats') ? [] : repeatsToConfirm)
     lines.push({ text: `Hoy toca anotar: ${name}`, url: '/app/fijos' });
   if (count.loan > 0)
     lines.push({
