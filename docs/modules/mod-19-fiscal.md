@@ -64,20 +64,17 @@ ingresos; «Volver a lo calculado» lo quita.
   pide compararlo con la constancia de retención.
 - No calcula ganancias de capital (art. 42), dividendos ni pago a cuenta de negocios.
 
-## 5. Por confirmar
+## 5. Deducción de $1,600 en la calculadora de salario
 
-La calculadora de salario (`calculateSvPayrollDeductions`) aplica la tabla mensual sin restar la deducción de $1,600 en el tramo II.
+El [D. E. 10, art. 1, literal e](https://www.jurisprudencia.gob.sv/DocumentosBoveda/D/2/2020-2029/2025/04/10A052.PDF) dice que el
+tramo II de la tabla **no** trae la deducción y que, para quien gana hasta $9,100 al año, debe considerarse al retener. Desde
+el 2026-12-27 `calculateSvPayrollDeductions` la resta (decisión del usuario), midiendo el límite con el salario bruto del mes
+por doce.
 
-**Lo que dice la norma (leído el 2026-12-27):** el [D. E. 10, art. 1, literal e](https://www.jurisprudencia.gob.sv/DocumentosBoveda/D/2/2020-2029/2025/04/10A052.PDF)
-dice que el tramo II **no** trae la deducción y que, para quien gana hasta $9,100 al año, debe considerarse al calcular la
-retención. El literal f pide lo mismo en los recálculos de junio y diciembre. La tabla mensual de la app coincide con la del decreto.
+**Por confirmar** con una boleta de pago real: si el patrono mide el límite sobre el bruto o después de ISSS y AFP. Con $800
+al mes la app retiene $34.47; si el patrono midiera después de cotizaciones, retendría $21.14.
 
-**Lo que falta antes de cambiar la calculadora:**
-
-- Si el límite de $9,100 se mide sobre el salario bruto o después de ISSS y AFP. Con $800 al mes el bruto anual pasa de
-  $9,100 y lo que queda después de cotizaciones no.
-- Ver en una boleta de pago real cómo lo aplica el patrono. Con $800 al mes, la retención sería de $34.47 sin la deducción y
-  de $21.14 con ella.
+No se implementan los recálculos de junio y diciembre (literal f): la calculadora es solo mensual.
 
 ## 6. Comprobantes por año
 

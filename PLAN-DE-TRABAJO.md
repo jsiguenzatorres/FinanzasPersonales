@@ -716,7 +716,7 @@ Pendiente, en orden sugerido:
 | Publicar términos y privacidad (las páginas y el consentimiento ya están, ocultos): datos del responsable en el servidor y revisión legal (`docs/legal/README.md`) | Haiku (servidor) |
 | Encender el CAPTCHA: crear las claves de Turnstile y seguir `docs/seguridad.md` §2 (la app ya trae la casilla, apagada) | Haiku |
 | Revisar los salarios calculados con la tabla de renta anterior: abrir cada uno, «Calcular deducciones SV» y comparar con la boleta (usuario) | Haiku |
-| Deducción de $1,600: la norma ya está confirmada (el patrono debe aplicarla); falta ver una boleta y aplicarla en la calculadora (`mod-19-fiscal.md` §5) | Sonnet |
+| Deducción de $1,600: ya está en la calculadora (2026-12-27); comparar con una boleta real (usuario, `mod-19-fiscal.md` §5) | Haiku |
 | Encender el cobro: aviso de 30 días, 3 meses de cortesía y candados (`docs/pagos.md` §7) | Haiku |
 | Trámites para cobrar: contador, cuenta de Banco Agrícola y afiliación a Wompi (usuario, `docs/pagos.md` §1) | Haiku |
 | Activar Wompi: llaves en el servidor, línea de nginx y prueba en modo de desarrollo (`docs/pagos.md` §7). Con el contador, cuánto conservar los pagos | Sonnet |
