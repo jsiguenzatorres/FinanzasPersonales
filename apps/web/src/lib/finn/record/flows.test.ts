@@ -145,6 +145,27 @@ describe('preguntas', () => {
     expect(asked).not.toContain('email');
   });
 
+  it('con un contacto que tiene correo pregunta si le manda los recordatorios', () => {
+    const withEmail: RecordData = {
+      ...data,
+      contacts: [{ ...data.contacts[0]!, email: 'persona@ejemplo.com' }],
+    };
+    const person = `contact:${uid(6)}`;
+    for (const kind of ['family_loan', 'interest_loan'] as const) {
+      const step = stepsFor(kind, { person }, withEmail).find((s) => s.key === 'reminders');
+      expect(step?.question).toContain('persona@ejemplo.com');
+      expect(stepsFor(kind, { person }, data).some((s) => s.key === 'reminders')).toBe(false);
+
+      const sent = (reminders: string) => toFields(kind, { person, reminders }, withEmail);
+      expect(sent('yes')).toMatchObject({ contact_id: uid(6), reminders_enabled: 'on' });
+      expect(sent('no')).not.toHaveProperty('reminders_enabled');
+      expect(sent('')).not.toHaveProperty('reminders_enabled');
+    }
+    expect(
+      applyAnswer('family_loan', { person, reminders: 'yes' }, 'person', 'Otra Persona', data),
+    ).toEqual({ person: 'Otra Persona' });
+  });
+
   it('cambiar de persona olvida lo que se dijo de la anterior', () => {
     const before = {
       person: 'Nombre Nuevo',

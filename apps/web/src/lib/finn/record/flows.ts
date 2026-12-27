@@ -110,10 +110,34 @@ const personChoices = (data: RecordData): Choice[] =>
 const isNewPerson = (answers: Answers) =>
   !!answers.person && !answers.person.startsWith('contact:');
 
-/** Con una persona que no está en los contactos: ofrece guardarla y, si es un deudor, pide lo que se usa para avisarle. */
-function newPersonSteps(kind: RecordKind, answers: Answers, data: RecordData): Step[] {
-  if (!isNewPerson(answers)) return [];
+const contactOf = (answers: Answers, data: RecordData) =>
+  answers.person?.startsWith('contact:')
+    ? data.contacts.find((c) => c.id === answers.person!.slice(8))
+    : undefined;
+
+/**
+ * Lo que se pregunta según la persona. Si no está en los contactos: si se guarda y, si es un deudor, su correo para
+ * avisarle. Si es un contacto con correo: si se le avisa.
+ */
+function personSteps(kind: RecordKind, answers: Answers, data: RecordData): Step[] {
   const debtor = kind !== 'new_debt';
+  const email = debtor && contactOf(answers, data)?.email;
+  if (email) {
+    return [
+      {
+        key: 'reminders',
+        question: `¿Le mando los recordatorios de pago y su estado de cuenta a ${email}?`,
+        label: 'Avisarle por correo',
+        input: 'choice',
+        choices: [
+          { value: 'yes', label: 'Sí' },
+          { value: 'no', label: 'No' },
+        ],
+        optional: true,
+      },
+    ];
+  }
+  if (!isNewPerson(answers)) return [];
   const steps: Step[] = [
     {
       key: 'save_contact',
@@ -339,7 +363,7 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
         label: 'Interés anual (%)',
         input: 'number',
       },
-      ...newPersonSteps(kind, answers, data),
+      ...personSteps(kind, answers, data),
       {
         key: 'current_balance',
         question: '¿Cuánto debes hoy? Si es lo mismo, sáltalo.',
@@ -406,7 +430,7 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
               choices: accountChoices(data),
             },
           ];
-    const extra: Step[] = newPersonSteps(kind, answers, data);
+    const extra: Step[] = personSteps(kind, answers, data);
     extra.push({
       key: 'agreed_payment_date',
       question: '¿Para cuándo quedó en pagarte?',
@@ -527,7 +551,7 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
         label: 'Día de pago',
         input: 'number',
       },
-      ...newPersonSteps(kind, answers, data),
+      ...personSteps(kind, answers, data),
       {
         key: 'account_id',
         question: '¿De qué cuenta salió?',
@@ -702,6 +726,7 @@ export function applyAnswer(
     delete next.save_contact;
     delete next.relationship;
     delete next.email;
+    delete next.reminders;
   }
   if (key === 'delivery_mode_id' || key === 'loan_id') {
     delete next.origin;
@@ -787,11 +812,15 @@ export function toFields(
   };
   const copy = (...names: string[]) => names.forEach((n) => put(n, answers[n]));
   const currency = currencyOf(kind, answers, data);
-  const contact = answers.person?.startsWith('contact:')
-    ? data.contacts.find((c) => c.id === answers.person!.slice(8))
-    : undefined;
+  const contact = contactOf(answers, data);
 
-  const newPerson = (emailField: string) => {
+  const person = (nameField: string, emailField: string) => {
+    if (contact) {
+      put('contact_id', contact.id);
+      if (contact.email && answers.reminders === 'yes') put('reminders_enabled', 'on');
+      return;
+    }
+    put(nameField, answers.person);
     if (answers.save_contact && answers.save_contact !== 'no') put('save_contact', 'on');
     copy('relationship');
     if (!answers.email) return;
@@ -862,11 +891,7 @@ export function toFields(
       break;
     }
     case 'family_loan': {
-      if (contact) put('contact_id', contact.id);
-      else {
-        put('person_name', answers.person);
-        newPerson('person_email');
-      }
+      person('person_name', 'person_email');
       put('original_amount', answers.amount);
       put('currency', currency);
       const mode = modeOf(answers, data);
@@ -887,11 +912,7 @@ export function toFields(
       copy('loan_id', 'amount', 'destination_account_id', 'payment_method', 'paid_at', 'notes');
       break;
     case 'interest_loan':
-      if (contact) put('contact_id', contact.id);
-      else {
-        put('borrower_name', answers.person);
-        newPerson('borrower_email');
-      }
+      person('borrower_name', 'borrower_email');
       put('currency', currency);
       copy(
         'principal',
