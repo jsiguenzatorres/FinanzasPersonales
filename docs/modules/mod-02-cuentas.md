@@ -157,7 +157,7 @@ Lista pre-poblada en UI (auto-completar `bank_name`):
 - Marcar pone `status = 'reconciled'` y en `posted_at` la hora de esa vez, con lo que se puede deshacer la última. No cambia
   saldos. **Sin migración.**
 - Lo anterior a «Desde» sin conciliar se da por incluido en el saldo del banco, y la pantalla dice cuántos son.
-- Límite conocido: si se edita el monto de un movimiento ya conciliado, sigue marcado como conciliado.
+- Si se corrige el monto, la fecha o la cuenta de un gasto o ingreso ya conciliado, deja de estarlo (`unreconcilePatch`).
 
 ### CU-07 — Cuenta en moneda extranjera (FX)
 **Actor:** Usuario con cuenta en EUR (por trabajos freelance).
