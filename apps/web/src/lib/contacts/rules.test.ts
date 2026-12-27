@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  similarContacts,
   contactLabel,
   contactServes,
   emailChangeNotice,
@@ -132,5 +133,32 @@ describe('emailChangeNotice', () => {
     const aviso = emailChangeNotice(null, 'nuevo@ejemplo.com');
     expect(aviso).toContain('no tenía correo');
     expect(aviso).toContain('nuevo@ejemplo.com');
+  });
+});
+
+describe('similarContacts', () => {
+  const contacts = [
+    { name: 'María López', alias: 'Mary', email: 'maria@ejemplo.com' },
+    { name: 'Marta Ruiz', alias: null, email: null },
+    { name: 'Banco Ejemplo', alias: null, email: null },
+  ];
+  const names = (name: string, email?: string) =>
+    similarContacts(contacts, name, email).map((c) => c.name);
+
+  it('reconoce el nombre completo, parte de él o el alias, sin acentos ni mayúsculas', () => {
+    expect(names('maria lopez')).toEqual(['María López']);
+    expect(names('Maria')).toEqual(['María López']);
+    expect(names('María López Pérez')).toEqual(['María López']);
+    expect(names('mary')).toEqual(['María López']);
+  });
+
+  it('no confunde palabras a medias ni a otra persona con el mismo nombre de pila', () => {
+    expect(names('Mar')).toEqual([]);
+    expect(names('María Gómez')).toEqual([]);
+    expect(names('')).toEqual([]);
+  });
+
+  it('el mismo correo manda sobre el nombre', () => {
+    expect(names('Marta', ' Maria@Ejemplo.com ')).toEqual(['María López']);
   });
 });

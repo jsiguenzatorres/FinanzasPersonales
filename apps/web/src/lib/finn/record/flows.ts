@@ -1,5 +1,7 @@
 import type { RecordKind } from '@flowfinance/finn/prompts/parse-record';
+import { normalizedEmailSchema } from '@flowfinance/shared/schemas';
 import { proposedFirstBillingDate } from '@flowfinance/shared/utils';
+import { normalizeLabel } from '@/lib/catalogs/rules';
 
 export type { RecordKind };
 
@@ -55,7 +57,7 @@ export interface Step {
   question: string;
   /** Cómo se llama el dato en el resumen. */
   label: string;
-  input: 'money' | 'number' | 'date' | 'choice' | 'person' | 'text';
+  input: 'money' | 'number' | 'date' | 'choice' | 'person' | 'email' | 'text';
   choices?: Choice[];
   optional?: boolean;
 }
@@ -104,6 +106,55 @@ const accountChoices = (data: RecordData, currency?: string): Choice[] => {
 
 const personChoices = (data: RecordData): Choice[] =>
   data.contacts.map((c) => ({ value: `contact:${c.id}`, label: c.name }));
+
+const isNewPerson = (answers: Answers) =>
+  !!answers.person && !answers.person.startsWith('contact:');
+
+/** Con una persona que no está en los contactos: ofrece guardarla y, si es un deudor, pide lo que se usa para avisarle. */
+function newPersonSteps(kind: RecordKind, answers: Answers, data: RecordData): Step[] {
+  if (!isNewPerson(answers)) return [];
+  const debtor = kind !== 'new_debt';
+  const steps: Step[] = [
+    {
+      key: 'save_contact',
+      question: `¿Guardo a ${answers.person} en tus contactos?`,
+      label: 'Guardar en contactos',
+      input: 'choice',
+      choices: debtor
+        ? [
+            { value: 'person', label: 'Sí' },
+            { value: 'no', label: 'No' },
+          ]
+        : [
+            { value: 'person', label: 'Sí, es una persona' },
+            { value: 'institution', label: 'Sí, es una institución' },
+            { value: 'no', label: 'No' },
+          ],
+      optional: true,
+    },
+  ];
+  if (!debtor) return steps;
+  const saving = answers.save_contact === 'person';
+  if ((kind === 'family_loan' || saving) && data.relationships.length > 0) {
+    steps.push({
+      key: 'relationship',
+      question: '¿Qué es tuyo?',
+      label: 'Parentesco',
+      input: 'choice',
+      choices: data.relationships.map((r) => ({ value: r, label: r })),
+      optional: true,
+    });
+  }
+  steps.push({
+    key: 'email',
+    question:
+      '¿A qué correo le mando los recordatorios de pago y su estado de cuenta? Sáltalo si no quieres que le lleguen.',
+    label: 'Avisarle por correo',
+    input: 'email',
+    optional: true,
+  });
+  return steps;
+}
 
 const creditCards = (data: RecordData) => data.cards.filter((c) => c.type === 'credit');
 
@@ -288,6 +339,7 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
         label: 'Interés anual (%)',
         input: 'number',
       },
+      ...newPersonSteps(kind, answers, data),
       {
         key: 'current_balance',
         question: '¿Cuánto debes hoy? Si es lo mismo, sáltalo.',
@@ -354,17 +406,7 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
               choices: accountChoices(data),
             },
           ];
-    const extra: Step[] = [];
-    if (answers.person && !answers.person.startsWith('contact:') && data.relationships.length > 0) {
-      extra.push({
-        key: 'relationship',
-        question: '¿Qué es tuyo?',
-        label: 'Relación',
-        input: 'choice',
-        choices: data.relationships.map((r) => ({ value: r, label: r })),
-        optional: true,
-      });
-    }
+    const extra: Step[] = newPersonSteps(kind, answers, data);
     extra.push({
       key: 'agreed_payment_date',
       question: '¿Para cuándo quedó en pagarte?',
@@ -485,6 +527,7 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
         label: 'Día de pago',
         input: 'number',
       },
+      ...newPersonSteps(kind, answers, data),
       {
         key: 'account_id',
         question: '¿De qué cuenta salió?',
@@ -614,6 +657,19 @@ export function checkAnswer(
     if (!whole && n > 100) return fail('Ese porcentaje es demasiado alto.');
     return { ok: true, value: String(n) };
   }
+  if (step.input === 'email') {
+    const email = normalizedEmailSchema.safeParse(value);
+    return email.success
+      ? { ok: true, value: email.data }
+      : fail('Revisa el correo: algo como nombre@ejemplo.com.');
+  }
+  if (step.input === 'person') {
+    // Escribió completo el nombre de un contacto: es esa persona, no una nueva.
+    const known = (step.choices ?? []).filter(
+      (c) => normalizeLabel(c.label) === normalizeLabel(value),
+    );
+    return { ok: true, value: known.length === 1 ? known[0]!.value : value.slice(0, 100) };
+  }
   if (step.input === 'date') {
     return isDate(value) ? { ok: true, value } : fail('Elige una fecha válida.');
   }
@@ -622,7 +678,7 @@ export function checkAnswer(
       ? { ok: true, value }
       : fail('Elige una de las opciones.');
   }
-  return { ok: true, value: value.slice(0, step.input === 'person' ? 100 : 500) };
+  return { ok: true, value: value.slice(0, 500) };
 }
 
 /** Guarda una respuesta y borra las que dependían de ella y ya no valen. */
@@ -640,6 +696,12 @@ export function applyAnswer(
     Number(next.gross_amount || Infinity) < Number(value)
   ) {
     delete next.gross_amount;
+  }
+  if (key === 'person' && value !== answers.person) {
+    // Esas respuestas eran de la persona anterior.
+    delete next.save_contact;
+    delete next.relationship;
+    delete next.email;
   }
   if (key === 'delivery_mode_id' || key === 'loan_id') {
     delete next.origin;
@@ -729,6 +791,14 @@ export function toFields(
     ? data.contacts.find((c) => c.id === answers.person!.slice(8))
     : undefined;
 
+  const newPerson = (emailField: string) => {
+    if (answers.save_contact && answers.save_contact !== 'no') put('save_contact', 'on');
+    copy('relationship');
+    if (!answers.email) return;
+    put(emailField, answers.email);
+    put('reminders_enabled', 'on');
+  };
+
   const installments = (purchaseDate: string) => {
     const card = installmentCard(kind, answers, data);
     if (!card || !answers.installments_count) return;
@@ -770,6 +840,10 @@ export function toFields(
       const typeLabel =
         data.debtTypes.find((t) => t.id === answers.liability_type_id)?.label ?? 'Deuda';
       put('contact_id', creditor?.id);
+      if (!creditor && answers.save_contact && answers.save_contact !== 'no') {
+        put('save_contact', 'on');
+        put('contact_entity_type', answers.save_contact);
+      }
       put('creditor', creditorName);
       put('name', answers.name || `${typeLabel} ${creditorName}`.slice(0, 150));
       put('current_balance', answers.current_balance || answers.original_amount);
@@ -789,7 +863,10 @@ export function toFields(
     }
     case 'family_loan': {
       if (contact) put('contact_id', contact.id);
-      else put('person_name', answers.person);
+      else {
+        put('person_name', answers.person);
+        newPerson('person_email');
+      }
       put('original_amount', answers.amount);
       put('currency', currency);
       const mode = modeOf(answers, data);
@@ -801,7 +878,6 @@ export function toFields(
         'category_id',
         'funded_by_debt_id',
         'agreed_payment_date',
-        'relationship',
         'notes',
       );
       installments(answers.delivery_date!);
@@ -812,7 +888,10 @@ export function toFields(
       break;
     case 'interest_loan':
       if (contact) put('contact_id', contact.id);
-      else put('borrower_name', answers.person);
+      else {
+        put('borrower_name', answers.person);
+        newPerson('borrower_email');
+      }
       put('currency', currency);
       copy(
         'principal',

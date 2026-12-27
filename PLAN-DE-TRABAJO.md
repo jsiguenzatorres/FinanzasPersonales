@@ -399,6 +399,12 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     del portal, el formulario **avisa antes de guardar** cuando el correo del contacto es otro que el guardado («el anterior dejará de
     ver el préstamo en su portal») o cuando el contacto no tiene correo. Guardar un préstamo vinculado lo sincroniza con los datos
     actuales de su contacto (antes solo cambiaba si se usaba la casilla de la pantalla del contacto). Sin migración nueva.
+  - ✅ **Hecho (2026-12-26, rama `feat/sugerir-contacto`): sugerir guardar a quien se escribe a mano** en nuevo préstamo familiar,
+    préstamo con interés, deuda y MiCartera → Registrar. Casilla «Guardar a … en mis contactos» ya marcada; si se parece a un contacto
+    (mismo correo, nombre o alias) ofrece usar ese y la casilla queda sin marcar. El contacto se guarda con el registro y queda
+    vinculado (`lib/contacts/save-new.ts`); si no se puede guardar, el préstamo se registra igual, sin contacto. Sin parentesco elegido
+    queda «Otro». El parentesco del préstamo familiar se elige ahora del catálogo. Avisa cuando no hay correo para los recordatorios.
+    En MiCartera, dar el correo activa los recordatorios de ese préstamo; saltarlo los deja apagados. Sin IA ni migración.
   - **Pantallas (diseño original):** «Contactos» en Configuración (listar, buscar, agregar, editar, favorito, archivar; no se elimina si tiene
     préstamos o deudas); en los formularios de préstamo familiar, cartera y deuda, un selector de contactos con **«Agregar
     contacto…» sin salir del formulario**, que rellena nombre, parentesco y correo; botón «Crear contactos desde mis préstamos y

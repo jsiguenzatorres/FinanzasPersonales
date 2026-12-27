@@ -12,6 +12,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem, type ResolvedCatalogItem } from '@/lib/catalogs/queries';
 import { contactErrorMessage, formText } from '@/lib/contacts/form';
 import { resolveContact } from '@/lib/contacts/queries';
+import { saveNewContact } from '@/lib/contacts/save-new';
 import { resolveDebt } from './queries';
 import type { QuickDebtResult } from './quick-types';
 
@@ -79,11 +80,18 @@ export async function createDebtAction(formData: FormData) {
 
   if (!user) redirect('/login');
 
+  const linkedContactId =
+    contact?.id ??
+    (await saveNewContact(supabase, user.id, formData, {
+      role: 'creditor',
+      name: parsed.data.creditor,
+    }));
+
   const { error } = await supabase.from('debts').insert({
     user_id: user.id,
     name: parsed.data.name,
     creditor: parsed.data.creditor,
-    contact_id: contact?.id ?? null,
+    contact_id: linkedContactId,
     credit_reference: parsed.data.credit_reference || null,
     type: parsed.data.type,
     liability_type_id: parsed.data.liability_type_id ?? null,

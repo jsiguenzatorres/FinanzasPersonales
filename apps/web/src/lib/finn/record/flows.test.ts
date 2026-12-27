@@ -107,6 +107,73 @@ describe('preguntas', () => {
     expect(debit.asked).not.toContain('installments_count');
   });
 
+  it('a una persona nueva ofrece guardarla y pide su correo para los recordatorios', () => {
+    const base = { person: 'Nombre Nuevo', amount: '50', delivery_mode_id: uid(7), origin: uid(2) };
+    const saved = fill('family_loan', {
+      ...base,
+      save_contact: 'person',
+      relationship: 'Hermano',
+      email: ' Nuevo@Ejemplo.com ',
+    });
+    expect(saved.asked.slice(4, 7)).toEqual(['save_contact', 'relationship', 'email']);
+    expect(toFields('family_loan', saved.answers, data)).toMatchObject({
+      save_contact: 'on',
+      relationship: 'Hermano',
+      person_email: 'nuevo@ejemplo.com',
+      reminders_enabled: 'on',
+    });
+
+    // Sin guardarla y sin correo, no se guarda ni se le avisa.
+    const skipped = toFields(
+      'family_loan',
+      fill('family_loan', { ...base, save_contact: 'no' }).answers,
+      data,
+    );
+    expect(skipped).not.toHaveProperty('save_contact');
+    expect(skipped).not.toHaveProperty('reminders_enabled');
+  });
+
+  it('escribir el nombre completo de un contacto lo elige, sin preguntar si se guarda', () => {
+    const { answers, asked } = fill('family_loan', {
+      person: 'persona ejemplo',
+      amount: '50',
+      delivery_mode_id: uid(7),
+      origin: uid(2),
+    });
+    expect(answers.person).toBe(`contact:${uid(6)}`);
+    expect(asked).not.toContain('save_contact');
+    expect(asked).not.toContain('email');
+  });
+
+  it('cambiar de persona olvida lo que se dijo de la anterior', () => {
+    const before = {
+      person: 'Nombre Nuevo',
+      save_contact: 'person',
+      relationship: 'Hermano',
+      email: 'nuevo@ejemplo.com',
+    };
+    expect(applyAnswer('family_loan', before, 'person', 'Otra Persona', data)).toEqual({
+      person: 'Otra Persona',
+    });
+    expect(applyAnswer('family_loan', before, 'person', 'Nombre Nuevo', data)).toEqual(before);
+  });
+
+  it('en una deuda pregunta si el acreedor es persona o institución', () => {
+    const { answers, asked } = fill('new_debt', {
+      person: 'Banco Nuevo',
+      original_amount: '100',
+      liability_type_id: uid(14),
+      interest_rate_annual: '0',
+      save_contact: 'institution',
+    });
+    expect(asked).not.toContain('email');
+    expect(toFields('new_debt', answers, data)).toMatchObject({
+      creditor: 'Banco Nuevo',
+      save_contact: 'on',
+      contact_entity_type: 'institution',
+    });
+  });
+
   it('en el préstamo, la modalidad decide si pregunta tarjeta o cuenta', () => {
     const cash = fill('family_loan', {
       person: 'Nombre Nuevo',

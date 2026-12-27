@@ -6,6 +6,7 @@ import { TrendingDown } from 'lucide-react';
 import type { CatalogOption, ContactOption } from '@flowfinance/shared/schemas';
 import { CatalogSelect } from '@/components/catalog-select';
 import { ContactSelect } from '@/components/contact-select';
+import { SaveContactFields } from '@/components/save-contact-fields';
 import { SubmitButton } from '@/components/submit-button';
 import { createDebtAction, editDebtAction } from '@/lib/debts/actions';
 import { todayIn } from '@flowfinance/shared/utils';
@@ -52,6 +53,8 @@ export function DebtForm({
   const [contact, setContact] = useState<ContactOption | null>(
     contacts.find((c) => c.id === initialValues?.contact_id) ?? null,
   );
+  // Lo escrito a mano: para ofrecer guardar al acreedor o usar un contacto parecido.
+  const [creditor, setCreditor] = useState(initialValues?.creditor ?? '');
   const today = todayIn(null);
 
   return (
@@ -80,7 +83,7 @@ export function DebtForm({
             role="creditor"
             contacts={contacts}
             relationships={relationships}
-            defaultValue={initialValues?.contact_id ?? ''}
+            value={contact?.id ?? ''}
             onChange={setContact}
           />
 
@@ -93,7 +96,8 @@ export function DebtForm({
                 name="creditor"
                 required
                 readOnly={!!contact}
-                defaultValue={contact?.name ?? initialValues?.creditor}
+                defaultValue={contact?.name ?? creditor}
+                onChange={(e) => setCreditor(e.target.value)}
               />
               {contact && (
                 <p className="text-xs text-muted-foreground">
@@ -110,6 +114,15 @@ export function DebtForm({
               required
             />
           </div>
+
+          {!isEditing && !contact && (
+            <SaveContactFields
+              role="creditor"
+              contacts={contacts}
+              name={creditor}
+              onUse={setContact}
+            />
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="credit_reference">Referencia del crédito (opcional)</Label>

@@ -51,6 +51,7 @@ export function ContactSelect({
   contacts,
   relationships,
   defaultValue = '',
+  value: controlledValue,
   onChange,
 }: {
   role: ContactRole;
@@ -58,6 +59,8 @@ export function ContactSelect({
   relationships: CatalogOption[];
   /** Contacto que ya está elegido al abrir el formulario (al editar un registro vinculado); vacío = a mano. */
   defaultValue?: string;
+  /** Para que la pantalla elija por el usuario (al aceptar un contacto parecido): si se da, manda sobre lo elegido aquí. */
+  value?: string;
   /** Avisa del contacto elegido (null si se eligió escribir a mano), también cuando se acaba de crear uno. */
   onChange: (contact: ContactOption | null) => void;
 }) {
@@ -66,7 +69,8 @@ export function ContactSelect({
   // Lo agregado desde este formulario; la lista que se ve es la del servidor más esto (que puede cambiar al refrescar).
   const [added, setAdded] = useState<ContactOption[]>([]);
   const items = mergeById(contacts, added);
-  const [value, setValue] = useState(defaultValue);
+  const [ownValue, setValue] = useState(defaultValue);
+  const value = controlledValue ?? ownValue;
 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
