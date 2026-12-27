@@ -8,10 +8,11 @@
 //   icon-maskable-192.png / -512.png       purpose "maskable" (icono-app-maskable.svg: sangrado completo; Android lo
 //                                          recorta en círculo/squircle y el símbolo queda dentro de la zona segura)
 //   apple-touch-icon.png (180)             iOS: cuadrado completo, sin transparencia (iOS pone las esquinas)
+//   badge-96.png                           avisos en Android: silueta blanca sobre transparente (el sistema la colorea)
 //   favicon.svg                            pestaña del navegador
 //
 // `sharp` no es dependencia directa: viene con `next` (optimización de imágenes), así que se resuelve desde ahí.
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -48,6 +49,11 @@ await redondeado(maskable, 512, 'icon-512.png');
 await png(maskable, 192, 'icon-maskable-192.png');
 await png(maskable, 512, 'icon-maskable-512.png');
 await png(maskable, 180, 'apple-touch-icon.png');
+// Android pinta de un solo color todo lo que no sea transparente: sin quitar el fondo saldría un cuadrado.
+const silueta = readFileSync(normal, 'utf8')
+  .replace(/<rect [^>]*\/>/, '')
+  .replace(/fill="#[0-9A-Fa-f]{6}"/g, 'fill="#fff"');
+await png(Buffer.from(silueta), 96, 'badge-96.png');
 copyFileSync(normal, SALIDA + 'favicon.svg');
 
 console.log('Íconos generados en apps/web/public/icons');

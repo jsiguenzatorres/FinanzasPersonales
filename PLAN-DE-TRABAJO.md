@@ -146,6 +146,10 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
   - La quincena (15 y 30) se guarda como `biweekly` con la marca `semimonthly` en `source_metadata`: el tipo de la base no la tiene.
   - No se repiten el reparto a metas, el espacio compartido ni las compras a cuotas. Con la cuenta archivada no se anota: avisa.
   - Pendiente (Sonnet): que MiCartera los cree desde «Registrar».
+- ✅ **Avisos en el teléfono (hecho 2026-12-26, a pedido del usuario; modelo: Opus).** Un aviso por la mañana si se acerca un pago, toca
+  cobrar o falta anotar algo. **Sin migración y sin IA.** Detalle y encendido en `docs/avisos-telefono.md`.
+  - Apagado hasta poner `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en el servidor (requiere el sí del usuario).
+  - Pendiente (Haiku): probarlo en un Android y un iPhone reales. Idea (Sonnet): elegir qué avisos recibir.
 - Multi-moneda con conversión automática (ExchangeRate-API)
 - 14 reportes del módulo según doc
 - **Spec técnica detallada antes de codear** (`docs/mod-00-ingresos.md`)

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { purgeAuditLog } from '@/lib/account/retention';
 import { sendMonthlyMails } from '@/lib/monthly';
 import { sendExpiryNotices } from '@/lib/payments/expiry';
+import { sendDailyNotices } from '@/lib/push/daily';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getEligibleTrigger, type ReminderTrigger } from '@/lib/reminders/eligibility';
 import { sendLoanReminderEmail } from '@/lib/reminders/email';
@@ -228,6 +229,9 @@ export async function GET(request: Request) {
     }
   }
 
+  // Avisos al teléfono de quienes los activaron. Si fallan, los correos salen igual.
+  const push = await sendDailyNotices(supabase).catch(() => ({ error: true }));
+
   // Los primeros días del mes: estado de cuenta a cada deudor y reporte mensual a cada usuario.
   const monthly = await sendMonthlyMails(supabase);
 
@@ -236,5 +240,5 @@ export async function GET(request: Request) {
 
   const purged = await purgeAuditLog(supabase);
 
-  return NextResponse.json({ evaluated: candidates.length, sent, failed, skipped, capped, monthly, expiry, purged });
+  return NextResponse.json({ evaluated: candidates.length, sent, failed, skipped, capped, push, monthly, expiry, purged });
 }

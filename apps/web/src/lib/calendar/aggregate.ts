@@ -10,7 +10,7 @@ import {
   todayIn,
 } from '@flowfinance/shared/utils';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
-import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
+import { fetchActivePlans, groupPlansByCard, type InstallmentPlan } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
 import { postDueRepeats } from '@/lib/repeats/post';
 import { REPEAT_KINDS, scheduleOf } from '@/lib/repeats/build';
@@ -68,8 +68,28 @@ export async function getUpcomingCalendarEvents(
   const todayStr = todayIn(null);
   // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos de las tarjetas.
   await Promise.all([postDueInterest(supabase, todayStr), postDueRepeats(supabase, todayStr)]);
-  const windowEndStr = addDays(todayStr, WINDOW_DAYS);
+  return readCalendarEvents(supabase, userId, todayStr, addDays(todayStr, WINDOW_DAYS), {
+    plans: fetchActivePlans(supabase),
+    ownership: loadDebtOwnership(supabase, todayStr),
+  });
+}
 
+/**
+ * Lee los eventos sin escribir nada. Todas las consultas filtran por `userId`: el aviso diario la llama con la llave de
+ * servicio, que ve los datos de todos.
+ */
+export async function readCalendarEvents(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  todayStr: string,
+  windowEndStr: string,
+  sources: {
+    /** Compras a cuotas de ese usuario: el banco solo cobra las cuotas ya facturadas. */
+    plans: PromiseLike<InstallmentPlan[]>;
+    /** De quién es cada pago. Sin esto, los eventos salen sin reparto. */
+    ownership?: ReturnType<typeof loadDebtOwnership>;
+  },
+): Promise<CalendarEvent[]> {
   const [
     { data: pendingIncome },
     { data: recurrings },
@@ -143,11 +163,15 @@ export async function getUpcomingCalendarEvents(
       .is('deleted_at', null)
       .not('target_date', 'is', null)
       .lte('target_date', windowEndStr),
-    // Compras a cuotas sin intereses: el banco solo cobra las cuotas ya facturadas.
-    fetchActivePlans(supabase),
-    loadDebtOwnership(supabase, todayStr),
+    sources.plans,
+    sources.ownership,
   ]);
   const plansByCard = groupPlansByCard(installmentPlans);
+  const loanIds = (activeLoanPortfolio ?? []).map((loan) => loan.id);
+  const { data: loanPayments } =
+    loanIds.length > 0
+      ? await supabase.from('loan_payments').select('loan_id').in('loan_id', loanIds)
+      : { data: [] };
 
   const events: CalendarEvent[] = [];
 
@@ -194,7 +218,7 @@ export async function getUpcomingCalendarEvents(
       amount: amountDue,
       currency: card.currency,
       href: '/app/tarjetas',
-      split: ownership.cardDue(card, amountDue, dueDate),
+      split: ownership?.cardDue(card, amountDue, dueDate),
     });
   }
 
@@ -219,15 +243,18 @@ export async function getUpcomingCalendarEvents(
       href: `/app/deudas/${debt.id}`,
       // Sin monto del próximo pago se usa el reparto del saldo: alcanza para saber de quién es.
       split:
-        debt.next_payment_amount === null
+        ownership &&
+        (debt.next_payment_amount === null
           ? ownership.debt(debt)
-          : splitLike(ownership.debt(debt), debt.next_payment_amount),
+          : splitLike(ownership.debt(debt), debt.next_payment_amount)),
     });
   }
 
   for (const loan of activeLoanPortfolio ?? []) {
     const schedule = (loan.amortization as unknown as Array<{ scheduled_date: string; payment: number }>) ?? [];
-    const nextInstallment = schedule.find((i) => i.scheduled_date >= todayStr);
+    // Una cuota que ya pagó por adelantado no se vuelve a cobrar.
+    const paid = (loanPayments ?? []).filter((payment) => payment.loan_id === loan.id).length;
+    const nextInstallment = schedule.slice(paid).find((i) => i.scheduled_date >= todayStr);
     if (!nextInstallment || nextInstallment.scheduled_date > windowEndStr) continue;
     events.push({
       date: nextInstallment.scheduled_date,

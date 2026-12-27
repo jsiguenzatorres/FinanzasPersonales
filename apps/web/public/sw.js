@@ -33,3 +33,36 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE_URL)));
 });
+
+// Avisos en el teléfono. El contenido llega cifrado desde el servidor (src/lib/push).
+self.addEventListener('push', (event) => {
+  let notice = {};
+  try {
+    notice = event.data?.json() ?? {};
+  } catch {
+    // Mejor un aviso genérico: si no se muestra ninguno, el navegador retira el permiso.
+  }
+  event.waitUntil(
+    self.registration.showNotification(notice.title || 'NovaCashtera', {
+      body: notice.body || 'Tienes algo pendiente.',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-96.png',
+      lang: 'es',
+      tag: notice.tag,
+      data: { url: notice.url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/app', self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      // Solo se reutiliza una ventana que ya está en esa página: cambiarla podría borrar algo a medio escribir.
+      const open = windows.find((client) => client.url === target.href);
+      return open ? open.focus() : self.clients.openWindow(target.href);
+    }),
+  );
+});
