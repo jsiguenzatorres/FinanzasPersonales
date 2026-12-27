@@ -52,7 +52,13 @@ export function answersFromParsed(
   data: RecordData,
 ): { kind: RecordKind; answers: Answers } {
   // Quien cobra interés mensual hizo un préstamo con interés, aunque el modelo lo haya puesto como préstamo simple.
-  const said = parsed.kind === 'family_loan' && parsed.monthly_rate ? 'interest_loan' : parsed.kind;
+  // Lo mismo con quien dice cada cuánto paga o le pagan: es algo que se repite, no un gasto o ingreso de una vez.
+  const repeats = Boolean(parsed.frequency) && (parsed.kind === 'expense' || parsed.kind === 'income');
+  const said = repeats
+    ? 'repeat'
+    : parsed.kind === 'family_loan' && parsed.monthly_rate
+      ? 'interest_loan'
+      : parsed.kind;
   const kind = paymentKind(said, parsed.person, data);
   let answers = startAnswers(kind, data, {});
 
@@ -69,7 +75,8 @@ export function answersFromParsed(
 
   switch (kind) {
     case 'repeat': {
-      set('movement', parsed.flow === 'income' ? 'ingreso' : parsed.flow === 'expense' ? 'gasto' : null);
+      const flow = parsed.flow ?? (repeats ? parsed.kind : null);
+      set('movement', flow === 'income' ? 'ingreso' : flow === 'expense' ? 'gasto' : null);
       set('name', parsed.merchant ?? parsed.person);
       set('amount', parsed.amount);
       set('frequency', parsed.frequency);
