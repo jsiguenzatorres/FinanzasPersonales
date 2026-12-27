@@ -32,8 +32,12 @@ export interface BudgetInitialValues {
   mode: string;
   total_income_expected: string;
   allocations: Record<string, string>;
+  thresholds?: Record<string, number>;
   collab_space_id?: string;
 }
+
+const THRESHOLDS = [50, 70, 80, 90];
+const DEFAULT_THRESHOLD = 80;
 
 const MODES = [
   { value: 'zero_based', label: 'Zero-Based', description: 'Cada dólar recibe asignación. Máximo control.' },
@@ -71,6 +75,7 @@ export function BudgetForm({
     initialValues?.allocations ?? {},
   );
 
+  const [thresholds, setThresholds] = useState<Record<string, number>>(initialValues?.thresholds ?? {});
   const [rollover, setRollover] = useState(carry?.checked ?? false);
 
   // Grupos agregados desde este mismo formulario (se suman a los que llegaron del servidor).
@@ -150,7 +155,7 @@ export function BudgetForm({
           <div className="space-y-2">
             <Label>Asignación por categoría</Label>
             {mergeById(categories, addedCategories).map((c) => (
-              <div key={c.id} className="flex items-center gap-3">
+              <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <input type="hidden" name="category_id" value={c.id} />
                 <div className="flex-1">
                   <p className="text-sm">
@@ -177,6 +182,31 @@ export function BudgetForm({
                   value={allocations[c.id] ?? ''}
                   onChange={(e) => setAllocations((prev) => ({ ...prev, [c.id]: e.target.value }))}
                 />
+                {/* Siempre se envía, también oculto, para que cada campo quede en el orden de su categoría. */}
+                <label
+                  className={
+                    Number(allocations[c.id]) > 0
+                      ? 'flex w-full items-center justify-end gap-2 text-xs text-muted-foreground'
+                      : 'hidden'
+                  }
+                >
+                  Avisarme al
+                  <select
+                    name="warning_threshold"
+                    aria-label={`Avisarme cuando gaste este porcentaje de ${c.name}`}
+                    className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
+                    value={thresholds[c.id] ?? DEFAULT_THRESHOLD}
+                    onChange={(e) => setThresholds((prev) => ({ ...prev, [c.id]: Number(e.target.value) }))}
+                  >
+                    {[...new Set([...THRESHOLDS, thresholds[c.id] ?? DEFAULT_THRESHOLD])]
+                      .sort((a, b) => a - b)
+                      .map((value) => (
+                        <option key={value} value={value}>
+                          {value} %
+                        </option>
+                      ))}
+                  </select>
+                </label>
               </div>
             ))}
             <CategoryQuickAdd mode="group" triggerLabel="Agregar categoría al presupuesto" onCreated={handleCategoryCreated} />

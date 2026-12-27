@@ -757,8 +757,8 @@ Diseño en `docs/modules/mod-08-finn.md` §5.1.
 - Flujo de creación en 5 pasos según doc
 - 8 categorías con subcategorías
 - 10 KPIs en tiempo real
-- Alertas configurables por umbral (50%, 80%, 100%, sobregirado) — **hecho en parte (2026-12-27):** aviso en el teléfono al llegar al umbral
-  de la categoría (80 % por defecto) y al gastarla toda; falta que el usuario pueda cambiar el umbral y el aviso al 50 %
+- Alertas configurables por umbral (50%, 80%, 100%, sobregirado) — **hecho (2026-12-27):** cada categoría elige avisar al 50, 70, 80 o
+  90 % (80 por defecto); el aviso al gastarlo todo sale siempre. Se ve en Inicio y en los avisos del teléfono
 - Rollover automático mes a mes — **hecho (2026-12-26)** para sobrantes: casilla al crear, repetir o editar el presupuesto
 
 ### MOD-17 — Patrimonio neto
