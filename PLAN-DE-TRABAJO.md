@@ -404,7 +404,8 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     (mismo correo, nombre o alias) ofrece usar ese y la casilla queda sin marcar. El contacto se guarda con el registro y queda
     vinculado (`lib/contacts/save-new.ts`); si no se puede guardar, el préstamo se registra igual, sin contacto. Sin parentesco elegido
     queda «Otro». El parentesco del préstamo familiar se elige ahora del catálogo. Avisa cuando no hay correo para los recordatorios.
-    En MiCartera, dar el correo activa los recordatorios de ese préstamo; saltarlo los deja apagados. Sin IA ni migración.
+    En MiCartera, dar el correo activa los recordatorios de ese préstamo; saltarlo los deja apagados. Con un contacto que ya tiene
+    correo, pregunta si se los manda. Sin IA ni migración.
   - **Pantallas (diseño original):** «Contactos» en Configuración (listar, buscar, agregar, editar, favorito, archivar; no se elimina si tiene
     préstamos o deudas); en los formularios de préstamo familiar, cartera y deuda, un selector de contactos con **«Agregar
     contacto…» sin salir del formulario**, que rellena nombre, parentesco y correo; botón «Crear contactos desde mis préstamos y
