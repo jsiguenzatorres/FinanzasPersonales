@@ -11,6 +11,10 @@ import { listCatalogRows } from '@/lib/catalogs/queries';
 import { debtOptionLabel } from '@/lib/debts/rules';
 import { InstallmentSummary } from '@/components/installment-summary';
 import { fetchPlanForTransaction, todayIso } from '@/lib/installments/queries';
+import { todayIn } from '@flowfinance/shared/utils';
+import { WhatsappButton } from '@/components/whatsapp-button';
+import { getContact } from '@/lib/contacts/queries';
+import { familyLoanMessage } from '@/lib/loans/whatsapp';
 
 const DELIVERY_METHOD_LABELS: Record<string, string> = {
   cash: 'Efectivo',
@@ -42,7 +46,7 @@ export default async function FamilyLoanDetailPage({
   const { data: loan } = await supabase.from('family_loans').select('*').eq('id', id).single();
   if (!loan) notFound();
 
-  const [{ data: payments }, attachments, modeRows, { data: fundingDebt }, plan] = await Promise.all([
+  const [{ data: payments }, attachments, modeRows, { data: fundingDebt }, plan, contact, { data: profile }] = await Promise.all([
     supabase
       .from('family_loan_payments')
       .select('*')
@@ -60,6 +64,9 @@ export default async function FamilyLoanDetailPage({
       : Promise.resolve({ data: null }),
     // Si el préstamo se entregó con tarjeta a cuotas sin intereses, el plan cuelga de la misma compra.
     loan.transaction_id ? fetchPlanForTransaction(supabase, loan.transaction_id) : Promise.resolve(null),
+    // El celular está en el contacto: el préstamo familiar no lo guarda.
+    loan.contact_id ? getContact(supabase, loan.contact_id) : Promise.resolve(null),
+    supabase.from('users').select('country').eq('id', loan.user_id).maybeSingle(),
   ]);
   const { data: planCard } = plan
     ? await supabase
@@ -132,6 +139,24 @@ export default async function FamilyLoanDetailPage({
             </p>
           )}
           {loan.notes && <p className="text-sm text-muted-foreground">{loan.notes}</p>}
+
+          {loan.status === 'active' && loan.balance > 0 && (
+            <WhatsappButton
+              message={familyLoanMessage({
+                name: loan.person_name,
+                balance: loan.balance,
+                currency: loan.currency,
+                dueDate: loan.agreed_payment_date,
+                today: todayIn(null),
+              })}
+              phone={contact?.phone ?? null}
+              country={profile?.country ?? null}
+              phoneHref={
+                contact ? `/app/configuracion/contactos/${contact.id}` : `/app/prestamos/${id}/editar`
+              }
+              addPhoneLabel={contact ? undefined : 'edita el préstamo y agrégala como contacto'}
+            />
+          )}
 
           <div className="flex flex-wrap gap-2 pt-1">
             {loan.status === 'active' && (

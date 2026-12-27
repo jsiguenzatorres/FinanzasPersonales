@@ -9,6 +9,9 @@ import type { AmortizationInstallment } from '@flowfinance/shared/utils';
 import { ConfettiBurst } from '@/components/confetti-burst';
 import { todayIn } from '@flowfinance/shared/utils';
 import { isPlusLocked } from '@/lib/plans/access';
+import { WhatsappButton } from '@/components/whatsapp-button';
+import { getContact } from '@/lib/contacts/queries';
+import { interestLoanMessage } from '@/lib/loans/whatsapp';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Activo',
@@ -44,6 +47,22 @@ export default async function LoanPortfolioDetailPage({
   const paidCount = payments?.length ?? 0;
   const nextInstallment = schedule[paidCount];
   const today = todayIn(null);
+  const collecting = loan.status === 'active' || loan.status === 'defaulted';
+  const reminder = collecting
+    ? interestLoanMessage({
+        name: loan.borrower_name,
+        currency: loan.currency,
+        unpaid: schedule.slice(paidCount),
+        total: schedule.length,
+        today,
+      })
+    : null;
+  const [contact, { data: profile }] = reminder
+    ? await Promise.all([
+        !loan.borrower_phone && loan.contact_id ? getContact(supabase, loan.contact_id) : null,
+        supabase.from('users').select('country').eq('id', loan.user_id).maybeSingle(),
+      ])
+    : [null, { data: null }];
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -81,6 +100,19 @@ export default async function LoanPortfolioDetailPage({
           </div>
 
           {loan.notes && <p className="text-sm text-muted-foreground">{loan.notes}</p>}
+
+          {reminder && (
+            <WhatsappButton
+              message={reminder}
+              phone={loan.borrower_phone ?? contact?.phone ?? null}
+              country={profile?.country ?? null}
+              phoneHref={
+                loan.contact_id
+                  ? `/app/configuracion/contactos/${loan.contact_id}`
+                  : `/app/mi-cartera/${id}/editar`
+              }
+            />
+          )}
 
           <div className="flex flex-wrap gap-2 pt-1">
             {!locked && (

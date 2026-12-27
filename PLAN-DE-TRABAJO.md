@@ -406,6 +406,10 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
     queda «Otro». El parentesco del préstamo familiar se elige ahora del catálogo. Avisa cuando no hay correo para los recordatorios.
     En MiCartera, dar el correo activa los recordatorios de ese préstamo; saltarlo los deja apagados. Con un contacto que ya tiene
     correo, pregunta si se los manda. Sin IA ni migración.
+  - ✅ **Hecho (2026-12-26, rama `feat/cobrar-whatsapp`): «Cobrar por WhatsApp»** en el detalle de un préstamo familiar o con interés por
+    cobrar. Abre wa.me con el recordatorio escrito (saldo y fecha acordada, o la cuota próxima o las vencidas); lo envía el usuario, la
+    app no manda nada ni tiene costo. El celular sale del contacto o del préstamo con interés; sin él, WhatsApp pregunta a quién.
+    Texto y número en `lib/loans/whatsapp.ts`. Sin IA ni migración.
   - **Pantallas (diseño original):** «Contactos» en Configuración (listar, buscar, agregar, editar, favorito, archivar; no se elimina si tiene
     préstamos o deudas); en los formularios de préstamo familiar, cartera y deuda, un selector de contactos con **«Agregar
     contacto…» sin salir del formulario**, que rellena nombre, parentesco y correo; botón «Crear contactos desde mis préstamos y
