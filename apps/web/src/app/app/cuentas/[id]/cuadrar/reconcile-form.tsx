@@ -130,7 +130,7 @@ export function ReconcileForm({
       {difference !== null && difference > 0 && (
         <p className="text-xs text-muted-foreground">
           El ajuste no cuenta como ingreso. Si es un pago que recibiste, mejor{' '}
-          <Link href="/app/ingresos/nuevo" className="underline">
+          <Link href="/app/ingresos/nueva" className="underline">
             regístralo en Ingresos
           </Link>
           .

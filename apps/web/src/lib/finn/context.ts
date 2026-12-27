@@ -5,6 +5,7 @@ import { dueNow, pendingToBill, periodStart, todayIn } from '@flowfinance/shared
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
+import { postDueRepeats } from '@/lib/repeats/post';
 import { rolloverTotal } from '@/lib/budgets/rollover';
 
 export interface FinnContextSnapshot {
@@ -55,7 +56,7 @@ export async function buildFinnContext(
   const today = todayIn(null);
   const startStr = periodStart(today, 'month');
   // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos.
-  await postDueInterest(supabase, today);
+  await Promise.all([postDueInterest(supabase, today), postDueRepeats(supabase, today)]);
 
   const [
     { data: accounts },

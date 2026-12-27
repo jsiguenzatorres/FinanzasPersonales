@@ -144,6 +144,7 @@ export async function createIncomeAction(formData: FormData) {
   revalidatePath('/app/ingresos');
   revalidatePath('/app/cuentas');
   revalidatePath('/app');
+  if (formData.get('repeat') === 'on') redirect(`/app/fijos/nuevo?ingreso=${income.id}`);
   redirect('/app/ingresos');
 }
 

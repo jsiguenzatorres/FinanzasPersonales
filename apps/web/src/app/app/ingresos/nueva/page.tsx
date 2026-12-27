@@ -3,7 +3,12 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchCatalogOptions } from '@/lib/catalogs/queries';
 import { withAccountLabels } from '@/lib/accounts/account-code';
 
-export default async function NewIncomePage() {
+export default async function NewIncomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ repetir?: string }>;
+}) {
+  const { repetir } = await searchParams;
   const supabase = await createSupabaseServerClient();
 
   const [incomeTypes, { data: currencies }, { data: accounts }, { data: goals }] = await Promise.all([
@@ -29,6 +34,7 @@ export default async function NewIncomePage() {
         incomeTypes={incomeTypes}
         currencies={currencies ?? []}
         accounts={withAccountLabels(accounts)}
+        repeat={repetir === '1'}
         goals={(goals ?? []).map((g) => ({ ...g, auto_contribution_pct: g.auto_contribution_pct ?? 0 }))}
       />
     </div>

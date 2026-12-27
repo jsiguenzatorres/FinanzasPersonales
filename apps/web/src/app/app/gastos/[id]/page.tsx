@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { listAttachments } from '@/lib/attachments/actions';
 import { AttachmentsSection } from '@/components/attachments-section';
 import { ReceiptPhotoButton } from '@/components/receipt-photo-button';
+import { RepeatLink } from '@/components/repeat-link';
 import { ActivityExpenseSwitch } from '@/components/tax-switches';
 import { InstallmentSummary } from '@/components/installment-summary';
 import { fetchPlanForTransaction, todayIso } from '@/lib/installments/queries';
@@ -116,6 +117,9 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
           <Button asChild variant="outline" size="sm">
             <Link href={`/app/gastos/${id}/editar`}>Editar</Link>
           </Button>
+          {isMine && !plan && ['expense', 'cc_charge'].includes(expense.kind) && (
+            <RepeatLink movement="gasto" id={id} repeats={!!expense.recurring_id} />
+          )}
         </CardContent>
       </Card>
 

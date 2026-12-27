@@ -23,6 +23,7 @@ import type { Report } from '@/lib/reports/types';
 import { loadSavedViews } from '@/lib/saved-views/load';
 import { textKey } from '@/lib/text-key';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { postDueRepeats } from '@/lib/repeats/post';
 import { deleteExpenseAction } from '@/lib/expenses/actions';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 
@@ -47,6 +48,7 @@ export default async function ExpensesPage({
   const params = await searchParams;
   const scope = parseScope(params.de);
   const supabase = await createSupabaseServerClient();
+  await postDueRepeats(supabase, todayIn(null));
   const tabs = [
     { value: 'lista', label: 'Lista', href: scopeHref('/app/gastos', scope) },
     {

@@ -15,6 +15,8 @@ import { ExportButton } from '@/components/export-button';
 import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { postDueRepeats } from '@/lib/repeats/post';
+import { todayIn } from '@flowfinance/shared/utils';
 import { archiveAccountAction, deleteAccountAction } from '@/lib/accounts/actions';
 import { maskAccountCode } from '@/lib/accounts/account-code';
 import { AnimatedNumber } from '@/components/animated-number';
@@ -43,6 +45,7 @@ const ACCOUNT_TYPE_META: Record<string, { icon: typeof Landmark; tint: string; i
 
 export default async function AccountsPage() {
   const supabase = await createSupabaseServerClient();
+  await postDueRepeats(supabase, todayIn(null));
   const { data: accounts } = await supabase
     .from('accounts')
     .select('*')
