@@ -147,6 +147,18 @@ Lista pre-poblada en UI (auto-completar `bank_name`):
 
 **Flujo Fase 2 (CSV):** Importa CSV → matching automático por (amount, date) → resalta discrepancias.
 
+**Implementado (2026-12-27), los dos flujos en una pantalla:** Cuentas → «Conciliar» (`/app/cuentas/[id]/conciliar`).
+
+- Se elige «Desde» y la fecha de corte, se marca lo que aparece en el estado de cuenta y se escribe el saldo del banco.
+- Diferencia = saldo del banco − (saldo de la app al corte − lo no marcado). Solo con diferencia cero se puede guardar, y el
+  servidor lo vuelve a calcular.
+- El CSV del banco (opcional) marca lo que coincide en monto y sentido, con hasta 3 días de diferencia, y lista lo que está
+  en el banco y no en la app. Se lee en el dispositivo: no se sube ni se guarda.
+- Marcar pone `status = 'reconciled'` y en `posted_at` la hora de esa vez, con lo que se puede deshacer la última. No cambia
+  saldos. **Sin migración.**
+- Lo anterior a «Desde» sin conciliar se da por incluido en el saldo del banco, y la pantalla dice cuántos son.
+- Límite conocido: si se edita el monto de un movimiento ya conciliado, sigue marcado como conciliado.
+
 ### CU-07 — Cuenta en moneda extranjera (FX)
 **Actor:** Usuario con cuenta en EUR (por trabajos freelance).
 **Flujo:**

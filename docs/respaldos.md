@@ -41,6 +41,14 @@ proveedor distinto: si se pierde el proyecto de Supabase, los datos siguen ahí.
 
    La contraseña de la base la escribe el dueño del proyecto; no se comparte por chat ni se guarda en el repositorio.
 3. `chown deploy:deploy` y `chmod 600` a ese archivo.
+
+   La contraseña y el correo de avisos se pueden poner con un comando que no muestra la contraseña y comprueba la conexión
+   antes de guardar. Se corre desde la computadora del dueño:
+
+   ```
+   ssh -t <servidor> "runuser -u deploy -- bash /home/deploy/finanzas-personales/src/vps/scripts/configurar-respaldos.sh"
+   ```
+
 4. Probar como `deploy`: `bash /home/deploy/finanzas-personales/src/vps/scripts/backup-db.sh`.
 5. Agregar al crontab de `deploy` (copia a las 3:30 a. m. y borrado a las 4:30 a. m. de El Salvador):
 

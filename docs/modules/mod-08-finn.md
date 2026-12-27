@@ -345,6 +345,11 @@ final opcional de lo que mueve dinero, Opus.
 de descuentos) y **una deuda nueva** (sin nombre se guarda como «tipo + acreedor»). Los tipos de ingreso y de deuda se eligen
 con botones y no se envían a la IA.
 
+**Ampliado (2026-12-27):** **algo que se repite** (alquiler, internet, sueldo). No anota nada ese día: crea el movimiento fijo
+(`mod-04`, `createRepeatAction`). La próxima fecha siempre se pregunta, porque en modo «anótalo solo» una fecha de hoy se
+anota de inmediato. Un salario creado así queda sin descuentos; para llevarlos, se crea desde un ingreso ya registrado.
+Con botones no usa IA; dicho con palabras gasta lo mismo que cualquier otro registro.
+
 ## 5.2 Resumen de hoy (2026-12-26)
 
 Tarjeta **«Tu resumen de hoy»** en Inicio: lo gastado ayer, cuánto queda del presupuesto (y por día), y los pagos y cobros

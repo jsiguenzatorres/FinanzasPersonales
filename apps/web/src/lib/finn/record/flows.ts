@@ -2,6 +2,7 @@ import type { RecordKind } from '@flowfinance/finn/prompts/parse-record';
 import { normalizedEmailSchema } from '@flowfinance/shared/schemas';
 import { proposedFirstBillingDate } from '@flowfinance/shared/utils';
 import { normalizeLabel } from '@/lib/catalogs/rules';
+import { REPEAT_FREQS, REPEAT_LABELS } from '@/lib/repeats/schedule';
 
 export type { RecordKind };
 
@@ -71,6 +72,7 @@ export const KIND_LABELS: Record<RecordKind, string> = {
   interest_payment: 'Me pagaron una cuota',
   debt_payment: 'Pagué una deuda mía',
   new_debt: 'Una deuda nueva mía',
+  repeat: 'Algo que se repite',
 };
 
 const INTEREST_TYPES: Choice[] = [
@@ -182,6 +184,11 @@ function personSteps(kind: RecordKind, answers: Answers, data: RecordData): Step
 
 const creditCards = (data: RecordData) => data.cards.filter((c) => c.type === 'credit');
 
+const payChoices = (data: RecordData): Choice[] => [
+  ...data.accounts.map((a) => ({ value: `account:${a.id}`, label: `${a.name} (${a.currency})` })),
+  ...data.cards.map((c) => ({ value: `card:${c.id}`, label: `${c.label} (${c.currency})` })),
+];
+
 const isSalary = (answers: Answers, data: RecordData) =>
   data.incomeTypes.find((t) => t.id === answers.income_type_id)?.behavior === 'salary';
 
@@ -251,20 +258,108 @@ export const DATE_KEY: Record<RecordKind, string> = {
   interest_payment: 'payment_date',
   debt_payment: 'payment_date',
   new_debt: 'start_date',
+  repeat: 'next_run_date',
 };
+
+/** Un movimiento fijo: no anota nada hoy, deja programado lo que viene. */
+function repeatSteps(answers: Answers, data: RecordData): Step[] {
+  const income = answers.movement === 'ingreso';
+  const place: Step[] = !answers.movement
+    ? []
+    : income
+      ? [
+          {
+            key: 'income_type_id',
+            question: '¿Qué tipo de ingreso es?',
+            label: 'Tipo',
+            input: 'choice',
+            choices: data.incomeTypes.map((t) => ({ value: t.id, label: t.label })),
+          },
+          {
+            key: 'account_id',
+            question: '¿A qué cuenta entra?',
+            label: 'Cuenta',
+            input: 'choice',
+            choices: accountChoices(data),
+          },
+        ]
+      : [
+          {
+            key: 'pay',
+            question: '¿Con qué lo pagas?',
+            label: 'Pagado con',
+            input: 'choice',
+            choices: payChoices(data),
+          },
+          {
+            key: 'category_id',
+            question: '¿En qué categoría va?',
+            label: 'Categoría',
+            input: 'choice',
+            choices: data.categories.map((c) => ({ value: c.id, label: c.name })),
+            optional: true,
+          },
+        ];
+  return [
+    {
+      key: 'movement',
+      question: '¿Es algo que pagas o algo que recibes?',
+      label: 'Movimiento',
+      input: 'choice',
+      choices: [
+        { value: 'gasto', label: 'Lo pago (gasto)' },
+        { value: 'ingreso', label: 'Lo recibo (ingreso)' },
+      ],
+    },
+    {
+      key: 'name',
+      question: '¿Cómo se llama? (alquiler, internet, sueldo…)',
+      label: 'Nombre',
+      input: 'text',
+    },
+    { key: 'amount', question: '¿De cuánto es?', label: 'Monto', input: 'money' },
+    {
+      key: 'frequency',
+      question: '¿Cada cuánto se repite?',
+      label: 'Se repite',
+      input: 'choice',
+      choices: REPEAT_FREQS.map((f) => ({ value: f, label: REPEAT_LABELS[f] })),
+    },
+    ...place,
+    {
+      key: 'mode',
+      question: '¿Lo anoto solo, o ese día te pregunto el monto? (útil si cambia, como la luz)',
+      label: 'Cómo se anota',
+      input: 'choice',
+      choices: [
+        { value: 'auto', label: 'Anótalo solo' },
+        { value: 'ask', label: 'Pregúntame antes' },
+      ],
+    },
+    {
+      key: 'end_date',
+      question: '¿Termina en alguna fecha?',
+      label: 'Termina',
+      input: 'date',
+      optional: true,
+    },
+    note,
+    {
+      key: 'next_run_date',
+      question: '¿Qué día toca la próxima vez?',
+      label: 'Próxima fecha',
+      input: 'date',
+    },
+  ];
+}
 
 /** Todos los datos de un registro, en el orden en que se preguntan. Cambia según lo ya contestado. */
 export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): Step[] {
   const date = dateStep(DATE_KEY[kind], 'Fecha');
 
+  if (kind === 'repeat') return repeatSteps(answers, data);
+
   if (kind === 'expense') {
-    const pay: Choice[] = [
-      ...data.accounts.map((a) => ({
-        value: `account:${a.id}`,
-        label: `${a.name} (${a.currency})`,
-      })),
-      ...data.cards.map((c) => ({ value: `card:${c.id}`, label: `${c.label} (${c.currency})` })),
-    ];
     return [
       { key: 'amount', question: '¿Cuánto gastaste?', label: 'Monto', input: 'money' },
       {
@@ -272,7 +367,7 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
         question: '¿Con qué pagaste?',
         label: 'Pagado con',
         input: 'choice',
-        choices: pay,
+        choices: payChoices(data),
       },
       {
         key: 'category_id',
@@ -608,6 +703,8 @@ export function stepsFor(kind: RecordKind, answers: Answers, data: RecordData): 
 
 /** Con hoy como fecha, salvo que ya venga otra. */
 export function startAnswers(kind: RecordKind, data: RecordData, answers: Answers = {}): Answers {
+  // La próxima vez de un movimiento fijo no se supone: con «anótalo solo», hoy se anotaría de inmediato.
+  if (kind === 'repeat') return { ...answers };
   return { ...answers, [DATE_KEY[kind]]: answers[DATE_KEY[kind]] || data.today };
 }
 
@@ -695,7 +792,9 @@ export function checkAnswer(
     return { ok: true, value: known.length === 1 ? known[0]!.value : value.slice(0, 100) };
   }
   if (step.input === 'date') {
-    return isDate(value) ? { ok: true, value } : fail('Elige una fecha válida.');
+    if (!isDate(value)) return fail('Elige una fecha válida.');
+    if (kind === 'repeat' && value < data.today) return fail('Esa fecha ya pasó.');
+    return { ok: true, value };
   }
   if (step.input === 'choice') {
     return step.choices?.some((c) => c.value === value)
@@ -737,6 +836,12 @@ export function applyAnswer(
       delete next.interest_rate_annual;
     }
   }
+  if (key === 'movement') {
+    delete next.pay;
+    delete next.category_id;
+    delete next.account_id;
+    delete next.income_type_id;
+  }
   if (key === 'pay' || key === 'origin' || (key === 'installments_count' && !value)) {
     if (key !== 'installments_count' && !installmentCard(kind, next, data))
       delete next.installments_count;
@@ -777,7 +882,10 @@ function currencyOf(kind: RecordKind, answers: Answers, data: RecordData): strin
   const account = (id: string | undefined) => data.accounts.find((a) => a.id === id)?.currency;
   const card = (id: string | undefined) => data.cards.find((c) => c.id === id)?.currency;
   switch (kind) {
+    case 'repeat':
     case 'expense': {
+      // Un ingreso fijo toma la moneda de su cuenta.
+      if (answers.movement === 'ingreso') return account(answers.account_id) ?? data.currency;
       const [type, id] = (answers.pay ?? '').split(':');
       return (type === 'card' ? card(id) : account(id)) ?? data.currency;
     }
@@ -843,6 +951,16 @@ export function toFields(
   };
 
   switch (kind) {
+    case 'repeat': {
+      const [type, id] = (answers.pay ?? '').split(':');
+      put('payment_method', type);
+      put(type === 'card' ? 'card_id' : 'account_id', id);
+      put('currency', currency);
+      copy('movement', 'name', 'amount', 'frequency', 'mode', 'next_run_date', 'end_date', 'notes');
+      copy('category_id', 'income_type_id');
+      if (answers.movement === 'ingreso') put('account_id', answers.account_id);
+      break;
+    }
     case 'expense': {
       const [type, id] = (answers.pay ?? '').split(':');
       put('payment_method', type);
@@ -943,6 +1061,7 @@ export function toFields(
 export function blockedReason(kind: RecordKind, data: RecordData): string | null {
   const noAccounts = 'Primero agrega una cuenta en la sección Cuentas.';
   switch (kind) {
+    case 'repeat':
     case 'expense':
       return data.accounts.length + data.cards.length > 0 ? null : noAccounts;
     case 'income':

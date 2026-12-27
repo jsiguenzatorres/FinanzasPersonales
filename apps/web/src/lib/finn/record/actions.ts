@@ -12,6 +12,7 @@ import { createExpenseAction } from '@/lib/expenses/actions';
 import { createDebtAction, createDebtPaymentAction } from '@/lib/debts/actions';
 import { createIncomeAction } from '@/lib/income/actions';
 import { createLoanPortfolioAction } from '@/lib/loan-portfolio/actions';
+import { createRepeatAction } from '@/lib/repeats/actions';
 import { createLoanPortfolioPaymentAction } from '@/lib/loan-portfolio/payments';
 import { createFamilyLoanAction, createFamilyLoanPaymentAction } from '@/lib/loans/actions';
 import { returnUse, takeQuota } from '@/lib/plans/usage';
@@ -92,6 +93,7 @@ const SAVE: Record<RecordKind, (formData: FormData) => Promise<unknown>> = {
   interest_payment: createLoanPortfolioPaymentAction,
   debt_payment: createDebtPaymentAction,
   new_debt: createDebtAction,
+  repeat: createRepeatAction,
 };
 
 /**

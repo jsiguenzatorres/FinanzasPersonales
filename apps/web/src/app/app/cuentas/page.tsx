@@ -154,6 +154,9 @@ export default async function AccountsPage() {
                       <Link href={`/app/cuentas/${account.id}/cuadrar`}>Cuadrar saldo</Link>
                     </Button>
                     <Button asChild variant="outline" size="sm">
+                      <Link href={`/app/cuentas/${account.id}/conciliar`}>Conciliar</Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
                       <Link href={`/app/cuentas/${account.id}/editar`}>Editar</Link>
                     </Button>
                     <form action={archiveAccountAction}>
