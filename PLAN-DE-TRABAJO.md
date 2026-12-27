@@ -715,9 +715,8 @@ Pendiente, en orden sugerido:
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
 | Publicar términos y privacidad (las páginas y el consentimiento ya están, ocultos): datos del responsable en el servidor y revisión legal (`docs/legal/README.md`) | Haiku (servidor) |
 | Encender el CAPTCHA: crear las claves de Turnstile y seguir `docs/seguridad.md` §2 (la app ya trae la casilla, apagada) | Haiku |
-| Poner `ERROR_ALERT_TO` en el servidor para recibir los avisos de error | Haiku |
 | Revisar los salarios calculados con la tabla de renta anterior: abrir cada uno, «Calcular deducciones SV» y comparar con la boleta (usuario) | Haiku |
-| Confirmar si los patronos aplican la deducción de $1,600 en la retención mensual: la calculadora de salario no lo hace (`mod-19-fiscal.md` §5) | Haiku |
+| Deducción de $1,600: la norma ya está confirmada (el patrono debe aplicarla); falta ver una boleta y aplicarla en la calculadora (`mod-19-fiscal.md` §5) | Sonnet |
 | Encender el cobro: aviso de 30 días, 3 meses de cortesía y candados (`docs/pagos.md` §7) | Haiku |
 | Trámites para cobrar: contador, cuenta de Banco Agrícola y afiliación a Wompi (usuario, `docs/pagos.md` §1) | Haiku |
 | Activar Wompi: llaves en el servidor, línea de nginx y prueba en modo de desarrollo (`docs/pagos.md` §7). Con el contador, cuánto conservar los pagos | Sonnet |
@@ -747,8 +746,10 @@ Mejoras propuestas, en orden de valor para el esfuerzo que piden:
 
 Diseño en `docs/modules/mod-08-finn.md` §5.1.
 
+- [x] Avisos de errores del servidor por correo encendidos en producción (`ERROR_ALERT_TO`, 2026-12-27)
 - [x] Registrar por botones, texto o voz: gastos, préstamos y abonos (Sonnet)
-- [ ] Probar la comprensión con frases reales de usuarios y ajustar (Haiku)
+- [ ] Probar la comprensión con frases reales de usuarios y ajustar (Haiku). Probado el 2026-12-27 con 41 frases ficticias, todas bien
+  tras ajustar «un cora», «pesos» y el abono a quien le fió
 - [x] Ingresos y deudas nuevas propias (2026-12-26, Sonnet)
 
 ### MOD-03 — Presupuesto híbrido

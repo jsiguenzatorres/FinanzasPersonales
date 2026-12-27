@@ -67,8 +67,17 @@ ingresos; «Volver a lo calculado» lo quita.
 ## 5. Por confirmar
 
 La calculadora de salario (`calculateSvPayrollDeductions`) aplica la tabla mensual sin restar la deducción de $1,600 en el tramo II.
-El D. E. 10, art. 1-e, dice que esa deducción «debe ser considerada» para quien gana hasta $9,100 al año. Con $800 al mes, la
-diferencia es de $34.47 a $21.14 mensuales. Antes de cambiarla hay que ver una boleta de pago real.
+
+**Lo que dice la norma (leído el 2026-12-27):** el [D. E. 10, art. 1, literal e](https://www.jurisprudencia.gob.sv/DocumentosBoveda/D/2/2020-2029/2025/04/10A052.PDF)
+dice que el tramo II **no** trae la deducción y que, para quien gana hasta $9,100 al año, debe considerarse al calcular la
+retención. El literal f pide lo mismo en los recálculos de junio y diciembre. La tabla mensual de la app coincide con la del decreto.
+
+**Lo que falta antes de cambiar la calculadora:**
+
+- Si el límite de $9,100 se mide sobre el salario bruto o después de ISSS y AFP. Con $800 al mes el bruto anual pasa de
+  $9,100 y lo que queda después de cotizaciones no.
+- Ver en una boleta de pago real cómo lo aplica el patrono. Con $800 al mes, la retención sería de $34.47 sin la deducción y
+  de $21.14 con ella.
 
 ## 6. Comprobantes por año
 
