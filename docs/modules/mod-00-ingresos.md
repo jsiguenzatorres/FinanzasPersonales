@@ -251,6 +251,10 @@ Tabla ISR mensual SV (Decreto Ejecutivo 10 de 2025, vigente desde el 8 de mayo d
 | 895.25 - 2,038.10 | 20% | + $60.00 |
 | 2,038.11+ | 30% | + $288.57 |
 
+**Deducción de $1,600** (art. 29 n.º 7 de la ley; D. E. 10, art. 1-e): la tabla no la trae. Desde el 2026-12-27 la calculadora
+resta $133.33 antes de aplicarla a quien gana hasta $9,100 al año. El límite se mide con el **salario bruto** del mes por
+doce (hasta $758.33 al mes), así que quien entra no tiene retención y desde $758.34 se aplica la tabla completa.
+
 **Implementación:** `calculateSvPayrollDeductions` en `packages/shared/src/utils/sv-payroll.ts`, con pruebas. NO se aplica automáticamente — solo es una sugerencia que el usuario acepta o ignora.
 
 ### 4.3 Multi-moneda y FX

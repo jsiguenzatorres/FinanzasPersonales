@@ -15,6 +15,13 @@ import { roundMoney } from './money';
 const ISSS_RATE = 0.03; // 3% empleado
 const ISSS_CAP_MONTHLY_USD = 1_000; // techo mensual cotizable
 const AFP_RATE = 0.0725; // 7.25% empleado, sin techo
+/**
+ * Deducción fija de $1,600 para quien gana hasta $9,100 al año (art. 29 n.º 7 de la ley). La tabla mensual no la trae y
+ * el D. E. 10, art. 1-e, manda considerarla al retener. El límite se mide con el salario bruto del mes por doce: ante la
+ * duda, retiene de más y no de menos.
+ */
+const LOW_SALARY_LIMIT_ANNUAL = 9_100;
+const LOW_SALARY_DEDUCTION_MONTHLY = 1_600 / 12;
 
 interface IsrBracket {
   min: number;
@@ -56,7 +63,9 @@ export function calculateSvPayrollDeductions(grossMonthly: number): SvPayrollRes
 
   // ISR sobre (salario - ISSS - AFP)
   const taxableBase = roundMoney(grossMonthly - isss - afp);
-  const isr = calculateIsr(taxableBase);
+  const deduction =
+    grossMonthly * 12 <= LOW_SALARY_LIMIT_ANNUAL ? LOW_SALARY_DEDUCTION_MONTHLY : 0;
+  const isr = calculateIsr(roundMoney(taxableBase - deduction));
 
   const totalDeductions = roundMoney(isss + afp + isr);
   const netAmount = roundMoney(grossMonthly - totalDeductions);
