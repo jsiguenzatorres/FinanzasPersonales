@@ -4,6 +4,7 @@ import { Button, Card, CardContent } from '@flowfinance/ui';
 import { TrendingUp } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { listAttachments } from '@/lib/attachments/actions';
+import { RepeatLink } from '@/components/repeat-link';
 import { AttachmentsSection } from '@/components/attachments-section';
 import { listCatalogRows } from '@/lib/catalogs/queries';
 import { readDeductions } from '@/lib/income/deductions';
@@ -67,9 +68,12 @@ export default async function IncomeDetailPage({ params }: { params: Promise<{ i
           )}
           {!income.is_collected && <p className="text-sm text-ff-yellow">Pendiente de cobro</p>}
           {income.notes && <p className="text-sm text-muted-foreground">{income.notes}</p>}
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/app/ingresos/${id}/editar`}>Editar</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/app/ingresos/${id}/editar`}>Editar</Link>
+            </Button>
+            <RepeatLink movement="ingreso" id={id} repeats={!!income.recurring_id} />
+          </div>
         </CardContent>
       </Card>
 

@@ -12,6 +12,7 @@ import {
   Label,
 } from '@flowfinance/ui';
 import { Receipt } from 'lucide-react';
+import { RepeatCheckbox } from '@/components/repeat-link';
 import { SubmitButton } from '@/components/submit-button';
 import { SegmentedToggle } from '@/components/segmented-toggle';
 import { SpaceSelect } from '@/components/space-select';
@@ -85,6 +86,7 @@ export function ExpenseForm({
   currencies,
   spaces,
   initialValues,
+  repeat,
   installmentPlan,
 }: {
   categories: CategoryOption[];
@@ -95,6 +97,8 @@ export function ExpenseForm({
   currencies: CurrencyOption[];
   spaces: MySpace[];
   initialValues?: ExpenseInitialValues;
+  /** Llega desde «Movimientos fijos»: «Se repite» ya viene marcado. */
+  repeat?: boolean;
   /** La compra que se edita se paga en cuotas sin intereses. */
   installmentPlan?: ExpenseInstallmentPlan;
 }) {
@@ -434,6 +438,8 @@ export function ExpenseForm({
           )}
 
           <SpaceSelect spaces={spaces} defaultValue={initialValues?.collab_space_id} />
+
+          {!isEditing && <RepeatCheckbox defaultChecked={repeat} />}
 
           <SubmitButton
             className="w-full"

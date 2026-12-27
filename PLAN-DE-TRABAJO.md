@@ -136,7 +136,16 @@ Diseñar y migrar **las 28 tablas** del sistema completo. Aunque solo se usen 12
 ### MOD-00 — Ingresos
 - 8 tipos de ingreso (laboral, freelance, renta, rendimientos, abonos préstamos, eventuales, negocio, otros)
 - Bruto vs neto, deducciones fiscales
-- Recurrentes con cron de creación automática
+- ✅ **Movimientos fijos (hecho 2026-12-26, a pedido del usuario; modelo: Opus).** Gastos e ingresos que se repiten, en `/app/fijos`. Usa
+  la tabla `recurrings`, que ya existía sin uso. **Sin migración y sin IA.**
+  - Nace de un movimiento real: casilla «Se repite» al crear un gasto o ingreso, o «Que se repita» en su detalle. Si ya se repite, ese
+    mismo botón pasa sus datos a los próximos (así se cambia un salario con descuentos).
+  - Dos modos: se anota solo (`auto_create`), o pregunta antes el monto y la fecha. Lo pendiente sale en Inicio y en `/app/fijos`.
+  - **Sin cron:** `postDueRepeats` (`lib/repeats/post.ts`) anota lo vencido, con su fecha, al abrir las pantallas con saldos, igual que
+    `postDueInterest`. El id de cada fecha es fijo (`occurrenceId`), así que la base impide anotarla dos veces.
+  - La quincena (15 y 30) se guarda como `biweekly` con la marca `semimonthly` en `source_metadata`: el tipo de la base no la tiene.
+  - No se repiten el reparto a metas, el espacio compartido ni las compras a cuotas. Con la cuenta archivada no se anota: avisa.
+  - Pendiente (Sonnet): que MiCartera los cree desde «Registrar».
 - Multi-moneda con conversión automática (ExchangeRate-API)
 - 14 reportes del módulo según doc
 - **Spec técnica detallada antes de codear** (`docs/mod-00-ingresos.md`)

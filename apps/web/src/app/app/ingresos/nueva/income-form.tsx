@@ -14,6 +14,7 @@ import {
 import { TrendingUp } from 'lucide-react';
 import type { CatalogOption } from '@flowfinance/shared/schemas';
 import { CatalogSelect } from '@/components/catalog-select';
+import { RepeatCheckbox } from '@/components/repeat-link';
 import { SubmitButton } from '@/components/submit-button';
 import { calculateSvPayrollDeductions, todayIn } from '@flowfinance/shared/utils';
 import { createIncomeAction, editIncomeAction } from '@/lib/income/actions';
@@ -67,6 +68,7 @@ export function IncomeForm({
   accounts,
   goals,
   initialValues,
+  repeat,
 }: {
   /** Tipos de ingreso del usuario (catálogo editable). Al editar incluye el del ingreso aunque esté oculto. */
   incomeTypes: CatalogOption[];
@@ -74,6 +76,8 @@ export function IncomeForm({
   accounts: Account[];
   goals: GoalOption[];
   initialValues?: IncomeInitialValues;
+  /** Llega desde «Movimientos fijos»: «Se repite» ya viene marcado. */
+  repeat?: boolean;
 }) {
   const isEditing = !!initialValues;
 
@@ -408,6 +412,8 @@ export function IncomeForm({
               onChange={(e) => setNotes(e.target.value)}
             />
           </div>
+
+          {!isEditing && <RepeatCheckbox defaultChecked={repeat} />}
 
           <SubmitButton className="w-full" disabled={accounts.length === 0}>
             {isEditing ? 'Guardar cambios' : 'Guardar ingreso'}

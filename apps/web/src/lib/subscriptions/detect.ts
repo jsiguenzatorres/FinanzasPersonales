@@ -126,6 +126,8 @@ export async function analyzeSubscriptionsAction(): Promise<AnalyzeSubscriptions
       .select('merchant_name, amount, currency, transaction_date, card_id, account_id')
       .eq('user_id', user.id)
       .in('kind', ['expense', 'cc_charge'])
+      // Lo que ya es un movimiento fijo no se sugiere además como suscripción: saldría dos veces en el calendario.
+      .is('recurring_id', null)
       .is('deleted_at', null)
       .gte('transaction_date', fourMonthsAgo.toISOString().slice(0, 10))
       .order('id')

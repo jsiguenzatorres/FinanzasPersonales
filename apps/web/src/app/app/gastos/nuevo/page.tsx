@@ -7,7 +7,12 @@ import { withoutHidden } from '@/lib/categories/rules';
 import { applyCategoryNames, fetchCategoryNameOverrides } from '@/lib/categories/names';
 import { withAccountLabels } from '@/lib/accounts/account-code';
 
-export default async function NewExpensePage() {
+export default async function NewExpensePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ repetir?: string }>;
+}) {
+  const { repetir } = await searchParams;
   const supabase = await createSupabaseServerClient();
   const hiddenIdsPromise = fetchHiddenCategoryIds(supabase);
 
@@ -72,6 +77,7 @@ export default async function NewExpensePage() {
         cards={cardOptions}
         currencies={currencies ?? []}
         spaces={spaces}
+        repeat={repetir === '1'}
       />
     </div>
   );

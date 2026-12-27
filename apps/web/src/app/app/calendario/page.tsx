@@ -24,7 +24,7 @@ import type { Report } from '@/lib/reports/types';
 
 const TYPE_LABELS: Record<CalendarEventType, string> = {
   income: 'Ingreso esperado',
-  recurring: 'Recurrente',
+  recurring: 'Movimiento fijo',
   card_payment: 'Pago de tarjeta',
   subscription: 'Suscripción',
   debt: 'Pago de deuda',

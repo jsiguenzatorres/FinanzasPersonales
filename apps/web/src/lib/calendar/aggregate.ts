@@ -12,6 +12,9 @@ import {
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 import { postDueInterest } from '@/lib/installments/interest';
+import { postDueRepeats } from '@/lib/repeats/post';
+import { REPEAT_KINDS, scheduleOf } from '@/lib/repeats/build';
+import { occurrences } from '@/lib/repeats/schedule';
 
 export type CalendarEventType =
   | 'income'
@@ -64,7 +67,7 @@ export async function getUpcomingCalendarEvents(
 ): Promise<CalendarEvent[]> {
   const todayStr = todayIn(null);
   // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos de las tarjetas.
-  await postDueInterest(supabase, todayStr);
+  await Promise.all([postDueInterest(supabase, todayStr), postDueRepeats(supabase, todayStr)]);
   const windowEndStr = addDays(todayStr, WINDOW_DAYS);
 
   const [
@@ -89,9 +92,12 @@ export async function getUpcomingCalendarEvents(
       .lte('expected_date', windowEndStr),
     supabase
       .from('recurrings')
-      .select('id, name, amount, currency, next_run_date, kind')
+      .select(
+        'id, name, amount, currency, next_run_date, end_date, kind, frequency, day_of_month, source_metadata',
+      )
       .eq('user_id', userId)
       .eq('is_active', true)
+      .in('kind', REPEAT_KINDS)
       .lte('next_run_date', windowEndStr),
     supabase
       .from('credit_cards')
@@ -157,15 +163,16 @@ export async function getUpcomingCalendarEvents(
   }
 
   for (const rec of recurrings ?? []) {
-    if (rec.next_run_date > windowEndStr) continue;
-    events.push({
-      date: rec.next_run_date,
-      type: 'recurring',
-      title: rec.name,
-      amount: rec.amount,
-      currency: rec.currency,
-      href: '/app/gastos',
-    });
+    for (const date of occurrences(rec.next_run_date, scheduleOf(rec), windowEndStr, rec.end_date)) {
+      events.push({
+        date,
+        type: 'recurring',
+        title: rec.kind === 'income' ? `Ingreso: ${rec.name}` : rec.name,
+        amount: rec.amount,
+        currency: rec.currency,
+        href: '/app/fijos',
+      });
+    }
   }
 
   for (const card of cards ?? []) {

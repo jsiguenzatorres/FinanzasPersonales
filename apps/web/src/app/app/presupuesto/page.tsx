@@ -5,6 +5,7 @@ import { ExportButton } from '@/components/export-button';
 import { tableWithTotals } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { postDueRepeats } from '@/lib/repeats/post';
 import { copyPreviousBudgetAction, deleteBudgetAction } from '@/lib/budgets/actions';
 import { previousBudget } from '@/lib/budgets/create';
 import { loadCarryOption, monthName } from '@/lib/budgets/carry';
@@ -35,6 +36,7 @@ const MODE_LABELS: Record<string, string> = {
 export default async function BudgetPage() {
   const supabase = await createSupabaseServerClient();
   const today = todayIn(null);
+  await postDueRepeats(supabase, today);
 
   const { data: budget } = await supabase
     .from('budgets')

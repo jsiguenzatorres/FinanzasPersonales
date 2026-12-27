@@ -132,6 +132,8 @@ export async function createExpenseAction(formData: FormData) {
   revalidatePath('/app/tarjetas');
   revalidatePath('/app/calendario');
   revalidatePath('/app');
+  // «Se repite»: ya guardado, se pasa a elegir cada cuánto. Una compra a cuotas no se repite.
+  if (formData.get('repeat') === 'on' && !installments.plan) redirect(`/app/fijos/nuevo?gasto=${tx.id}`);
   redirect('/app/gastos');
 }
 

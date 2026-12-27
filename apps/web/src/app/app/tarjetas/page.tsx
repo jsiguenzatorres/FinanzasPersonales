@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Button, Card, CardContent } from '@flowfinance/ui';
 import { CreditCard as CreditCardIcon } from 'lucide-react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { postDueRepeats } from '@/lib/repeats/post';
 import { archiveCreditCardAction, deleteCreditCardAction } from '@/lib/credit-cards/actions';
 import { cancelInstallmentPlanAction } from '@/lib/installments/actions';
 import { fetchActivePlans, groupPlansByCard, todayIso } from '@/lib/installments/queries';
@@ -46,7 +47,10 @@ export default async function CreditCardsPage({
   const scope = parseScope((await searchParams).de);
   const supabase = await createSupabaseServerClient();
   // El interés que el banco facturó en el último corte se registra ANTES de leer los saldos.
-  await postDueInterest(supabase, todayIso());
+  await Promise.all([
+    postDueInterest(supabase, todayIso()),
+    postDueRepeats(supabase, todayIso()),
+  ]);
   const { data: cards } = await supabase
     .from('credit_cards')
     .select('*')

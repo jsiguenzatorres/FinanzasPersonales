@@ -5,6 +5,7 @@ import { peopleLabel } from '@/lib/debts/scope';
 import { loadDebtOwnership } from '@/lib/debts/ownership';
 import { computePersonalExpenseTotal } from '@/lib/expenses/personal-spend';
 import { loadLimits } from '@/lib/limits/load';
+import { REPEAT_KINDS } from '@/lib/repeats/build';
 import { filingAlert, loadFilingReminder } from '@/lib/tax/filing';
 import { addDaysIso, fetchActivePlans, groupPlansByCard } from '@/lib/installments/queries';
 
@@ -136,6 +137,28 @@ export async function computeDashboardAlerts(
         });
       }
     }
+  }
+
+  // ─── Movimientos fijos por confirmar ───────────────────────────────────
+  // Los automáticos ya se anotaron al abrir la pantalla: los que quedan piden el monto o tienen la cuenta cerrada.
+  const { data: dueRepeats } = await supabase
+    .from('recurrings')
+    .select('name')
+    .eq('user_id', userId)
+    .eq('is_active', true)
+    .in('kind', REPEAT_KINDS)
+    .lte('next_run_date', todayStr);
+
+  if (dueRepeats && dueRepeats.length > 0) {
+    alerts.push({
+      severity: 'warning',
+      title:
+        dueRepeats.length === 1
+          ? `¿Ya pasó «${dueRepeats[0]!.name}»? Falta anotarlo`
+          : `${dueRepeats.length} movimientos fijos por anotar`,
+      actionLabel: 'Anotar',
+      actionHref: '/app/fijos',
+    });
   }
 
   // ─── Préstamos familiares vencidos ─────────────────────────────────────

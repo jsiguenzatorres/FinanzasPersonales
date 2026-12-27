@@ -15,6 +15,7 @@ import { AssistantMark } from '@/components/finn/assistant-mark';
 import { ShareAppButton } from '@/components/invite/share-button';
 import { INVITE_MESSAGE, inviteUrl } from '@/lib/invite/link';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { postDueRepeats } from '@/lib/repeats/post';
 import { computeDashboardAlerts, type DashboardAlert } from '@/lib/dashboard/alerts';
 import { postDueInterest } from '@/lib/installments/interest';
 import { AnimatedNumber } from '@/components/animated-number';
@@ -64,7 +65,8 @@ export default async function AppHomePage({
   ).toString();
 
   // El interés que el banco facturó en el último corte se registra ANTES de leer deudas y patrimonio.
-  await postDueInterest(supabase, today);
+  // Igual con los movimientos fijos que ya vencieron.
+  await Promise.all([postDueInterest(supabase, today), postDueRepeats(supabase, today)]);
 
   // Un punto por semana en el historial de patrimonio.
   await ensureWeeklySnapshot(supabase, userId, today);

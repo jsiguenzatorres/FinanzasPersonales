@@ -203,7 +203,7 @@ Usa el mismo motor que el panel del inicio, así que las cifras coinciden.
 1. Captura gasto normal $9.99, tap "Convertir en recurrente".
 2. Sub-form: frecuencia (mensual), día del mes, fecha inicio, fecha fin opcional.
 3. Sistema crea entrada en `recurrings` + este gasto queda vinculado con `recurring_id`.
-4. Job `process-recurrings` genera nuevas transacciones cada mes.
+4. ~~Job `process-recurrings`~~ ✅ Hecho sin job: se anotan al abrir la app (`postDueRepeats`); ver «Movimientos fijos» en PLAN-DE-TRABAJO.md.
 5. Vinculación cruzada: aparece como suscripción en MOD-06 (Fase 2).
 
 ### CU-12 — Comisión bancaria detectada

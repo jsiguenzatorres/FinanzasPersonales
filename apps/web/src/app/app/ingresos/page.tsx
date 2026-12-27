@@ -9,6 +9,8 @@ import type { Database } from '@flowfinance/shared/types';
 import { tableWithTotals, totalKpis } from '@/lib/reports/rows';
 import type { Report } from '@/lib/reports/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { postDueRepeats } from '@/lib/repeats/post';
+import { todayIn } from '@flowfinance/shared/utils';
 import { deleteIncomeAction } from '@/lib/income/actions';
 import { INCOME_TYPE_LABELS } from '@/lib/income/labels';
 import { listCatalogRows } from '@/lib/catalogs/queries';
@@ -22,6 +24,7 @@ export default async function IncomePage({
 }) {
   const { n } = await searchParams;
   const supabase = await createSupabaseServerClient();
+  await postDueRepeats(supabase, todayIn(null));
   const [incomes, typeRows] = await Promise.all([
     readAllPages<IncomeRow>((from, to) =>
       supabase

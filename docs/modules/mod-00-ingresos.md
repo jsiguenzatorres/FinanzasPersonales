@@ -98,7 +98,7 @@ Captura, almacena, clasifica y proyecta TODOS los ingresos del usuario. Es la fu
 
 ### CU-05 — Generar ingreso recurrente automático (cron)
 **Actor:** Usuario con `recurring` configurado para salario quincenal.
-**Trigger:** Job `process-recurrings` corre diario a las 7am UTC.
+**Trigger:** ✅ Hecho sin job: se anotan al abrir la app (`postDueRepeats`); ver «Movimientos fijos» en PLAN-DE-TRABAJO.md. Lo que sigue es el diseño original.
 **Flujo:**
 1. Job busca `recurrings WHERE next_run_date = today AND is_active = true AND auto_create = true`.
 2. Para cada registro `kind = 'income'`:
