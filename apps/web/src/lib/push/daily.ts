@@ -3,7 +3,7 @@ import type { Database } from '@flowfinance/shared/types';
 import { addDays, todayIn } from '@flowfinance/shared/utils';
 import { readCalendarEvents } from '@/lib/calendar/aggregate';
 import { REPEAT_KINDS } from '@/lib/repeats/build';
-import { buildNotice, mutedKinds } from './notice';
+import { buildNotice, mutedKinds, type BudgetLine } from './notice';
 import { pushConfig, sendPush, type Notice, type PushConfig, type SendPush } from './send';
 import { fromToken } from './subscription';
 
@@ -17,19 +17,65 @@ const MAX_PER_PERSON = 10;
 /** La tarea diaria tiene un minuto y también manda los correos del mes. */
 const TIME_LIMIT_MS = 12_000;
 
+/**
+ * Las categorías del presupuesto vigente que están cerca del límite o ya lo gastaron y de las que aún no se avisó.
+ * Cada nivel se avisa una vez: lo ya dicho queda en `metadata.budget` de los avisos enviados.
+ */
+async function loadBudgetNews(admin: Client, userId: string, today: string) {
+  const none = { lines: [] as BudgetLine[], keys: [] as string[] };
+  const { data: budget } = await admin
+    .from('budgets')
+    .select('id, period_start')
+    .eq('user_id', userId)
+    .lte('period_start', today)
+    .gte('period_end', today)
+    .maybeSingle();
+  if (!budget) return none;
+  const { data: categories } = await admin
+    .from('budget_categories')
+    .select('id, status, categories(name)')
+    .eq('budget_id', budget.id)
+    .in('status', ['warning', 'over']);
+  if (!categories?.length) return none;
+  const { data: sent, error } = await admin
+    .from('notifications')
+    .select('metadata')
+    .eq('user_id', userId)
+    .eq('channel', 'push')
+    .eq('status', 'sent')
+    .gte('created_at', budget.period_start);
+  // Sin saber qué se dijo ya, mejor callar que repetirlo cada mañana.
+  if (error) return none;
+  const told = new Set(
+    sent.flatMap(({ metadata }) =>
+      metadata && typeof metadata === 'object' && 'budget' in metadata
+        ? (metadata.budget as string[])
+        : [],
+    ),
+  );
+  for (const { id, status, categories: category } of categories) {
+    // Quien ya supo que lo gastó todo no necesita que después le digan que va cerca.
+    if (status === 'on_track' || !status || told.has(`${id}:${status}`) || told.has(`${id}:over`))
+      continue;
+    none.lines.push({ name: category?.name ?? 'una categoría', status });
+    none.keys.push(`${id}:${status}`);
+  }
+  return none;
+}
+
 /** Corre con la llave de servicio, que ve a todos los usuarios: cada lectura filtra por `userId`. */
 export async function loadNotice(
   admin: Client,
   userId: string,
   today: string,
-): Promise<Notice | null> {
+): Promise<{ notice: Notice; budgetKeys: string[] } | null> {
   const plans = admin
     .from('cc_installment_plans')
     .select('*')
     .eq('user_id', userId)
     .eq('status', 'active')
     .then(({ data }) => data ?? []);
-  const [events, { data: repeats }, { data: settings }] = await Promise.all([
+  const [events, { data: repeats }, { data: settings }, budget] = await Promise.all([
     readCalendarEvents(admin, userId, today, addDays(today, DAYS_AHEAD), { plans }),
     admin
       .from('recurrings')
@@ -40,13 +86,17 @@ export async function loadNotice(
       .in('kind', REPEAT_KINDS)
       .eq('next_run_date', today),
     admin.from('user_settings').select('notif_channels').eq('user_id', userId).maybeSingle(),
+    loadBudgetNews(admin, userId, today),
   ]);
-  return buildNotice(
+  const muted = mutedKinds(settings?.notif_channels);
+  const notice = buildNotice(
     today,
     events,
     (repeats ?? []).map((r) => r.name),
-    mutedKinds(settings?.notif_channels),
+    muted,
+    budget.lines,
   );
+  return notice && { notice, budgetKeys: muted.includes('budget') ? [] : budget.keys };
 }
 
 type Device = Pick<
@@ -122,8 +172,9 @@ export async function sendDailyNotices(
     if (error) return void result.failed++;
     if (already.length > 0) return void result.nothing++;
 
-    const notice = await loadNotice(admin, userId, today);
-    if (!notice) return void result.nothing++;
+    const found = await loadNotice(admin, userId, today);
+    if (!found) return void result.nothing++;
+    const { notice, budgetKeys } = found;
     const { data: row } = await admin
       .from('notifications')
       .insert({
@@ -133,7 +184,7 @@ export async function sendDailyNotices(
         title: notice.title,
         body: notice.body,
         action_url: notice.url,
-        metadata: { day: today },
+        metadata: { day: today, budget: budgetKeys },
       })
       .select('id')
       .single();

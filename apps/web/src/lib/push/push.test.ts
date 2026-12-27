@@ -142,6 +142,7 @@ function fakeDb(initial: Record<string, Row[]>) {
   const tables: Record<string, Row[]> = structuredClone(initial);
   const reads: { table: string; filters: string[] }[] = [];
   let next = 1;
+  const clock = '2026-12-28T14:00:00Z';
   const from = (table: string) => {
     const rows = () => (tables[table] ??= []);
     const tests: ((row: Row) => boolean)[] = [];
@@ -168,10 +169,11 @@ function fakeDb(initial: Record<string, Row[]>) {
       is: (k: string, v: unknown) => add(k, (r) => (r[k] ?? null) === v),
       in: (k: string, v: unknown[]) => add(k, (r) => v.includes(r[k])),
       lte: (k: string, v: string) => add(k, (r) => r[k] != null && String(r[k]) <= v),
+      gte: (k: string, v: string) => add(k, (r) => r[k] != null && String(r[k]) >= v),
       contains: (k: string, v: Row) =>
         add(k, (r) => Object.entries(v).every(([key, value]) => (r[k] as Row)?.[key] === value)),
       insert: (row: Row) => {
-        const saved = { id: `n${next++}`, ...row };
+        const saved = { id: `n${next++}`, created_at: clock, ...row };
         rows().push(saved);
         act = () => [saved];
         return chain;
@@ -282,6 +284,41 @@ describe('sendDailyNotices', () => {
     // Los pagos se buscan por los préstamos de esa persona.
     expect(open).toEqual([{ table: 'loan_payments', filters: ['loan_id'] }]);
     expect(db.reads.length).toBeGreaterThan(9);
+  });
+
+  it('avisa una sola vez cada nivel de una categoría del presupuesto', async () => {
+    const category = (id: string, status: string, name: string) => ({
+      id,
+      budget_id: 'b1',
+      status,
+      categories: { name },
+    });
+    const db = fakeDb({
+      devices: [device('1', 'ana')],
+      budgets: [{ id: 'b1', user_id: 'ana', period_start: '2026-12-01', period_end: '2026-12-31' }],
+      budget_categories: [
+        category('c1', 'warning', 'Transporte'),
+        category('c2', 'on_track', 'Hogar'),
+      ],
+    });
+    const send = vi.fn<SendPush>(async () => 'sent');
+    const run = (day: number) =>
+      sendDailyNotices(db.client, { now: new Date(`2026-12-${day}T14:00:00Z`), send, config });
+    await run(28);
+    expect(send.mock.calls[0]![2]).toMatchObject({
+      title: 'Vas cerca del límite de Transporte',
+      url: '/app/presupuesto',
+    });
+    await run(29);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    db.tables.budget_categories![0]!.status = 'over';
+    await run(30);
+    expect(send.mock.calls[1]![2].title).toBe('Ya gastaste todo el presupuesto de Transporte');
+    // Si baja de nivel no se vuelve a avisar.
+    db.tables.budget_categories![0]!.status = 'warning';
+    await run(31);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('no avisa lo que la persona apagó, y sí lo de los demás', async () => {

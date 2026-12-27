@@ -10,19 +10,20 @@ Un aviso por la mañana (8:00 a. m. de El Salvador) en el teléfono o la computa
 | Suscripción | El día anterior al cobro |
 | Préstamo por cobrar, ingreso esperado | Ese día |
 | Movimiento fijo que pide confirmar el monto | El día que toca |
+| Categoría del presupuesto cerca del límite (80 % o el umbral que tenga) o gastada por completo | Una vez por cada nivel, en el aviso de la mañana siguiente |
 
 - Es uno solo al día, aunque haya varias cosas; sin pendientes no llega nada.
 - Se lee con el teléfono bloqueado: no lleva montos ni nombres de personas.
 - Se activa en Configuración → Avisos en el teléfono, o desde el resumen de Inicio. Al activar manda uno de prueba.
 - En iPhone y iPad hace falta instalar la app primero (iOS 16.4 o posterior); la pantalla lo explica.
-- En la misma pantalla se apaga cada tipo por separado (tarjetas y deudas, suscripciones, préstamos, ingresos, movimientos fijos). Vale para la persona, no para un dispositivo; se guarda en `user_settings.notif_channels.push_muted`, así un tipo nuevo llega encendido.
+- En la misma pantalla se apaga cada tipo por separado (tarjetas y deudas, suscripciones, préstamos, ingresos, movimientos fijos, presupuesto). Vale para la persona, no para un dispositivo; se guarda en `user_settings.notif_channels.push_muted`, así un tipo nuevo llega encendido.
 - Al cerrar sesión, ese dispositivo deja de recibirlos. Un teléfono perdido se quita desde la misma pantalla.
 
 ## Cómo funciona
 
 1. El navegador entrega una suscripción (dirección y llaves de cifrado). Se guarda en `devices`, tabla que ya existía: **sin migración**.
 2. La tarea diaria `/api/cron/loan-reminders` llama a `sendDailyNotices` (`apps/web/src/lib/push/daily.ts`). No hay otro cron.
-3. Cada envío queda en `notifications` (`channel = 'push'`, `metadata.day`), y por eso no se repite si la tarea corre dos veces.
+3. Cada envío queda en `notifications` (`channel = 'push'`, `metadata.day`), y por eso no se repite si la tarea corre dos veces. `metadata.budget` guarda qué niveles del presupuesto ya se dijeron.
 4. `public/sw.js` muestra el aviso y abre la página que corresponde.
 
 El contenido viaja cifrado: Google, Apple, Mozilla o Microsoft solo lo entregan.
