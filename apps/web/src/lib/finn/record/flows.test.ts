@@ -467,6 +467,15 @@ describe('ingresos y deudas nuevas', () => {
 });
 
 describe('algo que se repite', () => {
+  it.each([
+    ['expense', 'gasto'],
+    ['income', 'ingreso'],
+  ] as const)('un %s con frecuencia es algo que se repite', (said, movement) => {
+    const result = answersFromParsed({ kind: said, amount: 60, frequency: 'quarterly' }, data);
+    expect(result.kind).toBe('repeat');
+    expect(result.answers).toMatchObject({ movement, amount: '60', frequency: 'quarterly' });
+  });
+
   it('no supone la fecha y pide lo indispensable', () => {
     const answers = startAnswers('repeat', data);
     expect(answers).toEqual({});
