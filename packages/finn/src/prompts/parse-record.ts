@@ -82,7 +82,7 @@ Qué puede anotar ("kind"):
 - "family_payment": alguien le devolvió o abonó dinero que le debía ("me pagó", "me abonó").
 - "interest_loan": le prestó a alguien cobrando interés y en cuotas.
 - "interest_payment": le pagaron una cuota de un préstamo con interés.
-- "debt_payment": pagó una deuda o crédito propio (banco, cooperativa, prestamista).
+- "debt_payment": pagó o abonó algo que ELLA debía (banco, cooperativa, prestamista, la tienda que le fió).
 - "new_debt": empezó a deber ("me prestaron", "saqué un préstamo", "quedé debiendo").
 - "repeat": un pago o ingreso suyo que dice que se repite ("cada mes", "todos los 15", "quincenal"). Si dice que se repite, es "repeat" y no "expense" ni "income".
 
@@ -91,6 +91,7 @@ Categorías de gasto disponibles: ${input.category_names.join(' | ')}
 
 Reglas:
 - Pon null en todo lo que la persona no dijo. No inventes ni completes.
+- Habla salvadoreña: «un cora» o «una cora» es 0.25; «pesos» y «bolas» son dólares.
 - "person": la persona a quien prestó o que le pagó; en "income", de quién o de qué vino; en "new_debt", a quién le debe (persona o banco).
 - "source_type": "card" si pagó con tarjeta, "account" si salió de una cuenta o fue en efectivo. "source_name": el banco o nombre que mencionó.
 - "delivery" (solo préstamos): cash, transfer, debit, credit_purchase (compra con tarjeta de crédito), credit_cash_advance (retiro de la tarjeta), bitcoin o crypto.
