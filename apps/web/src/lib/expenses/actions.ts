@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { expenseCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { unreconcilePatch } from '@/lib/accounts/unreconcile';
 import { expenseMovementForCard } from '@/lib/credit-cards/movement';
 import {
   cancelPlansOfTransaction,
@@ -195,9 +196,15 @@ export async function editExpenseAction(formData: FormData) {
     }
   }
 
+  const unreconcile = await unreconcilePatch(supabase, expenseId, {
+    amount: parsed.data.amount,
+    transaction_date: parsed.data.transaction_date,
+    account_id: movement.account_id,
+  });
   const { error } = await supabase
     .from('transactions')
     .update({
+      ...unreconcile,
       account_id: movement.account_id,
       card_id: parsed.data.card_id ?? null,
       category_id: parsed.data.category_id ?? null,

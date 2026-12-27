@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { incomeCreateSchema } from '@flowfinance/shared/schemas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveCatalogItem } from '@/lib/catalogs/queries';
+import { unreconcilePatch } from '@/lib/accounts/unreconcile';
 import { buildDeductions } from './deductions';
 
 const INCOME_TYPE_ERROR = 'El tipo de ingreso elegido no existe o está oculto. Elige otro de la lista.';
@@ -230,9 +231,15 @@ export async function editIncomeAction(formData: FormData) {
   // Mantener sincronizada la transacción de cobro vinculada (si existe).
   if (parsed.data.is_collected && existing?.transaction_id) {
     // Seguía cobrado: actualizar la transacción existente.
+    const unreconcile = await unreconcilePatch(supabase, existing.transaction_id, {
+      amount: parsed.data.net_amount,
+      transaction_date: parsed.data.income_date,
+      account_id: parsed.data.account_id,
+    });
     await supabase
       .from('transactions')
       .update({
+        ...unreconcile,
         account_id: parsed.data.account_id,
         amount: parsed.data.net_amount,
         currency: parsed.data.currency,
