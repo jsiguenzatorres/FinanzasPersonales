@@ -10,7 +10,7 @@ Un aviso por la mañana (8:00 a. m. de El Salvador) en el teléfono o la computa
 | Suscripción | El día anterior al cobro |
 | Préstamo por cobrar, ingreso esperado | Ese día |
 | Movimiento fijo que pide confirmar el monto | El día que toca |
-| Categoría del presupuesto cerca del límite (80 % o el umbral que tenga) o gastada por completo | Una vez por cada nivel, en el aviso de la mañana siguiente |
+| Categoría del presupuesto cerca del límite (el porcentaje elegido en el presupuesto: 50, 70, 80 o 90; 80 si no se cambia) o gastada por completo | Una vez por cada nivel, en el aviso de la mañana siguiente |
 
 - Es uno solo al día, aunque haya varias cosas; sin pendientes no llega nada.
 - Se lee con el teléfono bloqueado: no lleva montos ni nombres de personas.

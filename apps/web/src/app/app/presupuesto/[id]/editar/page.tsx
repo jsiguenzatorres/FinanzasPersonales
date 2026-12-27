@@ -20,7 +20,7 @@ export default async function EditBudgetPage({
   const [{ data: budget }, { data: budgetCategories }, { data: storedCategories }, spaces, hiddenCategoryIds, names] =
     await Promise.all([
       supabase.from('budgets').select('*').eq('id', id).single(),
-      supabase.from('budget_categories').select('category_id, allocated_amount').eq('budget_id', id),
+      supabase.from('budget_categories').select('category_id, allocated_amount, warning_threshold').eq('budget_id', id),
       // Todas, incluso archivadas: el gasto de subcategorías ocultas sigue sumando a su grupo.
       supabase.from('categories').select('id, name, icon, parent_id, archived_at'),
       getMySpaces(),
@@ -67,6 +67,10 @@ export default async function EditBudgetPage({
     (budgetCategories ?? []).map((bc) => [bc.category_id, String(bc.allocated_amount)]),
   );
 
+  const thresholds = Object.fromEntries(
+    (budgetCategories ?? []).map((bc) => [bc.category_id, Number(bc.warning_threshold ?? 80)]),
+  );
+
   const carry = budget.collab_space_id
     ? null
     : await loadCarryOption(supabase, budget.user_id, budget.period_start, budget.currency, budget.rollover_unspent);
@@ -83,6 +87,7 @@ export default async function EditBudgetPage({
           mode: budget.mode,
           total_income_expected: String(budget.total_income_expected),
           allocations,
+          thresholds,
           collab_space_id: budget.collab_space_id ?? undefined,
         }}
       />

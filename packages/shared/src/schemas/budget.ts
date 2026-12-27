@@ -6,6 +6,8 @@ export const budgetModeSchema = z.enum(['zero_based', 'flexible', '50_30_20']);
 export const budgetCategoryInputSchema = z.object({
   category_id: uuidSchema,
   allocated_amount: moneyAmountSchema,
+  /** Porcentaje gastado desde el que se avisa. */
+  warning_threshold: z.number().int().min(1).max(99).optional(),
 });
 
 export const budgetCreateSchema = z.object({

@@ -14,6 +14,8 @@ type BudgetHeader = Pick<
 export interface BudgetLine {
   category_id: string;
   allocated_amount: number;
+  /** Porcentaje gastado desde el que se avisa. Sin él, la base usa 80. */
+  warning_threshold?: number | null;
 }
 
 /** Crea el presupuesto del mes en curso, con lo ya gastado en cada categoría. Devuelve el mensaje si no se pudo. */
@@ -52,6 +54,7 @@ export async function createMonthBudget(
       budget_id: budget.id,
       category_id: line.category_id,
       allocated_amount: line.allocated_amount,
+      ...(line.warning_threshold && { warning_threshold: line.warning_threshold }),
       spent_amount: spent.get(line.category_id) ?? 0,
     })),
   );
@@ -78,7 +81,7 @@ export async function previousBudget(supabase: Client, userId: string, monthStar
 
   const { data: lines } = await supabase
     .from('budget_categories')
-    .select('category_id, allocated_amount')
+    .select('category_id, allocated_amount, warning_threshold')
     .eq('budget_id', budget.id);
   return lines?.length ? { ...budget, lines } : null;
 }

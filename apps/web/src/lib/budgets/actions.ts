@@ -9,16 +9,25 @@ import { loadBudgetSpend } from '@/lib/budgets/spend';
 import { syncRollover } from '@/lib/budgets/rollover';
 import { periodOf, todayIn } from '@flowfinance/shared/utils';
 
+/** Las líneas del formulario con monto. Los tres campos se repiten en el mismo orden, uno por categoría. */
+function formLines(formData: FormData) {
+  const categoryIds = formData.getAll('category_id') as string[];
+  const allocatedAmounts = formData.getAll('allocated_amount') as string[];
+  const thresholds = formData.getAll('warning_threshold') as string[];
+  return categoryIds
+    .map((id, i) => ({
+      category_id: id,
+      allocated_amount: Number(allocatedAmounts[i] || 0),
+      warning_threshold: Number(thresholds[i]) || undefined,
+    }))
+    .filter((c) => c.allocated_amount > 0);
+}
+
 export async function createBudgetAction(formData: FormData) {
   const mode = formData.get('mode');
   const totalIncomeExpected = Number(formData.get('total_income_expected'));
 
-  const categoryIds = formData.getAll('category_id') as string[];
-  const allocatedAmounts = formData.getAll('allocated_amount') as string[];
-
-  const categories = categoryIds
-    .map((id, i) => ({ category_id: id, allocated_amount: Number(allocatedAmounts[i] || 0) }))
-    .filter((c) => c.allocated_amount > 0);
+  const categories = formLines(formData);
 
   const parsed = budgetCreateSchema.safeParse({
     mode,
@@ -106,12 +115,7 @@ export async function editBudgetAction(formData: FormData) {
 
   const mode = formData.get('mode');
   const totalIncomeExpected = Number(formData.get('total_income_expected'));
-  const categoryIds = formData.getAll('category_id') as string[];
-  const allocatedAmounts = formData.getAll('allocated_amount') as string[];
-
-  const categories = categoryIds
-    .map((id, i) => ({ category_id: id, allocated_amount: Number(allocatedAmounts[i] || 0) }))
-    .filter((c) => c.allocated_amount > 0);
+  const categories = formLines(formData);
 
   const parsed = budgetCreateSchema.safeParse({
     mode,
@@ -178,13 +182,17 @@ export async function editBudgetAction(formData: FormData) {
     if (existingId) {
       await supabase
         .from('budget_categories')
-        .update({ allocated_amount: c.allocated_amount })
+        .update({
+          allocated_amount: c.allocated_amount,
+          ...(c.warning_threshold && { warning_threshold: c.warning_threshold }),
+        })
         .eq('id', existingId);
     } else {
       await supabase.from('budget_categories').insert({
         budget_id: budgetId,
         category_id: c.category_id,
         allocated_amount: c.allocated_amount,
+        ...(c.warning_threshold && { warning_threshold: c.warning_threshold }),
         spent_amount: spentByNewCategory.get(c.category_id) ?? 0,
       });
     }
