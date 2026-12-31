@@ -9,8 +9,6 @@ export interface LegalInfo {
   address: string;
   email: string;
   phone: string;
-  dpoName: string;
-  dpoEmail: string;
   publishedOn: string;
   /** Aparte: las páginas se publican sin él, pero sin NIT no se ofrece pagar. */
   nit?: string;
@@ -21,15 +19,13 @@ const ENV: Record<Exclude<keyof LegalInfo, 'nit'>, string> = {
   address: 'LEGAL_ADDRESS',
   email: 'LEGAL_EMAIL',
   phone: 'LEGAL_PHONE',
-  dpoName: 'LEGAL_DPO_NAME',
-  dpoEmail: 'LEGAL_DPO_EMAIL',
   publishedOn: 'LEGAL_PUBLISHED_ON',
 };
 
 /**
  * Versión de los textos. Al cambiar algo importante en ellos, cambiarla: la app vuelve a pedir la aceptación.
  */
-export const LEGAL_VERSION = '2026-12-26';
+export const LEGAL_VERSION = '2026-12-31';
 
 export const MINIMUM_AGE = 18;
 

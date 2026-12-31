@@ -15,8 +15,6 @@ export const privacyPolicy = (info: LegalInfo, { captcha = false, cards = false 
 
 ${info.name}, con domicilio en ${info.address}, El Salvador${info.nit ? `, NIT ${info.nit}` : ''}. Correo: ${info.email}. Teléfono: ${info.phone}.
 
-Delegado de protección de datos: ${info.dpoName}, ${info.dpoEmail}.
-
 ## 2. Qué datos guardamos
 
 - **Tu cuenta:** nombre, correo y contraseña. La contraseña se guarda cifrada de forma irreversible; no podemos verla. Si activas entrar con huella o rostro, guardamos solo una clave pública de tu dispositivo: tu huella y tu rostro no salen de él.
@@ -100,7 +98,7 @@ Puedes pedir, sin costo:
 - **Portabilidad:** recibirlos en un formato que puedas llevar a otro servicio.
 - **Retirar tu consentimiento** en cualquier momento. Lo aplicamos en cinco días hábiles.
 
-Escribe a ${info.dpoEmail} con tu nombre, cómo contactarte, qué pides y un documento que compruebe quién eres. Respondemos en 20 días hábiles; si hace falta más tiempo, te avisaremos y serán como máximo otros 20. Si no quedas conforme, puedes denunciarlo ante la Agencia de Ciberseguridad del Estado.
+Escribe a ${info.email} con tu nombre, cómo contactarte, qué pides y un documento que compruebe quién eres. Respondemos en 20 días hábiles; si hace falta más tiempo, te avisaremos y serán como máximo otros 20. Si no quedas conforme, puedes denunciarlo ante la Agencia de Ciberseguridad del Estado.
 
 ## 9. Cómo los protegemos
 

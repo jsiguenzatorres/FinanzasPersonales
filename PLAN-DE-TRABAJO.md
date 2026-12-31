@@ -713,7 +713,7 @@ Pendiente, en orden sugerido:
 | Tarea | Modelo |
 |---|---|
 | Instalar las copias automáticas de la base y ensayar una restauración (preparado en `docs/respaldos.md`) | Opus |
-| Revisar la app contra la reforma a la Ley de Protección de Datos Personales (D. L. 659, en vigor desde septiembre de 2026): el delegado, los plazos y el aviso de privacidad (`docs/legal/README.md`, «Reforma de 2026») | Opus (lectura de la ley), Sonnet (cambios) |
+| Revisar la app contra la reforma a la Ley de Protección de Datos Personales (D. L. 659, en vigor desde septiembre de 2026): los plazos, el aviso de privacidad y el ámbito (`docs/legal/README.md`, «Reforma de 2026»; el delegado ya se quitó) | Opus (lectura de la ley), Sonnet (cambios) |
 | Publicar términos y privacidad (las páginas y el consentimiento ya están, ocultos): datos del responsable en el servidor y revisión legal (`docs/legal/README.md`) | Haiku (servidor) |
 | Encender el CAPTCHA: crear las claves de Turnstile y seguir `docs/seguridad.md` §2 (la app ya trae la casilla, apagada) | Haiku |
 | Revisar los salarios calculados con la tabla de renta anterior: abrir cada uno, «Calcular deducciones SV» y comparar con la boleta (usuario) | Haiku |

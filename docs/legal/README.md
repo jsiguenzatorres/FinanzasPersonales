@@ -18,8 +18,6 @@ LEGAL_NAME=
 LEGAL_ADDRESS=
 LEGAL_EMAIL=
 LEGAL_PHONE=
-LEGAL_DPO_NAME=
-LEGAL_DPO_EMAIL=
 LEGAL_PUBLISHED_ON=
 LEGAL_NIT=
 ```
@@ -42,9 +40,9 @@ El [Decreto Legislativo 659](https://www.asamblea.gob.sv/sites/default/files/doc
 18 de septiembre de 2026 (D. O. 173, tomo 452) y vigente ocho días después, reforma el D. L. 144. Los textos de la app se
 escribieron sin tenerlo en cuenta. Comparación inicial del 2026-12-31, **sin revisión de un abogado**:
 
-- [ ] **Delegado (arts. 15, 16 y 47):** se deroga la obligación general de nombrarlo (art. 15); sus funciones quedan como
-      obligaciones del responsable (art. 16) y el delegado se pide a las instituciones públicas (art. 47). La app todavía
-      exige `LEGAL_DPO_NAME` y `LEGAL_DPO_EMAIL` y manda las solicitudes a ese correo: se podrían usar los datos del responsable.
+- [x] **Delegado (arts. 15, 16 y 47):** se deroga la obligación general de nombrarlo (art. 15); sus funciones quedan como
+      obligaciones del responsable (art. 16) y el delegado se pide a las instituciones públicas (art. 47). Desde el
+      2026-12-31 la app no lo pide y las solicitudes de derechos llegan al correo del responsable (`LEGAL_EMAIL`).
 - [ ] **Aviso de privacidad (art. 24-f):** debe indicar cómo presentar las solicitudes de derechos ARCO-POL. Hoy da un correo.
 - [ ] **Plazos (arts. 18 a 22 y 30):** 20 días hábiles para responder (más 20) y 5 para revocar coinciden con la app. Faltan en el
       procedimiento interno: 10 días para que el titular corrija una solicitud incompleta (art. 18), 5 para devolver la que no
@@ -56,7 +54,6 @@ escribieron sin tenerlo en cuenta. Comparación inicial del 2026-12-31, **sin re
 ### Datos y decisiones del responsable
 
 - [ ] Nombre o razón social, domicilio, correo y teléfono del responsable (art. 7-c y 24-a)
-- [ ] Nombre y contacto del **delegado de protección de datos**: el art. 15 lo pide a todos los sujetos obligados
 - [ ] Confirmar lo que se supuso: edad mínima de 18 años y 30 días de aviso si se cierra el servicio
 
 ### Para que los textos digan la verdad
