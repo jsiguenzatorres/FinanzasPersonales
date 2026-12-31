@@ -10,8 +10,6 @@ const ENV = {
   LEGAL_ADDRESS: 'Calle Ejemplo 1',
   LEGAL_EMAIL: 'contacto@ejemplo.com',
   LEGAL_PHONE: '0000-0000',
-  LEGAL_DPO_NAME: 'Delegado Ejemplo',
-  LEGAL_DPO_EMAIL: 'datos@ejemplo.com',
   LEGAL_PUBLISHED_ON: '1 de enero de 2027',
 };
 
@@ -19,7 +17,7 @@ describe('legalInfo', () => {
   it('es null mientras falte un dato', () => {
     expect(legalInfo({})).toBeNull();
     expect(legalInfo({ ...ENV, LEGAL_PUBLISHED_ON: '  ' })).toBeNull();
-    expect(legalInfo(ENV)).toMatchObject({ name: 'Persona Ejemplo', dpoEmail: 'datos@ejemplo.com' });
+    expect(legalInfo(ENV)).toMatchObject({ name: 'Persona Ejemplo', phone: ENV.LEGAL_PHONE });
   });
 });
 

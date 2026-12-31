@@ -15,7 +15,6 @@ de la República y a las personas afectadas. En ese mismo plazo hay que empezar 
 | Quién | Dato |
 |---|---|
 | Responsable de los datos | `[nombre y teléfono]` |
-| Delegado de protección de datos | `[nombre y contacto]` |
 | Abogado | `[nombre y teléfono]` |
 | Canal de la ACE para notificar | `[confirmar con la ACE]` |
 | Canal de la Fiscalía | `[confirmar]` |
